@@ -1,8 +1,8 @@
-name: production-live
+name: production-plus
 
 services:
-  prod-murika-live:
-    image: ghcr.io/cybase-labs/murika-live:production
+  prod-murika-plus:
+    image: ghcr.io/cybase-labs/murika-plus:production
     restart: unless-stopped
     environment:
       - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}

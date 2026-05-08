@@ -13,7 +13,7 @@ jobs:
     runs-on: [ubuntu-latest]
     strategy:
       matrix:
-        app: [ murika-live ]
+        app: [ murika-plus ]
     permissions:
       contents: read
       packages: write

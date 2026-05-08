@@ -99,7 +99,7 @@ export default function Header() {
     () => [
       {
         key: "live",
-        label: "Live",
+        label: "Live Now",
         path: "/browse/see-all/live",
         icon: Radio,
       },
@@ -500,13 +500,13 @@ export default function Header() {
     }`;
 
   const desktopNavLinkClass =
-    "text-sm font-bold uppercase tracking-wide text-white/85 transition hover:text-white hover:underline hover:underline-offset-4 hover:decoration-[#f71849]";
+    "text-sm font-bold capitalize tracking-wide text-white/85 transition hover:text-white hover:underline hover:underline-offset-4 hover:decoration-[#f71849]";
 
   const activeDesktopNavLinkClass =
     "text-white underline underline-offset-4 decoration-[#f71849]";
 
   const signInClass =
-    "px-5 py-2 text-sm font-black uppercase text-white transition hover:text-white/80";
+    "px-5 py-2 text-sm font-black capitalize text-white transition hover:text-white/80";
 
   return (
     <>
@@ -587,7 +587,7 @@ export default function Header() {
 
                   <Link
                     href={`/${locale}/signup`}
-                    className="rounded-full bg-[#d81440] px-6 py-2 text-sm font-black uppercase text-white transition hover:bg-[#f71849]"
+                    className="rounded-full bg-[#d81440] px-6 py-2 text-sm font-black capitalize text-white transition hover:bg-[#f71849]"
                   >
                     Sign up
                   </Link>
@@ -692,7 +692,7 @@ export default function Header() {
                       key={item.key}
                       href={buildPath(item.path)}
                       onClick={closeMobileMenu}
-                      className={`flex items-center gap-3 rounded-2xl px-4 py-4 text-sm font-black uppercase tracking-wide transition ${isActive(item.path)
+                      className={`flex items-center gap-3 rounded-2xl px-4 py-4 text-sm font-black capitalize tracking-wide transition ${isActive(item.path)
                         ? "bg-[#f71849] text-white"
                         : "text-white/80 hover:bg-white/[0.1] hover:text-white"
                         }`}
@@ -751,7 +751,7 @@ export default function Header() {
                     <Link
                       href={`/${locale}/signin`}
                       onClick={closeMobileMenu}
-                      className="flex h-12 items-center justify-center rounded-full border border-white/15 text-sm font-black uppercase text-white"
+                      className="flex h-12 items-center justify-center rounded-full border border-white/15 text-sm font-black capitalize text-white"
                     >
                       Login
                     </Link>
@@ -759,7 +759,7 @@ export default function Header() {
                     <Link
                       href={`/${locale}/signup`}
                       onClick={closeMobileMenu}
-                      className="flex h-12 items-center justify-center rounded-full bg-[#f71849] text-sm font-black uppercase text-white"
+                      className="flex h-12 items-center justify-center rounded-full bg-[#f71849] text-sm font-black capitalize text-white"
                     >
                       Sign up
                     </Link>

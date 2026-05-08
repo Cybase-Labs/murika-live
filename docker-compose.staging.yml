@@ -1,9 +1,9 @@
-name: staging-live
+name: staging-plus
 
 services:
-  staging-murika-live:
-    image: ghcr.io/cybase-labs/murika-live:staging
-    container_name: staging_murika_live
+  staging-murika-plus:
+    image: ghcr.io/cybase-labs/murika-plus:staging
+    container_name: staging_murika_plus
     restart: unless-stopped
     environment:
       - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
