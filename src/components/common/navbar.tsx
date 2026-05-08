@@ -538,7 +538,7 @@ export default function Header() {
           <div className="flex shrink-0 items-center gap-3">
             <Link
               href={buildPath("/browse")}
-              className="hidden rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/15 xl:inline-flex"
+              className="hidden rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black capitalize tracking-wide text-white backdrop-blur transition hover:bg-white/15 xl:inline-flex"
             >
               Browse
             </Link>
