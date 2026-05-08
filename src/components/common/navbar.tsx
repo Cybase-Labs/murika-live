@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
   Menu,
   X,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import AccountModal from "../AccountModal";
@@ -46,9 +47,15 @@ const isUnauthorizedError = (error: unknown): boolean => {
   return status === 401 || status === 403;
 };
 
+type AccountMenuItem = {
+  path: string;
+  key: string;
+  label: string;
+  icon: LucideIcon;
+};
+
 export default function Header() {
   const locale = useLocale();
-  const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
 
@@ -350,7 +357,7 @@ export default function Header() {
     return null;
   }, [profile]);
 
-  const accountMenuItems = useMemo(() => {
+  const accountMenuItems = useMemo<AccountMenuItem[]>(() => {
     if (userRole === "ADMIN") {
       return [
         {
@@ -379,25 +386,20 @@ export default function Header() {
       ];
     }
 
-    const items: Array<{
-      path: string;
-      key: string;
-      label: string;
-      icon: typeof User;
-    }> = [
-        {
-          path: dashboardPath,
-          key: "dashboard",
-          label: "Manage Profile",
-          icon: User,
-        },
-        {
-          path: "/streamer/studio",
-          key: "streamerStudio",
-          label: "Streamer Studio",
-          icon: Radio,
-        },
-      ];
+    const items: AccountMenuItem[] = [
+      {
+        path: dashboardPath,
+        key: "dashboard",
+        label: "Manage Profile",
+        icon: User,
+      },
+      {
+        path: "/streamer/studio",
+        key: "streamerStudio",
+        label: "Streamer Studio",
+        icon: Radio,
+      },
+    ];
 
     if (publicProfilePath) {
       items.push({
@@ -411,20 +413,13 @@ export default function Header() {
     return items;
   }, [dashboardPath, publicProfilePath, userRole, isNormalUserAccount]);
 
-  const isBrowseExperienceRoute = /^\/[^/]+\/browse(\/|$)/.test(pathname || "");
   const isPlayerRoute =
     /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || "") ||
     /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(pathname || "");
 
-  const useTransparentHeader = isBrowseExperienceRoute;
   const shouldHideSiteChrome = isPlayerRoute;
 
   useEffect(() => {
-    if (!useTransparentHeader) {
-      setIsScrolled(false);
-      return;
-    }
-
     const updateScrollState = () => {
       setIsScrolled(window.scrollY > 24);
     };
@@ -433,7 +428,7 @@ export default function Header() {
     window.addEventListener("scroll", updateScrollState, { passive: true });
 
     return () => window.removeEventListener("scroll", updateScrollState);
-  }, [useTransparentHeader]);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -501,22 +496,17 @@ export default function Header() {
     return null;
   }
 
-  const headerClassName = useTransparentHeader
-    ? `absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 p-0 transition-opacity duration-300 md:px-8 md:py-4 lg:px-16 ${isScrolled ? "pointer-events-none opacity-0" : "opacity-100"
-    }`
-    : "relative left-0 right-0 z-[1350] m-0 min-h-0 border-0 bg-white p-0 shadow-none md:static md:px-8 md:py-4 lg:px-16";
+  const headerClassName = `absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-opacity duration-300 md:px-8 md:py-4 lg:px-16 ${isScrolled ? "pointer-events-none opacity-0" : "opacity-100"
+    }`;
 
-  const desktopNavLinkClass = useTransparentHeader
-    ? "text-sm font-bold uppercase tracking-wide text-white/85 transition hover:text-white hover:underline hover:underline-offset-4 hover:decoration-[#f71849]"
-    : "text-sm font-bold uppercase tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849]";
+  const desktopNavLinkClass =
+    "text-sm font-bold uppercase tracking-wide text-white/85 transition hover:text-white hover:underline hover:underline-offset-4 hover:decoration-[#f71849]";
 
-  const activeDesktopNavLinkClass = useTransparentHeader
-    ? "text-white underline underline-offset-4 decoration-[#f71849]"
-    : "text-[#f71849] underline underline-offset-4 decoration-[#f71849]";
+  const activeDesktopNavLinkClass =
+    "text-white underline underline-offset-4 decoration-[#f71849]";
 
-  const signInClass = useTransparentHeader
-    ? "px-5 py-2 text-sm font-black uppercase text-white transition hover:text-white/80"
-    : "px-5 py-2 text-sm font-black uppercase text-[#f71849] transition hover:text-[#d81440]";
+  const signInClass =
+    "px-5 py-2 text-sm font-black uppercase text-white transition hover:text-white/80";
 
   return (
     <>
@@ -548,18 +538,14 @@ export default function Header() {
           <div className="flex shrink-0 items-center gap-3">
             <Link
               href={buildPath("/browse")}
-              className={
-                useTransparentHeader
-                  ? "hidden rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/15 xl:inline-flex"
-                  : "hidden rounded-full border border-[#EAECF0] bg-white px-4 py-2 text-xs font-black uppercase tracking-wide text-[#3B424E] shadow-sm transition hover:border-[#f71849]/30 hover:text-[#f71849] xl:inline-flex"
-              }
+              className="hidden rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/15 xl:inline-flex"
             >
               Browse
             </Link>
 
             <div className="relative" ref={dropdownRef}>
               {isAuthChecking ? (
-                <div className="h-11 w-11 animate-pulse rounded-full bg-gray-200" />
+                <div className="h-11 w-11 animate-pulse rounded-full bg-white/20" />
               ) : isAuthenticated && profileImageLoaded && avatarSrc ? (
                 <button
                   type="button"
@@ -664,15 +650,15 @@ export default function Header() {
             ref={mobileMenuToggleRef}
             type="button"
             onClick={() => setShowMobileMenu((current) => !current)}
-            className={
-              useTransparentHeader
-                ? "flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur"
-                : "flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-[#3B424E] shadow-sm"
-            }
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur"
             aria-label="Toggle navigation"
             aria-expanded={showMobileMenu}
           >
-            {showMobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {showMobileMenu ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
           </button>
         </div>
       </header>
