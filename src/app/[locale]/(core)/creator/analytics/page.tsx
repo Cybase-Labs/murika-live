@@ -65,10 +65,6 @@ export default function CreatorAnalyticsPage() {
             ))}
           </div>
         </section>
-
-        <div className="mt-6">
-          <a href={`/${locale}/streamer/studio`} className="inline-flex rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15">Open Streamer Studio</a>
-        </div>
       </div>
     </main>
   )
