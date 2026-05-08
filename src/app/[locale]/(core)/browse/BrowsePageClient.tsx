@@ -1,0 +1,3113 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useId,
+  useRef,
+  useState,
+  type DependencyList,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+  type ReactNode,
+} from "react";
+import { useTranslations } from "next-intl";
+import {
+  ArrowRight,
+  Bookmark,
+  Bell,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  Copy,
+  Flag,
+  ListPlus,
+  Mail,
+  MessageCircle,
+  MoreVertical,
+  Play,
+  Plus,
+  Share2,
+  ThumbsUp,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { createPortal } from "react-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getStreamUrl } from "@/utils/fileStreaming";
+import {
+  getFeaturedArtistLivestreams,
+  getLivestreams,
+  getRecordedAssets,
+} from "@/services/events";
+import BrowseCartOverlay from "@/components/BrowseCartOverlay";
+import VideosOnDemandSection from "@/components/browse/VideosOnDemandSection";
+import LoginModal from "@/components/auth/LoginModal";
+import { useRouter } from "next/navigation";
+import { getAuthToken } from "@/services/auth";
+import { io } from "socket.io-client";
+
+
+const RAW_API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://api.develop.murika.rw/api";
+
+function getLivestreamSocketUrl() {
+  const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
+
+  if (explicitUrl) {
+    return explicitUrl;
+  }
+
+  const base = RAW_API_BASE_URL.replace(/\/+$/, "")
+    .replace(/\/api\/?$/, "")
+    .replace(/\/v1\/?$/, "");
+
+  return `${base}/events-livestream`;
+}
+
+type BrowsePageClientProps = {
+  locale: string;
+};
+
+type ShowCard = {
+  id: string;
+  eventId?: string;
+  streamRouteId?: string;
+  recordingId?: string;
+  muxAssetId?: string;
+  playbackKind?: "live" | "upcoming" | "replay" | "event";
+  title: string;
+  artist: string;
+  image: string;
+  badge?: string;
+  date?: string;
+  isLive?: boolean;
+  quality?: string;
+  isFree?: boolean;
+  playbackId?: string;
+  viewerCount?: number;
+  viewCount?: number;
+  streamedAt?: string;
+};
+
+type Venue = {
+  id: string;
+  name: string;
+  image: string;
+};
+
+type HoverPosition = {
+  top: number;
+  left: number;
+  width: number;
+};
+
+type RailCardVariant = "live" | "replay" | "event";
+
+type ProtectedNavigateHandler = (href: string) => void;
+type ProtectedActionHandler = (action: () => void) => void;
+
+const RAIL_ARROW_HOVER_EVENT = "murika:rail-arrow-hover";
+
+const HERO_VIDEO =
+  "https://res.cloudinary.com/veeps/video/fetch/t_video_hero_lg_webm/https://stream.mux.com/ACHQtkyq01Ih01j3400EzU5diiaC02XbZdWIvcESnGpbEzY/high.mp4";
+
+const DEFAULT_HERO_IMAGE = "/images/auth/122879.jpg.jpeg";
+const DEFAULT_HERO_TITLE = "Discover Rwanda’s Creative Pulse";
+const DEFAULT_HERO_ARTIST = "Murika Creatives";
+
+const HOVER_WIDTH = 350;
+const HOVER_IMAGE_HEIGHT = 250;
+
+const VENUES: Venue[] = [
+  { id: "v1", name: "The Wiltern", image: "/images/landing1.png" },
+  {
+    id: "v2",
+    name: "The Fillmore Philadelphia",
+    image: "/images/events-knowledgehub.jpeg",
+  },
+  {
+    id: "v3",
+    name: "Red Rocks Amphitheatre",
+    image: "/images/art-image-2.png",
+  },
+  {
+    id: "v4",
+    name: "House of Blues Chicago",
+    image: "/images/art-image-1.png",
+  },
+  { id: "v5", name: "Irving Plaza", image: "/images/for_creatives.jpeg" },
+  { id: "v6", name: "The Bellwether", image: "/images/profile_background.png" },
+  {
+    id: "v7",
+    name: "Birdland Jazz Club NYC",
+    image: "/images/for_clients.jpeg",
+  },
+  { id: "v8", name: "The Belasco", image: "/images/landing2.png" },
+  {
+    id: "v9",
+    name: "Hollywood Palladium",
+    image: "/images/general/portfolio.jpeg",
+  },
+  { id: "v10", name: "Bridgestone Arena", image: "/images/hero-image.png" },
+];
+
+const useSafeQuery = ({ queryKey, queryFn, ...options }: any) => {
+  const queryClient = useQueryClient();
+
+  return useQuery({
+    queryKey,
+    queryFn: async () => {
+      try {
+        const result = await queryFn();
+        const errorKey = `${queryKey.map(String).join(".")}-error-count`;
+        queryClient.setQueryData([errorKey], 0);
+        return result;
+      } catch (error: any) {
+        const errorKey = `${queryKey.map(String).join(".")}-error-count`;
+        const currentCount =
+          (queryClient.getQueryData([errorKey]) as number) || 0;
+
+        queryClient.setQueryData([errorKey], currentCount + 1);
+
+        if (currentCount >= 2) {
+          throw new Error(
+            "API temporarily unavailable due to repeated failures",
+          );
+        }
+
+        throw error;
+      }
+    },
+    retry: (failureCount: number, error: any) => {
+      if (error?.response?.status === 400 || failureCount >= 2) return false;
+      return true;
+    },
+    retryDelay: (attemptIndex: number) =>
+      Math.min(1000 * 2 ** attemptIndex, 30000),
+    staleTime: 300000,
+    ...options,
+  });
+};
+
+function notifyRailArrowHover() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(RAIL_ARROW_HOVER_EVENT));
+  }
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(value, max));
+}
+
+function extractPlaybackId(source: any) {
+  if (!source) return undefined;
+
+  if (source.publicPlaybackId) return source.publicPlaybackId;
+  if (source.playbackId) return source.playbackId;
+  if (source.muxPlaybackId) return source.muxPlaybackId;
+  if (source.signedPlaybackId) return source.signedPlaybackId;
+
+  const playbackIds = Array.isArray(source.playbackIds)
+    ? source.playbackIds
+    : Array.isArray(source.playback_ids)
+      ? source.playback_ids
+      : [];
+
+  const publicPlayback = playbackIds.find(
+    (item: any) => item?.policy === "public",
+  );
+  const signedPlayback = playbackIds.find(
+    (item: any) => item?.policy === "signed",
+  );
+
+  return (
+    publicPlayback?.id ||
+    signedPlayback?.id ||
+    playbackIds?.[0]?.id ||
+    undefined
+  );
+}
+
+
+function extractViewerCount(source: any) {
+  const possibleValues = [
+    source?.viewerCount,
+    source?.viewers,
+    source?.activeViewers,
+    source?.active_viewers,
+    source?.liveViewers,
+    source?.live_viewers,
+    source?.currentViewers,
+    source?.current_viewers,
+    source?.stats?.viewers,
+    source?.metrics?.viewers,
+  ];
+
+  for (const value of possibleValues) {
+    const count = Number(value);
+
+    if (Number.isFinite(count) && count >= 0) {
+      return count;
+    }
+  }
+
+  return undefined;
+}
+
+function formatViewerCount(count?: number) {
+  if (typeof count !== "number" || !Number.isFinite(count)) return "";
+
+  if (count >= 1000) {
+    return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k watching`;
+  }
+
+  return `${count} watching`;
+}
+
+function getWatchingLabel(item: ShowCard) {
+  if (typeof item.viewerCount !== "number" || !Number.isFinite(item.viewerCount)) {
+    return "";
+  }
+
+  return formatViewerCount(item.viewerCount);
+}
+
+function getViewCount(source: any): number | undefined {
+  const value =
+    source?.viewCount ??
+    source?.viewsCount ??
+    source?.views ??
+    source?.playbackCount ??
+    source?.watchCount ??
+    source?.analytics?.viewCount ??
+    source?.stats?.viewCount;
+
+  const count = Number(value);
+
+  return Number.isFinite(count) && count >= 0 ? count : undefined;
+}
+
+function formatViewCount(count: number) {
+  return `${new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(count)} views`;
+}
+
+function formatStreamedAt(date?: string) {
+  if (!date) return "Streamed recently";
+
+  const streamedAt = new Date(date);
+
+  if (Number.isNaN(streamedAt.getTime())) return "Streamed recently";
+
+  const diffMs = Date.now() - streamedAt.getTime();
+  const absMs = Math.max(0, diffMs);
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const month = 30 * day;
+  const year = 365 * day;
+
+  if (absMs < minute) return "Streamed just now";
+  if (absMs < hour) {
+    const minutes = Math.max(1, Math.round(absMs / minute));
+    return `Streamed ${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  }
+  if (absMs < day) {
+    const hours = Math.max(1, Math.round(absMs / hour));
+    return `Streamed ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  }
+  if (absMs < month) {
+    const days = Math.max(1, Math.round(absMs / day));
+    return `Streamed ${days} ${days === 1 ? "day" : "days"} ago`;
+  }
+  if (absMs < year) {
+    const months = Math.max(1, Math.round(absMs / month));
+    return `Streamed ${months} ${months === 1 ? "month" : "months"} ago`;
+  }
+
+  const years = Math.max(1, Math.round(absMs / year));
+  return `Streamed ${years} ${years === 1 ? "year" : "years"} ago`;
+}
+
+function getReplayMetaLabel(item: ShowCard) {
+  const views = item.viewCount ?? 0;
+  const viewLabel = views > 0 ? formatViewCount(views) : "Replay";
+
+  return `${viewLabel} • ${formatStreamedAt(item.streamedAt)}`;
+}
+
+function saveCardIdToList(storageKey: string, itemId: string) {
+  if (typeof window === "undefined") return;
+
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const next = new Set(Array.isArray(parsed) ? parsed : []);
+    next.add(itemId);
+    window.localStorage.setItem(storageKey, JSON.stringify(Array.from(next)));
+  } catch {
+    // Non-critical client preference.
+  }
+}
+
+async function enableBrowserNotificationForShow(item: ShowCard) {
+  if (typeof window === "undefined" || !("Notification" in window)) return;
+
+  const permission =
+    Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+
+  if (permission !== "granted") return;
+
+  saveCardIdToList("murikaNotifyMeShows", item.id);
+
+  const title = item.date ? `${item.title} starts ${item.date}` : item.title;
+
+  new Notification("Notification enabled", {
+    body: `We'll notify you about ${title}.`,
+    icon: item.image || DEFAULT_HERO_IMAGE,
+  });
+}
+
+function getClientShareUrl(item: ShowCard) {
+  if (typeof window === "undefined") return "";
+
+  const locale = window.location.pathname.split("/")[1] || "en";
+  return `${window.location.origin}${getShowHref(locale, item)}`;
+}
+
+function getBrowseEventId(id: string) {
+  if (id.startsWith("ls")) return `${Math.min(10, Number(id.slice(2)) + 1)}`;
+  if (id.startsWith("lm")) return `${Math.min(10, Number(id.slice(2)) || 1)}`;
+  if (id.startsWith("vod")) return `${Math.min(10, Number(id.slice(3)) || 1)}`;
+  return id;
+}
+
+function getShowHref(locale: string, item: ShowCard) {
+  /**
+   * Only use the real event id for event details routes.
+   * Never fall back to stream id, playback id, or card id because
+   * GET /api/v1/events/{id} expects an event id.
+   */
+  if (item.eventId) {
+    return `/${locale}/browse/events/${item.eventId}`;
+  }
+
+  return `/${locale}/browse`;
+}
+function getPlayerHref(locale: string, item: ShowCard) {
+  const params = new URLSearchParams({
+    autoplay: "1",
+  });
+
+  if (item.eventId) {
+    params.set("eventId", item.eventId);
+  }
+
+  /**
+   * RECENT REPLAYS:
+   * Recorded assets must open the player with source=asset.
+   * The player should then call:
+   * GET /api/v1/events/assets/{recordingId}
+   *
+   * recordingId can be:
+   * - asset.id
+   * - asset.muxAssetId
+   */
+  if (item.playbackKind === "replay" || item.badge === "Replay") {
+    const recordingId = item.recordingId || item.muxAssetId || item.id;
+
+    if (recordingId) {
+      params.set("source", "asset");
+      return `/${locale}/browse/streams/${recordingId}/player?${params.toString()}`;
+    }
+  }
+
+  /**
+   * LIVE / UPCOMING:
+   * Use real stream id for:
+   * GET /api/v1/events/streams/{streamId}/watch
+   * POST /api/v1/events/streams/{streamId}/pay
+   */
+  if (item.streamRouteId) {
+    return `/${locale}/browse/streams/${item.streamRouteId}/player?${params.toString()}`;
+  }
+
+  if (item.eventId) {
+    return `/${locale}/browse/events/${item.eventId}/player?${params.toString()}`;
+  }
+
+  return null;
+}
+
+function getShowPoster(item: ShowCard, fallback = "/images/hero-image.png") {
+  if (item.image) return item.image;
+
+  if (item.playbackId) {
+    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2`;
+  }
+
+  return fallback;
+}
+
+function getShowPreviewUrl(item: ShowCard) {
+  /**
+   * Do not preview active livestreams directly from Mux on the Browse page.
+   * Live playback must only happen inside the player page after the backend
+   * validates the session through the websocket.
+   */
+  if (item.isLive) {
+    return "";
+  }
+
+  if (item.playbackId) {
+    return `https://stream.mux.com/${item.playbackId}.m3u8`;
+  }
+
+  return "";
+}
+
+function formatRailDateLabel(date?: string) {
+  if (!date) return "";
+
+  const directDate = new Date(date);
+
+  if (!Number.isNaN(directDate.getTime())) {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+    }).format(directDate);
+  }
+
+  const currentYear = new Date().getFullYear();
+  const parsedDate = new Date(`${date} ${currentYear}`);
+
+  if (Number.isNaN(parsedDate.getTime())) return date;
+
+  const today = new Date();
+  const startOfToday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const startOfTarget = new Date(
+    parsedDate.getFullYear(),
+    parsedDate.getMonth(),
+    parsedDate.getDate(),
+  );
+
+  const diffDays = Math.round(
+    (startOfTarget.getTime() - startOfToday.getTime()) / 86400000,
+  );
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(parsedDate);
+}
+
+function RailDatePill({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center rounded-full bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+      {label}
+    </span>
+  );
+}
+
+function PreviewVideo({
+  previewUrl,
+  poster,
+}: {
+  previewUrl: string;
+  poster: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !previewUrl) return;
+
+    let active = true;
+    let hlsInstance: any = null;
+
+    async function startPreview() {
+      if (!videoEl) return;
+      try {
+        videoEl.muted = true;
+        videoEl.loop = true;
+        videoEl.playsInline = true;
+        videoEl.preload = "metadata";
+
+        if (previewUrl.includes(".m3u8")) {
+          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+            videoEl.src = previewUrl;
+          } else {
+            const Hls = (await import("hls.js")).default;
+
+            if (!active) return;
+
+            if (Hls.isSupported()) {
+              hlsInstance = new Hls({
+                enableWorker: true,
+                lowLatencyMode: false,
+                maxBufferLength: 20,
+              });
+
+              hlsInstance.loadSource(previewUrl);
+              hlsInstance.attachMedia(videoEl);
+            } else {
+              videoEl.src = previewUrl;
+            }
+          }
+        } else {
+          videoEl.src = previewUrl;
+        }
+
+        await videoEl.play().catch(() => { });
+      } catch {
+        // Keep poster fallback.
+      }
+    }
+
+    startPreview();
+
+    return () => {
+      active = false;
+
+      try {
+        hlsInstance?.destroy();
+      } catch { }
+
+      try {
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      } catch { }
+    };
+  }, [previewUrl]);
+
+  return (
+    <video
+      ref={videoRef}
+      poster={poster}
+      muted
+      playsInline
+      loop
+      className="h-full w-full object-cover"
+    />
+  );
+}
+function useHoverPreview() {
+  const previewId = useId();
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const [mounted, setMounted] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [hoverPosition, setHoverPosition] = useState<HoverPosition | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const closePreviewNow = () => {
+    clearCloseTimer();
+    setIsPreviewOpen(false);
+  };
+
+  useEffect(() => {
+    window.addEventListener(RAIL_ARROW_HOVER_EVENT, closePreviewNow);
+
+    return () => {
+      window.removeEventListener(RAIL_ARROW_HOVER_EVENT, closePreviewNow);
+    };
+  }, []);
+
+  const updateHoverPosition = () => {
+    const card = cardRef.current;
+
+    if (!card) return;
+
+    const rect = card.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    const hoverWidth = Math.min(HOVER_WIDTH, viewportWidth - 32);
+    const preferredLeft = rect.left + rect.width / 2 - hoverWidth / 2;
+    const left = clamp(preferredLeft, 16, viewportWidth - hoverWidth - 16);
+
+    const estimatedHeight = HOVER_IMAGE_HEIGHT + 205;
+    const preferredTop = rect.top - 34;
+    const top = clamp(preferredTop, 16, viewportHeight - estimatedHeight - 16);
+
+    setHoverPosition({
+      top,
+      left,
+      width: hoverWidth,
+    });
+  };
+
+  const openPreview = () => {
+    clearCloseTimer();
+
+    if (
+      typeof window !== "undefined" &&
+      (window as any).__murikaRailInteracting
+    ) {
+      closePreviewNow();
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("murika:card-preview-open", {
+          detail: { id: previewId },
+        }),
+      );
+    }
+
+    updateHoverPosition();
+    setIsPreviewOpen(true);
+  };
+
+  const scheduleClosePreview = () => {
+    clearCloseTimer();
+
+    closeTimerRef.current = window.setTimeout(() => {
+      setIsPreviewOpen(false);
+    }, 260);
+  };
+
+  useEffect(() => {
+    const closeOtherPreview = (event: Event) => {
+      const customEvent = event as CustomEvent<{ id?: string }>;
+
+      if (customEvent.detail?.id !== previewId) {
+        closePreviewNow();
+      }
+    };
+
+    window.addEventListener(
+      "murika:card-preview-open",
+      closeOtherPreview as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "murika:card-preview-open",
+        closeOtherPreview as EventListener,
+      );
+    };
+  }, [previewId]);
+
+  useEffect(() => {
+    const closeDuringRailInteraction = (event: Event) => {
+      const customEvent = event as CustomEvent<{ active?: boolean }>;
+
+      if (customEvent.detail?.active) {
+        closePreviewNow();
+      }
+    };
+
+    window.addEventListener(
+      "murika:rail-interacting",
+      closeDuringRailInteraction as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "murika:rail-interacting",
+        closeDuringRailInteraction as EventListener,
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+
+    const handleScrollOrResize = () => updateHoverPosition();
+
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+
+    return () => {
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
+    };
+  }, [isPreviewOpen]);
+
+  return {
+    cardRef,
+    mounted,
+    isPreviewOpen,
+    hoverPosition,
+    openPreview,
+    scheduleClosePreview,
+    closePreviewNow,
+    clearCloseTimer,
+  };
+}
+function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef({
+    isPointerDown: false,
+    startX: 0,
+    startScrollLeft: 0,
+    hasDragged: false,
+  });
+  const interactionTimerRef = useRef<number | null>(null);
+  const isInteractingRef = useRef(false);
+  const scrollRafRef = useRef<number | null>(null);
+
+  const [isScrollable, setIsScrollable] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isInteracting, setIsInteracting] = useState(false);
+
+  const updateScrollState = () => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    const maxScrollLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+
+    setIsScrollable(maxScrollLeft > 8);
+    setCanScrollLeft(rail.scrollLeft > 8);
+    setCanScrollRight(rail.scrollLeft < maxScrollLeft - 8);
+  };
+
+  const setRailInteracting = (active: boolean) => {
+    if (interactionTimerRef.current) {
+      window.clearTimeout(interactionTimerRef.current);
+      interactionTimerRef.current = null;
+    }
+
+    if (isInteractingRef.current === active) {
+      return;
+    }
+
+    isInteractingRef.current = active;
+    setIsInteracting(active);
+
+    if (typeof window !== "undefined") {
+      (window as any).__murikaRailInteracting = active;
+      window.dispatchEvent(
+        new CustomEvent("murika:rail-interacting", {
+          detail: { active },
+        }),
+      );
+    }
+  };
+
+  const endRailInteractionSoon = (delay = 220) => {
+    if (interactionTimerRef.current) {
+      window.clearTimeout(interactionTimerRef.current);
+    }
+
+    interactionTimerRef.current = window.setTimeout(() => {
+      setRailInteracting(false);
+    }, delay);
+  };
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    rail.scrollLeft = 0;
+
+    const update = () => updateScrollState();
+
+    const rafOne = window.requestAnimationFrame(update);
+    const rafTwo = window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(update),
+    );
+    const timeoutOne = window.setTimeout(update, 100);
+    const timeoutTwo = window.setTimeout(update, 500);
+
+    const handleNativeScroll = () => {
+      if (scrollRafRef.current) {
+        return;
+      }
+
+      scrollRafRef.current = window.requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        updateScrollState();
+        setRailInteracting(true);
+        endRailInteractionSoon(420);
+      });
+    };
+
+    rail.addEventListener("scroll", handleNativeScroll, { passive: true });
+    window.addEventListener("resize", update);
+
+    let resizeObserver: ResizeObserver | null = null;
+
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(update);
+      resizeObserver.observe(rail);
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafOne);
+      window.cancelAnimationFrame(rafTwo);
+      window.clearTimeout(timeoutOne);
+      window.clearTimeout(timeoutTwo);
+      if (interactionTimerRef.current) {
+        window.clearTimeout(interactionTimerRef.current);
+      }
+      if (scrollRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
+      rail.removeEventListener("scroll", handleNativeScroll);
+      window.removeEventListener("resize", update);
+      resizeObserver?.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
+  const scroll = (direction: "left" | "right") => {
+    const rail = railRef.current;
+    if (!rail || isAnimating) return;
+
+    notifyRailArrowHover();
+    setRailInteracting(true);
+    setIsAnimating(true);
+
+    const distance = Math.max(
+      scrollAmount,
+      Math.floor(rail.clientWidth * 0.72),
+    );
+
+    rail.scrollBy({
+      left: direction === "right" ? distance : -distance,
+      behavior: "smooth",
+    });
+
+    window.setTimeout(updateScrollState, 80);
+    window.setTimeout(updateScrollState, 260);
+    window.setTimeout(() => {
+      updateScrollState();
+      setIsAnimating(false);
+      endRailInteractionSoon(120);
+    }, 520);
+  };
+
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    const maxScrollLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+    if (maxScrollLeft <= 8) return;
+
+    const delta =
+      Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.deltaY;
+
+    if (!delta) return;
+
+    const isAtStart = rail.scrollLeft <= 0;
+    const isAtEnd = rail.scrollLeft >= maxScrollLeft - 1;
+
+    if ((delta < 0 && isAtStart) || (delta > 0 && isAtEnd)) {
+      return;
+    }
+
+    event.preventDefault();
+    notifyRailArrowHover();
+    setRailInteracting(true);
+
+    rail.scrollLeft += delta * 1.08;
+    endRailInteractionSoon(420);
+  };
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    dragStateRef.current = {
+      isPointerDown: true,
+      startX: event.clientX,
+      startScrollLeft: rail.scrollLeft,
+      hasDragged: false,
+    };
+
+    setIsDragging(true);
+    setRailInteracting(true);
+    notifyRailArrowHover();
+
+    try {
+      rail.setPointerCapture(event.pointerId);
+    } catch {
+      // Some browsers may not support pointer capture on this element.
+    }
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rail = railRef.current;
+    const dragState = dragStateRef.current;
+
+    if (!rail || !dragState.isPointerDown) return;
+
+    const diff = event.clientX - dragState.startX;
+
+    if (Math.abs(diff) > 5) {
+      dragState.hasDragged = true;
+    }
+
+    if (!dragState.hasDragged) return;
+
+    event.preventDefault();
+    rail.scrollLeft = dragState.startScrollLeft - diff;
+  };
+
+  const stopDragging = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    const rail = railRef.current;
+
+    if (rail && event) {
+      try {
+        rail.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignore release errors.
+      }
+    }
+
+    dragStateRef.current.isPointerDown = false;
+    setIsDragging(false);
+    endRailInteractionSoon(160);
+
+    window.setTimeout(() => {
+      dragStateRef.current.hasDragged = false;
+    }, 0);
+  };
+
+  const handleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!dragStateRef.current.hasDragged) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  return {
+    railRef,
+    isScrollable,
+    canScrollLeft,
+    canScrollRight,
+    isAnimating,
+    isDragging,
+    isInteracting,
+    scroll,
+    handleWheel,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp: stopDragging,
+    handlePointerCancel: stopDragging,
+    handlePointerLeave: stopDragging,
+    handleClickCapture,
+  };
+}
+
+function ShareDialog({
+  item,
+  isOpen,
+  onClose,
+}: {
+  item: ShowCard;
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const shareUrl = getClientShareUrl(item);
+  const encodedUrl = encodeURIComponent(shareUrl);
+  const encodedTitle = encodeURIComponent(item.title);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!copied) return;
+
+    const timeout = window.setTimeout(() => setCopied(false), 1600);
+
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
+  if (!isOpen) return null;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const shareOptions = [
+    {
+      label: "Embed",
+      icon: Code2,
+      className: "bg-white text-[#242424]",
+      onClick: copyLink,
+    },
+    {
+      label: "X",
+      textIcon: "X",
+      className: "bg-black text-white",
+      onClick: () =>
+        window.open(
+          `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`,
+          "_blank",
+        ),
+    },
+    {
+      label: "WhatsApp",
+      textIcon: "☎",
+      className: "bg-[#25D366] text-white",
+      onClick: () => window.open(`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`, "_blank"),
+    },
+    {
+      label: "Messages",
+      icon: MessageCircle,
+      className: "bg-white text-[#315bea]",
+      onClick: () => {
+        window.location.href = `sms:?&body=${encodedTitle}%20${encodedUrl}`;
+      },
+    },
+    {
+      label: "Facebook",
+      textIcon: "f",
+      className: "bg-[#31569a] text-white",
+      onClick: () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, "_blank"),
+    },
+    {
+      label: "Email",
+      icon: Mail,
+      className: "bg-white text-[#242424]",
+      onClick: () => {
+        window.location.href = `mailto:?subject=${encodedTitle}&body=${encodedUrl}`;
+      },
+    },
+  ];
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/70 px-4"
+      onClick={(event) => {
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <div
+        className="w-full max-w-[470px] rounded-xl bg-[#222] p-6 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+        onClick={(event) => {
+          event.stopPropagation();
+        }}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-base font-medium text-white">Share</p>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
+            aria-label="Close share dialog"
+          >
+            <X className="h-6 w-6" />
+          </button>
+        </div>
+
+        <div className="mt-4 flex gap-5 overflow-x-auto pb-1 scrollbar-hide">
+          {shareOptions.map(({ label, icon: Icon, textIcon, className, onClick }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onClick();
+              }}
+              className="flex w-16 shrink-0 flex-col items-center gap-2 text-center text-xs text-white/90"
+            >
+              <span
+                className={`flex h-14 w-14 items-center justify-center rounded-full text-2xl font-black ${className}`}
+              >
+                {Icon ? <Icon className="h-7 w-7" /> : textIcon}
+              </span>
+              <span className="w-16 truncate">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-7 flex h-12 items-center rounded-xl border border-white/20 bg-[#111] pl-4">
+          <p className="min-w-0 flex-1 truncate text-sm text-white">{shareUrl}</p>
+
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void copyLink();
+            }}
+            className="mr-2 inline-flex h-9 items-center gap-2 rounded-full border border-white/20 px-4 text-sm font-bold text-white transition hover:bg-white/10"
+          >
+            <Copy className="h-4 w-4" />
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+function CardOverflowMenu({
+  item,
+  onRequireAuthAction,
+}: {
+  item: ShowCard;
+  onRequireAuthAction: ProtectedActionHandler;
+}) {
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const updateMenuPosition = () => {
+      const button = buttonRef.current;
+      if (!button) return;
+
+      const rect = button.getBoundingClientRect();
+      const menuWidth = 224;
+      const viewportPadding = 12;
+      const left = Math.min(
+        window.innerWidth - menuWidth - viewportPadding,
+        Math.max(viewportPadding, rect.right - menuWidth),
+      );
+
+      setMenuPosition({
+        top: rect.bottom + 6,
+        left,
+      });
+    };
+
+    const handlePointerDown = (event: globalThis.MouseEvent) => {
+      const target = event.target as Node;
+
+      if (
+        !menuRef.current?.contains(target) &&
+        !buttonRef.current?.contains(target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    updateMenuPosition();
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [isOpen]);
+
+  const handleMenuAction = (action: () => void) => (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    action();
+    setIsOpen(false);
+  };
+
+  const menuItems = [
+    {
+      label: "Add to Queue",
+      icon: ListPlus,
+      onClick: () =>
+        onRequireAuthAction(() =>
+          saveCardIdToList("murikaQueuedShows", item.id),
+        ),
+    },
+    {
+      label: "Save to Watch later",
+      icon: Bookmark,
+      onClick: () =>
+        onRequireAuthAction(() =>
+          saveCardIdToList("murikaWatchLaterShows", item.id),
+        ),
+    },
+    {
+      label: "Share",
+      icon: Share2,
+      onClick: () => setIsShareOpen(true),
+    },
+    {
+      label: "Report",
+      icon: Flag,
+      onClick: () =>
+        onRequireAuthAction(() =>
+          saveCardIdToList("murikaReportedShows", item.id),
+        ),
+    },
+  ];
+
+  return (
+    <div
+      className="relative z-[80] shrink-0"
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+      onMouseDown={(event) => {
+        event.stopPropagation();
+      }}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="More actions"
+        aria-expanded={isOpen}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setIsOpen((current) => !current);
+        }}
+        className="relative z-[90] flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
+      >
+        <MoreVertical className="h-5 w-5" />
+      </button>
+
+      {isOpen && mounted
+        ? createPortal(
+          <div
+            ref={menuRef}
+            className="fixed z-[100000] w-56 overflow-hidden rounded-xl bg-[#242424] py-2 text-sm font-semibold text-white shadow-[0_18px_42px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
+            style={{
+              top: menuPosition.top,
+              left: menuPosition.left,
+            }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+            }}
+            onMouseDown={(event) => {
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          >
+            {menuItems.map(({ label, icon: Icon, onClick }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={handleMenuAction(onClick)}
+                className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/10"
+              >
+                <Icon className="h-5 w-5 text-white/85" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )
+        : null}
+
+      {mounted && (
+        <ShareDialog
+          item={item}
+          isOpen={isShareOpen}
+          onClose={() => setIsShareOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+function ShowRailCard({
+  item,
+  index,
+  locale,
+  isInMyShows,
+  isLiked,
+  onToggleMyShow,
+  onToggleLike,
+  onRequireAuthNavigate,
+  onRequireAuthAction,
+  showRank = false,
+  variant = "event",
+}: {
+  item: ShowCard;
+  index?: number;
+  locale: string;
+  isInMyShows: boolean;
+  isLiked: boolean;
+  onToggleMyShow: (id: string) => void;
+  onToggleLike: (id: string) => void;
+  onRequireAuthNavigate: ProtectedNavigateHandler;
+  onRequireAuthAction: ProtectedActionHandler;
+  showRank?: boolean;
+  variant?: RailCardVariant;
+}) {
+  const {
+    cardRef,
+    mounted,
+    isPreviewOpen,
+    hoverPosition,
+    openPreview,
+    scheduleClosePreview,
+    closePreviewNow,
+    clearCloseTimer,
+  } = useHoverPreview();
+
+  const navigationLockRef = useRef(false);
+
+  const dateLabel = formatRailDateLabel(item.date);
+  const href = getShowHref(locale, item);
+  const playerHref = getPlayerHref(locale, item);
+  const playerOrDetailsHref = playerHref || href;
+
+  const poster = getShowPoster(
+    item,
+    variant === "replay" ? "/images/landing1.png" : "/images/hero-image.png",
+  );
+
+  const previewUrl = getShowPreviewUrl(item);
+
+  const typeLabel = item.isLive
+    ? "Live"
+    : variant === "replay"
+      ? "Replay"
+      : "Event";
+
+  const description =
+    variant === "replay"
+      ? "Watch this replay on demand."
+      : item.isLive
+        ? "Watch this live event on Murika."
+        : item.date
+          ? `Starts on ${item.date}.`
+          : "Discover this Murika event.";
+
+  const isInteractiveTarget = (target: EventTarget | null) => {
+    const element = target as HTMLElement | null;
+
+    return Boolean(
+      element?.closest(
+        "button,a,input,textarea,select,[data-ignore-card-click='true']",
+      ),
+    );
+  };
+
+  const navigateOnce = (targetHref: string | null | undefined) => {
+    if (!targetHref) return;
+    if (navigationLockRef.current) return;
+
+    navigationLockRef.current = true;
+    closePreviewNow();
+    onRequireAuthNavigate(targetHref);
+
+    window.setTimeout(() => {
+      navigationLockRef.current = false;
+    }, 600);
+  };
+
+  const handleCardMouseDown = (event: ReactMouseEvent, targetHref: string) => {
+    if (event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (isInteractiveTarget(event.target)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    navigateOnce(targetHref);
+  };
+
+  const handleCardClick = (event: ReactMouseEvent, targetHref: string) => {
+    if (isInteractiveTarget(event.target)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    navigateOnce(targetHref);
+  };
+
+  const handlePreviewPointerDownCapture = (
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (isInteractiveTarget(event.target)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    navigateOnce(playerOrDetailsHref);
+  };
+
+  return (
+    <>
+      <div className="group relative block w-64 shrink-0 overflow-visible md:w-[302px]">
+        <div
+          ref={cardRef}
+          role="button"
+          tabIndex={0}
+          className="murika-rail-card-media group/media relative h-[190px] cursor-pointer origin-top overflow-hidden rounded-xl border border-white/10 bg-[#111] transition-shadow duration-300 hover:z-30 hover:shadow-[0_20px_45px_rgba(0,0,0,0.75)] focus:outline-none focus:ring-2 focus:ring-primary/70 md:h-[226px]"
+          onMouseEnter={openPreview}
+          onMouseLeave={scheduleClosePreview}
+          onMouseDown={(event) =>
+            handleCardMouseDown(event, playerOrDetailsHref)
+          }
+          onClick={(event) => handleCardClick(event, playerOrDetailsHref)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            navigateOnce(playerOrDetailsHref);
+          }}
+        >
+          <img
+            src={poster}
+            alt={item.title}
+            className="h-full w-full object-cover"
+          />
+
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+
+          {item.isLive ? (
+            <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[0_10px_20px_rgba(0,0,0,0.22)] backdrop-blur-md">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              Live Now
+            </span>
+          ) : dateLabel ? (
+            <div className="absolute left-2.5 top-2.5">
+              <RailDatePill label={dateLabel} />
+            </div>
+          ) : null}
+        </div>
+
+        <div className="mt-4 flex min-h-[52px] items-start gap-2 px-0.5">
+          <div
+            role="button"
+            tabIndex={0}
+            className="min-w-0 flex-1 cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/60"
+            onMouseDown={(event) =>
+              handleCardMouseDown(event, playerOrDetailsHref)
+            }
+            onClick={(event) => handleCardClick(event, playerOrDetailsHref)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+
+              event.preventDefault();
+              event.stopPropagation();
+
+              navigateOnce(playerOrDetailsHref);
+            }}
+          >
+            <p className="line-clamp-1 text-base font-bold leading-6 text-white transition-colors group-hover:text-brand-red md:text-lg">
+              {showRank && typeof index === "number" && (
+                <span className="mr-3 inline-block text-3xl font-black leading-none text-primary md:text-4xl">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              )}
+              {item.title}
+            </p>
+
+            <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
+              {item.artist}
+            </p>
+
+            {item.isLive && getWatchingLabel(item) && (
+              <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
+                {getWatchingLabel(item)}
+              </p>
+            )}
+
+            {variant === "replay" && (
+              <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
+                {getReplayMetaLabel(item)}
+              </p>
+            )}
+
+            {variant === "event" && !item.isLive && (
+              <button
+                type="button"
+                data-ignore-card-click="true"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onRequireAuthAction(() => {
+                    void enableBrowserNotificationForShow(item);
+                  });
+                }}
+                className="relative z-30 mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/18"
+              >
+                <Bell className="h-4 w-4" />
+                Notify me
+              </button>
+            )}
+          </div>
+
+          <CardOverflowMenu
+            item={item}
+            onRequireAuthAction={onRequireAuthAction}
+          />
+        </div>
+      </div>
+
+      {mounted && isPreviewOpen && hoverPosition
+        ? createPortal(
+          <div
+            role="button"
+            tabIndex={0}
+            className="fixed z-[99999] cursor-pointer overflow-hidden rounded-[16px] border border-white/10 bg-[#181818] shadow-[0_24px_70px_rgba(0,0,0,0.95)] outline-none transition-transform duration-200"
+            style={{
+              top: hoverPosition.top,
+              left: hoverPosition.left,
+              width: hoverPosition.width,
+            }}
+            onMouseEnter={() => {
+              clearCloseTimer();
+              openPreview();
+            }}
+            onMouseLeave={scheduleClosePreview}
+            onPointerDownCapture={handlePreviewPointerDownCapture}
+            onMouseDown={(event) =>
+              handleCardMouseDown(event, playerOrDetailsHref)
+            }
+            onClick={(event) =>
+              handleCardClick(event, playerOrDetailsHref)
+            }
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+
+              event.preventDefault();
+              event.stopPropagation();
+
+              navigateOnce(playerOrDetailsHref);
+            }}
+          >
+            <div className="relative h-[205px] bg-black">
+              {previewUrl ? (
+                <PreviewVideo previewUrl={previewUrl} poster={poster} />
+              ) : (
+                <img
+                  src={poster}
+                  alt={item.title}
+                  className="h-full w-full object-cover"
+                />
+              )}
+
+              <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
+
+              <div className="absolute left-4 top-4">
+                {item.isLive ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                    Live Now
+                  </span>
+                ) : dateLabel ? (
+                  <span className="inline-flex rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
+                    {dateLabel}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    data-ignore-card-click="true"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      navigateOnce(playerOrDetailsHref);
+                    }}
+                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
+                    aria-label={
+                      item.isLive
+                        ? "Watch live"
+                        : variant === "replay"
+                          ? "Play replay"
+                          : "Open event"
+                    }
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                  </button>
+
+                  <button
+                    type="button"
+                    data-ignore-card-click="true"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onRequireAuthAction(() => onToggleMyShow(item.id));
+                    }}
+                    className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
+                    aria-label={
+                      isInMyShows
+                        ? "Remove from My Shows"
+                        : "Add to My Shows"
+                    }
+                  >
+                    {isInMyShows ? (
+                      <Check className="h-5 w-5" />
+                    ) : (
+                      <Plus className="h-5 w-5" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-ignore-card-click="true"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onRequireAuthAction(() => onToggleLike(item.id));
+                    }}
+                    className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 transition ${isLiked
+                      ? "border-white bg-white text-black"
+                      : "border-white/35 bg-black/35 text-white hover:border-white hover:bg-white/10"
+                      }`}
+                    aria-label={isLiked ? "Unlike" : "Like"}
+                  >
+                    <ThumbsUp className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  data-ignore-card-click="true"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    navigateOnce(playerOrDetailsHref);
+                  }}
+                  className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
+                  aria-label="More details"
+                >
+                  <ChevronDown className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-black text-white/75">
+                <span className="rounded-md border border-white/35 px-2.5 py-1 uppercase">
+                  {typeLabel}
+                </span>
+
+                {item.quality && (
+                  <span className="rounded-md border border-white/25 px-2.5 py-1 text-xs uppercase">
+                    {item.quality}
+                  </span>
+                )}
+
+                <span>{item.isFree ? "Free" : "Premium"}</span>
+
+                {item.isLive && getWatchingLabel(item) && (
+                  <span>{getWatchingLabel(item)}</span>
+                )}
+
+                {variant === "replay" && (
+                  <span>{getReplayMetaLabel(item)}</span>
+                )}
+              </div>
+
+              <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
+                {item.title}
+              </h3>
+
+              <p className="mt-3 line-clamp-2 text-base font-medium leading-7 text-white/65">
+                {item.artist || "Murika creator event."}
+              </p>
+
+              <p className="mt-4 line-clamp-2 text-sm font-semibold leading-6 text-white/80">
+                {description}
+              </p>
+            </div>
+          </div>,
+          document.body,
+        )
+        : null}
+    </>
+  );
+}
+function RailArrow({
+  direction,
+  isScrollable,
+  canScroll,
+  isAnimating,
+  onClick,
+}: {
+  direction: "left" | "right";
+  isScrollable: boolean;
+  canScroll: boolean;
+  isAnimating: boolean;
+  onClick: () => void;
+}) {
+  const Icon = direction === "left" ? ChevronLeft : ChevronRight;
+
+  if (!isScrollable) return null;
+
+  return (
+    <button
+      type="button"
+      onMouseEnter={notifyRailArrowHover}
+      onFocus={notifyRailArrowHover}
+      onClick={() => {
+        notifyRailArrowHover();
+        onClick();
+      }}
+      aria-label={`Scroll ${direction}`}
+      disabled={!canScroll || isAnimating}
+      className={`absolute top-[103px] z-[100000] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.55)] backdrop-blur transition-all duration-300 group-hover/row:opacity-100 md:top-[121px] md:inline-flex ${direction === "left" ? "left-[var(--page-gutter)]" : "right-[var(--page-gutter)]"
+        } ${canScroll
+          ? "hover:scale-105 hover:border-brand-red/60 hover:bg-brand-red/45"
+          : "cursor-not-allowed group-hover/row:opacity-35"
+        }`}
+    >
+      <Icon className="h-5 w-5" />
+    </button>
+  );
+}
+
+function RailShadow({ side, show }: { side: "left" | "right"; show: boolean }) {
+  return (
+    <div
+      className={`pointer-events-none absolute inset-y-0 ${side === "left"
+        ? "left-0 bg-[linear-gradient(to_right,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]"
+        : "right-0 bg-[linear-gradient(to_left,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]"
+        } z-20 hidden w-[calc(var(--page-gutter)+4rem)] transition-opacity duration-300 sm:block ${show ? "opacity-100" : "opacity-0"
+        }`}
+    />
+  );
+}
+
+function InlineRail({
+  title,
+  ctaLabel,
+  ctaOnClick,
+  children,
+  scrollAmount = 620,
+  resetKey,
+}: {
+  title: string;
+  ctaLabel?: string;
+  ctaOnClick?: () => void;
+  children: ReactNode;
+  scrollAmount?: number;
+  resetKey?: string | number;
+}) {
+  const {
+    railRef,
+    isScrollable,
+    canScrollLeft,
+    canScrollRight,
+    isAnimating,
+    isDragging,
+    isInteracting,
+    scroll,
+    handleWheel,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
+    handlePointerCancel,
+    handlePointerLeave,
+    handleClickCapture,
+  } = useHorizontalRail(scrollAmount, [resetKey]);
+
+  const edgePadding = "var(--page-gutter)";
+
+  return (
+    <section className="group/rail relative mb-10">
+      <div className="mb-6 w-full px-[var(--page-gutter)] pt-6 lg:mb-8">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-2xl font-semibold uppercase tracking-wider text-primary sm:text-3xl md:text-4xl">
+            {title}
+          </h2>
+
+          <div className="flex items-center gap-3">
+            {ctaLabel && (
+              <button
+                type="button"
+                onClick={ctaOnClick}
+                className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 md:px-5 md:py-3"
+              >
+                {ctaLabel}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="group/row relative w-full"
+        data-rail-interacting={isInteracting ? "true" : "false"}
+      >
+        <RailArrow
+          direction="left"
+          isScrollable={isScrollable}
+          canScroll={canScrollLeft}
+          isAnimating={isAnimating}
+          onClick={() => scroll("left")}
+        />
+
+        <RailArrow
+          direction="right"
+          isScrollable={isScrollable}
+          canScroll={canScrollRight}
+          isAnimating={isAnimating}
+          onClick={() => scroll("right")}
+        />
+
+        <RailShadow side="left" show={isScrollable && canScrollLeft} />
+        <RailShadow side="right" show={isScrollable && canScrollRight} />
+
+        <div
+          ref={railRef}
+          onWheel={handleWheel}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onPointerLeave={handlePointerLeave}
+          onClickCapture={handleClickCapture}
+          className={`scrollbar-hide flex gap-4 overflow-x-auto overflow-y-visible pt-2 md:gap-6 lg:pb-16 [overscroll-behavior-x:contain] [scroll-behavior:auto] [touch-action:pan-x] ${isDragging ? "cursor-grabbing select-none" : "cursor-grab"
+            }`}
+          style={{
+            paddingLeft: edgePadding,
+            paddingRight: edgePadding,
+            scrollPaddingLeft: edgePadding,
+            scrollPaddingRight: edgePadding,
+            WebkitOverflowScrolling: "touch",
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ErrorDisplay({
+  title,
+  message,
+  onRetry,
+}: {
+  title: string;
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
+        <svg
+          className="h-6 w-6 text-brand-red"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
+          />
+        </svg>
+      </div>
+
+      <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
+      <p className="mb-4 text-sm text-white/70">{message}</p>
+
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
+        >
+          Try Again
+        </button>
+      )}
+    </div>
+  );
+}
+
+function EmptyRailMessage({ message }: { message: string }) {
+  return (
+    <div className="w-full rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-white/70">
+      {message}
+    </div>
+  );
+}
+
+function FeaturedArtistCard({ artist }: { artist: any }) {
+  return (
+    <article className="group w-36 shrink-0 cursor-pointer text-left md:w-40">
+      <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-full border-2 border-white/10 shadow-[0_8px_22px_rgba(0,0,0,0.32)] transition-all duration-300 group-hover:border-brand-red group-hover:shadow-[0_14px_30px_rgba(0,0,0,0.45)] md:h-32 md:w-32">
+        <img
+          src={artist.image}
+          alt={artist.name}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+        />
+      </div>
+
+      <h3 className="mt-3 line-clamp-2 text-center text-xs font-semibold leading-tight text-white transition group-hover:text-primary">
+        {artist.name}
+      </h3>
+    </article>
+  );
+}
+
+function CircleInlineRail({
+  title,
+  items,
+  renderItem,
+}: {
+  title: string;
+  items: any[];
+  renderItem: (item: any) => ReactNode;
+}) {
+  if (!items || items.length === 0) return null;
+
+  return (
+    <InlineRail title={title} scrollAmount={520} resetKey={items.length}>
+      {items.map(renderItem)}
+    </InlineRail>
+  );
+}
+
+function PromoBanner() {
+  const t = useTranslations("browse");
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
+      <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
+      <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
+      <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
+
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
+            {t("promo.label")}
+          </p>
+
+          <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
+            {t("promo.title")}
+            <br />
+            {t("promo.titleLine2")}
+          </h3>
+
+          <p className="mt-2 text-sm text-white/78">{t("promo.description")}</p>
+        </div>
+
+        <div className="flex flex-col items-start gap-2">
+          <button
+            type="button"
+            className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
+          >
+            {t("promo.cta")}
+          </button>
+
+          <p className="pl-1 text-[11px] text-white/72">
+            {t("promo.disclaimer")}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function mapLivestreamToShowCard(ls: any): ShowCard {
+  const event = ls?.event || {};
+
+  const title =
+    event.title ||
+    ls?.owner?.eventTitle ||
+    ls?.owner?.title ||
+    "Untitled Stream";
+
+  const artist = Array.isArray(event.creative_names)
+    ? event.creative_names.join(", ")
+    : event.creative_names || ls?.owner?.creative_names || "Unknown Artist";
+
+  const image =
+    getStreamUrl(event.coverImageFileId) ||
+    event.coverImageUrl ||
+    ls?.owner?.coverImageUrl ||
+    "/images/hero-image.png";
+
+  const playbackId = extractPlaybackId(ls);
+  const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+
+  return {
+    id: ls?.id || ls?.muxLiveStreamId || event.id || `stream-${title}`,
+
+    /**
+     * Real event id only. This is used by GET /api/v1/events/{eventId}.
+     */
+    eventId:
+      event?.id ||
+      ls?.eventId ||
+      ls?.event_id ||
+      ls?.owner?.eventId ||
+      ls?.owner?.event_id,
+
+    /**
+     * Real stream id only. This is used by watch/pay APIs.
+     */
+    streamRouteId:
+      ls?.id ||
+      ls?.streamId ||
+      ls?.stream_id ||
+      ls?.liveStreamId ||
+      ls?.live_stream_id ||
+      ls?.muxLiveStreamId,
+
+    title,
+    artist,
+    image,
+    badge: ls?.status === "active" ? "Live" : "Upcoming",
+    isLive: ls?.status === "active",
+    date: event.startAt
+      ? new Date(event.startAt).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+      : undefined,
+    isFree: true,
+    playbackId,
+    viewerCount,
+  };
+}
+function mapRecordedAssetToShowCard(asset: any): ShowCard {
+  const event = asset?.event || {};
+  const playbackId = extractPlaybackId(asset);
+
+  const title =
+    event.title ||
+    asset?.owner?.eventTitle ||
+    asset?.owner?.title ||
+    "Recorded Replay";
+
+  const artist = Array.isArray(event.creative_names)
+    ? event.creative_names.join(", ")
+    : event.creative_names || asset?.owner?.creative_names || "Murika Artist";
+
+  const image =
+    getStreamUrl(event.coverImageFileId) ||
+    event.coverImageUrl ||
+    asset?.owner?.coverImageUrl ||
+    (playbackId
+      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
+      : "/images/landing1.png");
+
+  const recordingId = asset?.id || asset?.muxAssetId;
+
+  return {
+    id: recordingId || asset?.liveStreamId || "asset",
+
+    /**
+     * Real event id only.
+     * This is useful for display and event context, but the replay player
+     * must use recordingId with source=asset.
+     */
+    eventId:
+      event?.id ||
+      event?.eventId ||
+      event?.event_id ||
+      asset?.eventId ||
+      asset?.event_id ||
+      asset?.owner?.eventId ||
+      asset?.owner?.event_id,
+
+    /**
+     * Recorded livestream asset identity.
+     * This is used by:
+     * GET /api/v1/events/assets/{id}
+     */
+    recordingId,
+    muxAssetId: asset?.muxAssetId,
+
+    /**
+     * Keep streamRouteId only as metadata.
+     * Do not use it for replay navigation.
+     */
+    streamRouteId:
+      asset?.liveStreamId ||
+      asset?.live_stream_id ||
+      asset?.liveStream?.id ||
+      asset?.streamId ||
+      asset?.stream_id ||
+      undefined,
+
+    playbackKind: "replay",
+    title,
+    artist,
+    image,
+    badge: "Replay",
+    date: asset?.createdAt
+      ? new Date(asset.createdAt).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+      : undefined,
+    isFree: true,
+    quality: asset?.duration ? `${Math.floor(asset.duration / 60)}m` : "HD",
+    playbackId,
+    viewCount: getViewCount(asset),
+    streamedAt:
+      asset?.createdAt ||
+      asset?.readyAt ||
+      asset?.updatedAt ||
+      event.endAt ||
+      event.startAt,
+  };
+}
+
+function mapUpcomingToShowCard(ls: any): ShowCard {
+  const event = ls?.event || {};
+
+  const title =
+    event.title ||
+    ls?.owner?.eventTitle ||
+    ls?.owner?.title ||
+    "Upcoming Stream";
+
+  const artist = Array.isArray(event.creative_names)
+    ? event.creative_names.join(", ")
+    : event.creative_names || ls?.owner?.creative_names || "Various Artists";
+
+  const image =
+    getStreamUrl(event.coverImageFileId) ||
+    event.coverImageUrl ||
+    ls?.owner?.coverImageUrl ||
+    "/images/hero-image.png";
+
+  const startAt = event.startAt ? new Date(event.startAt) : null;
+  const isActuallyLive = !!startAt && startAt <= new Date();
+  const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+
+  return {
+    id: ls?.id || ls?.muxLiveStreamId || event.id || `upcoming-${title}`,
+
+    /**
+     * Real event id only. This is used by GET /api/v1/events/{eventId}.
+     */
+    eventId:
+      event?.id ||
+      ls?.eventId ||
+      ls?.event_id ||
+      ls?.owner?.eventId ||
+      ls?.owner?.event_id,
+
+    /**
+     * Real stream id only. This is used by watch/pay APIs.
+     */
+    streamRouteId:
+      ls?.id ||
+      ls?.streamId ||
+      ls?.stream_id ||
+      ls?.liveStreamId ||
+      ls?.live_stream_id ||
+      ls?.muxLiveStreamId,
+
+    title,
+    artist,
+    image,
+    badge: isActuallyLive ? "Live" : "Coming Soon",
+    date: startAt
+      ? startAt.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+      : undefined,
+    isFree: true,
+    isLive: isActuallyLive,
+    playbackId: extractPlaybackId(ls),
+    viewerCount,
+  };
+}
+
+export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
+  const t = useTranslations("browse");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const pendingAfterLoginActionRef = useRef<(() => void) | null>(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
+  const [muted, setMuted] = useState(true);
+  const [myShows, setMyShows] = useState<Set<string>>(new Set());
+  const [likedShows, setLikedShows] = useState<Set<string>>(new Set());
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [activeHeroIndex, setActiveHeroIndex] = useState(0);
+  const [viewerCounts, setViewerCounts] = useState<Record<string, number>>({});
+
+  const safeT = (key: string, fallback: string) => {
+    try {
+      const value = t(key as any);
+      return value === key ? fallback : value;
+    } catch {
+      return fallback;
+    }
+  };
+
+  const isAuthenticated = useCallback(() => {
+    return Boolean(getAuthToken());
+  }, []);
+
+  const requireAuthAction = useCallback(
+    (action: () => void) => {
+      if (isAuthenticated()) {
+        action();
+        return;
+      }
+
+      pendingAfterLoginActionRef.current = action;
+      setIsLoginModalOpen(true);
+    },
+    [isAuthenticated],
+  );
+
+  const requireAuthNavigate = useCallback(
+    (href: string) => {
+      requireAuthAction(() => router.push(href));
+    },
+    [requireAuthAction, router],
+  );
+
+  const handleLoginSuccess = useCallback(() => {
+    const pendingAction = pendingAfterLoginActionRef.current;
+    pendingAfterLoginActionRef.current = null;
+
+    if (pendingAction) {
+      pendingAction();
+      return;
+    }
+
+    router.refresh();
+  }, [router]);
+
+  const {
+    data: livestreamData,
+    isLoading: isLoadingLive,
+    error: livestreamError,
+  } = useSafeQuery({
+    queryKey: ["livestreams", "active"],
+    queryFn: () => getLivestreams({ page: 1, limit: 12, status: "active" }),
+    staleTime: 300000,
+    refetchInterval: 300000,
+    refetchOnWindowFocus: false,
+  });
+
+  const {
+    data: recordedAssets,
+    isLoading: isLoadingAssets,
+    error: assetsError,
+  } = useSafeQuery({
+    queryKey: ["recordedAssets", "ready"],
+    queryFn: () => getRecordedAssets({ status: "ready" }),
+    staleTime: 900000,
+    refetchOnWindowFocus: false,
+  });
+
+  const {
+    data: upcomingEvents,
+    isLoading: isLoadingUpcoming,
+    error: upcomingError,
+  } = useSafeQuery({
+    queryKey: ["upcomingEvents", "scheduled"],
+    queryFn: () =>
+      getLivestreams({ page: 1, limit: 12, appStatus: "scheduled" }),
+    staleTime: 600000,
+    refetchOnWindowFocus: false,
+  });
+
+  const { data: featuredEvents } = useSafeQuery({
+    queryKey: ["featuredArtists"],
+    queryFn: () => getFeaturedArtistLivestreams(),
+    staleTime: 900000,
+    refetchOnWindowFocus: false,
+  });
+
+  const livestreamList = Array.isArray((livestreamData as any)?.data)
+    ? (livestreamData as any).data
+    : Array.isArray(livestreamData)
+      ? livestreamData
+      : [];
+
+  const recordedAssetList = Array.isArray(recordedAssets)
+    ? recordedAssets
+    : Array.isArray((recordedAssets as any)?.data)
+      ? (recordedAssets as any).data
+      : Array.isArray((recordedAssets as any)?.data?.items)
+        ? (recordedAssets as any).data.items
+        : [];
+
+  const upcomingList = Array.isArray((upcomingEvents as any)?.data)
+    ? (upcomingEvents as any).data
+    : Array.isArray(upcomingEvents)
+      ? upcomingEvents
+      : [];
+
+  const mappedLivestreams: ShowCard[] = useMemo(() => {
+    return livestreamList.map(mapLivestreamToShowCard).filter(Boolean);
+  }, [livestreamList]);
+
+  const mappedAssets: ShowCard[] = useMemo(() => {
+    return recordedAssetList
+      .filter((asset: any) => asset?.status === "ready")
+      .slice(0, 12)
+      .map(mapRecordedAssetToShowCard)
+      .filter(Boolean);
+  }, [recordedAssetList]);
+
+  const mappedUpcoming: ShowCard[] = useMemo(() => {
+    return upcomingList
+      .filter((ls: any) => {
+        const event = ls?.event || {};
+        const title =
+          event?.title || ls?.owner?.eventTitle || ls?.owner?.title || ls?.title;
+        const eventId =
+          event?.id ||
+          ls?.eventId ||
+          ls?.event_id ||
+          ls?.owner?.eventId ||
+          ls?.owner?.event_id;
+
+        return Boolean(title && eventId);
+      })
+      .map(mapUpcomingToShowCard)
+      .filter(Boolean);
+  }, [upcomingList]);
+
+
+  const mappedLivestreamsWithViewerCounts = useMemo(() => {
+    return mappedLivestreams.map((item) => ({
+      ...item,
+      viewerCount:
+        item.streamRouteId && viewerCounts[item.streamRouteId] !== undefined
+          ? viewerCounts[item.streamRouteId]
+          : item.viewerCount,
+    }));
+  }, [mappedLivestreams, viewerCounts]);
+
+  const mappedUpcomingWithViewerCounts = useMemo(() => {
+    return mappedUpcoming.map((item) => ({
+      ...item,
+      viewerCount:
+        item.streamRouteId && viewerCounts[item.streamRouteId] !== undefined
+          ? viewerCounts[item.streamRouteId]
+          : item.viewerCount,
+    }));
+  }, [mappedUpcoming, viewerCounts]);
+
+  const featuredArtists = useMemo(() => {
+    const events = Array.isArray(featuredEvents)
+      ? featuredEvents
+      : Array.isArray((featuredEvents as any)?.data)
+        ? (featuredEvents as any).data
+        : [];
+
+    const map = new Map<string, any>();
+
+    events.forEach((event: any) => {
+      const profile =
+        event?.organiserProfile || event?.organizerProfile || event?.profile;
+      if (!profile?.id) return;
+
+      if (!map.has(profile.id)) {
+        map.set(profile.id, {
+          id: profile.id,
+          name:
+            profile.stage_name ||
+            profile.official_name ||
+            event.creative_names ||
+            profile.username ||
+            "Artist",
+          image:
+            getStreamUrl(profile.profile_image_file_id) ||
+            profile.profile_image_url ||
+            "/images/hero-image.png",
+        });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [featuredEvents]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncMyShows = () => {
+      try {
+        const raw = localStorage.getItem("murikaMyShows");
+        const parsed = raw ? JSON.parse(raw) : [];
+        setMyShows(new Set(Array.isArray(parsed) ? parsed : []));
+      } catch {
+        setMyShows(new Set());
+      }
+    };
+
+    syncMyShows();
+
+    window.addEventListener("storage", syncMyShows);
+    window.addEventListener(
+      "murika:myshows-updated",
+      syncMyShows as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener("storage", syncMyShows);
+      window.removeEventListener(
+        "murika:myshows-updated",
+        syncMyShows as EventListener,
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const syncLikedShows = () => {
+      try {
+        const raw = localStorage.getItem("murikaLikedShows");
+        const parsed = raw ? JSON.parse(raw) : [];
+        setLikedShows(new Set(Array.isArray(parsed) ? parsed : []));
+      } catch {
+        setLikedShows(new Set());
+      }
+    };
+
+    syncLikedShows();
+
+    window.addEventListener("storage", syncLikedShows);
+    window.addEventListener(
+      "murika:likedshows-updated",
+      syncLikedShows as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener("storage", syncLikedShows);
+      window.removeEventListener(
+        "murika:likedshows-updated",
+        syncLikedShows as EventListener,
+      );
+    };
+  }, []);
+
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const readStoredViewerCounts = () => {
+      try {
+        const raw = localStorage.getItem("murikaLivestreamViewerCounts");
+        const parsed = raw ? JSON.parse(raw) : {};
+
+        if (parsed && typeof parsed === "object") {
+          setViewerCounts(parsed);
+        }
+      } catch {
+        setViewerCounts({});
+      }
+    };
+
+    const handleViewerUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ streamId?: string; viewers?: number }>).detail;
+
+      if (!detail?.streamId || typeof detail.viewers !== "number") {
+        readStoredViewerCounts();
+        return;
+      }
+
+      setViewerCounts((current) => ({
+        ...current,
+        [detail.streamId as string]: detail.viewers as number,
+      }));
+    };
+
+    readStoredViewerCounts();
+
+    window.addEventListener("storage", readStoredViewerCounts);
+    window.addEventListener(
+      "murika:livestream-viewers",
+      handleViewerUpdate as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener("storage", readStoredViewerCounts);
+      window.removeEventListener(
+        "murika:livestream-viewers",
+        handleViewerUpdate as EventListener,
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    const streamIds = [...mappedLivestreams, ...mappedUpcoming]
+      .map((item) => item.streamRouteId)
+      .filter(Boolean) as string[];
+
+    if (streamIds.length === 0) return;
+
+    const socket = io(getLivestreamSocketUrl(), {
+      transports: ["websocket"],
+      forceNew: true,
+    });
+
+    socket.on(
+      "livestream:viewers",
+      (payload: { streamId?: string; viewers?: number }) => {
+        if (!payload?.streamId || typeof payload.viewers !== "number") return;
+
+        setViewerCounts((current) => {
+          const next = {
+            ...current,
+            [payload.streamId as string]: payload.viewers as number,
+          };
+
+          try {
+            localStorage.setItem("murikaLivestreamViewerCounts", JSON.stringify(next));
+            window.dispatchEvent(
+              new CustomEvent("murika:livestream-viewers", {
+                detail: {
+                  streamId: payload.streamId,
+                  viewers: payload.viewers,
+                },
+              }),
+            );
+          } catch {
+            // Non-critical viewer count cache.
+          }
+
+          return next;
+        });
+      },
+    );
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [mappedLivestreams, mappedUpcoming]);
+
+  const toggleMyShow = (id: string) => {
+    setMyShows((prev) => {
+      const next = new Set(prev);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("murikaMyShows", JSON.stringify(Array.from(next)));
+        window.dispatchEvent(new Event("murika:myshows-updated"));
+      }
+      return next;
+    });
+  };
+
+  const toggleLikedShow = (id: string) => {
+    setLikedShows((prev) => {
+      const next = new Set(prev);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem(
+          "murikaLikedShows",
+          JSON.stringify(Array.from(next)),
+        );
+        window.dispatchEvent(new Event("murika:likedshows-updated"));
+      }
+
+      return next;
+    });
+  };
+
+  const toggleMuted = () => {
+    if (!videoRef.current) return;
+
+    const nextMuted = !muted;
+    videoRef.current.muted = nextMuted;
+    setMuted(nextMuted);
+  };
+
+  const hasLiveStreams = mappedLivestreamsWithViewerCounts.length > 0;
+  const hasUpcomingStreams = mappedUpcomingWithViewerCounts.length > 0;
+  const carouselItems = hasLiveStreams
+    ? mappedLivestreamsWithViewerCounts
+    : hasUpcomingStreams
+      ? mappedUpcomingWithViewerCounts
+      : [];
+
+  const activeHeroIndexSafe = Math.min(
+    activeHeroIndex,
+    Math.max(0, carouselItems.length - 1),
+  );
+
+  const fallbackHeroItem: ShowCard = {
+    id: "murika-fallback-hero",
+    title: DEFAULT_HERO_TITLE,
+    artist: DEFAULT_HERO_ARTIST,
+    image: DEFAULT_HERO_IMAGE,
+    isFree: true,
+  };
+
+  const heroCtaItem =
+    carouselItems[Math.max(0, activeHeroIndexSafe)] || fallbackHeroItem;
+  const isFallbackHero = heroCtaItem.id === fallbackHeroItem.id;
+  const heroCtaText = isFallbackHero
+    ? "Explore Murika"
+    : heroCtaItem?.isFree
+      ? safeT("watchNow", "Watch Now")
+      : safeT("getTicket", "Get Ticket");
+  const heroCtaHref = isFallbackHero
+    ? `/${locale}/events`
+    : getShowHref(locale, heroCtaItem);
+  const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
+  const heroUsesImage = !!heroCtaItem?.image;
+  const heroViewerCount = heroCtaItem.streamRouteId
+    ? viewerCounts[heroCtaItem.streamRouteId] ?? heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined)
+    : heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined);
+  const heroViewerLabel = formatViewerCount(heroViewerCount);
+
+  useEffect(() => {
+    if (carouselItems.length <= 1) return;
+
+    const interval = window.setInterval(() => {
+      setActiveHeroIndex((prev) => (prev + 1) % carouselItems.length);
+    }, 8000);
+
+    return () => window.clearInterval(interval);
+  }, [carouselItems.length]);
+
+  const renderRailSkeletons = (count = 4) => (
+    <>
+      {Array.from({ length: count }).map((_, index) => (
+        <div
+          key={index}
+          className="h-[242px] w-64 shrink-0 animate-pulse rounded-xl bg-white/5 md:h-[282px] md:w-[302px]"
+        />
+      ))}
+    </>
+  );
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
+      <style jsx global>{`
+        [data-rail-interacting="true"] .murika-rail-card-media {
+          transform: none !important;
+          box-shadow: none !important;
+          z-index: auto !important;
+          transition-property: none !important;
+        }
+
+        [data-rail-interacting="true"] .murika-rail-card-actions {
+          opacity: 0 !important;
+          pointer-events: none !important;
+        }
+      `}</style>
+      <section className="relative z-10 h-screen w-screen overflow-hidden bg-black">
+        {heroUsesImage ? (
+          <img
+            src={heroCtaItem.image}
+            alt={heroCtaItem.title}
+            className="absolute inset-0 h-full w-full object-cover object-center md:object-[68%_center]"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            autoPlay
+            loop
+            muted={muted}
+            playsInline
+            className="absolute inset-0 h-full w-full object-cover object-center md:object-[68%_center]"
+            poster="/images/hero-image.png"
+          >
+            <source src={HERO_VIDEO} type="video/mp4" />
+          </video>
+        )}
+
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.96)_0%,rgba(0,0,0,0.88)_20%,rgba(0,0,0,0.58)_42%,rgba(0,0,0,0.22)_72%,rgba(0,0,0,0.08)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black via-black/65 to-transparent" />
+
+        {!heroUsesImage && (
+          <button
+            type="button"
+            onClick={toggleMuted}
+            className="absolute bottom-8 right-6 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 md:right-10"
+            aria-label={muted ? "Unmute video" : "Mute video"}
+          >
+            {muted ? (
+              <VolumeX className="h-5 w-5" />
+            ) : (
+              <Volume2 className="h-5 w-5" />
+            )}
+          </button>
+        )}
+
+        <div className="absolute inset-0 z-20 flex items-center">
+          <div className="w-full px-[var(--page-gutter)]">
+            <div className="w-full">
+              <div className="max-w-4xl">
+                <h1
+                  className="text-xl tracking-tight text-white sm:text-2xl md:text-3xl lg:text-4xl mb-6 max-w-2xl uppercase text-left leading-[1.02]"
+                  style={{ fontFamily: "Glancyr" }}
+                >
+                  {heroCtaItem.title}
+                </h1>
+
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20 bg-white/10">
+                    <img
+                      src={heroCtaItem.image || DEFAULT_HERO_IMAGE}
+                      alt={heroCtaItem.artist}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+
+                  <p className="text-base font-black text-white/85 md:text-lg">
+                    {heroCtaItem.artist}
+                  </p>
+
+                  {heroCtaItem.isLive && (
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-xs font-black uppercase tracking-wide text-white">
+                      <span className="h-2 w-2 rounded-full bg-white" />
+                      Live
+                    </span>
+                  )}
+                </div>
+
+                {heroViewerLabel && (
+                  <span className="inline-flex items-center gap-1.5 pt-4 text-xs font-black uppercase tracking-wide text-white/85">
+                    <Users className="h-3.5 w-3.5 text-primary" />
+                    {heroViewerLabel}
+                  </span>
+                )}
+
+                <div className="mt-8 flex flex-wrap items-center gap-4">
+                  {heroCtaItem.isFree ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requireAuthNavigate(heroCtaPlayerHref || heroCtaHref)
+                      }
+                      className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                    >
+                      <Play className="mr-2 h-4 w-4 fill-current" />
+                      {heroCtaItem.isLive ? "Watch live" : heroCtaText}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        requireAuthAction(() => setIsCartOpen(true))
+                      }
+                      className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                    >
+                      {heroCtaText}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {carouselItems.length > 0 && (
+          <div className="absolute bottom-8 left-0 right-0 z-30 px-[var(--page-gutter)]">
+            <div className="w-full">
+              <div className="flex max-w-4xl items-end gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                {carouselItems.slice(0, 5).map((item, index) => {
+                  const isActive = index === activeHeroIndexSafe;
+                  const thumb = item.image || "/images/hero-image.png";
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveHeroIndex(index)}
+                      className="group shrink-0 text-left"
+                      aria-label={`Show ${item.title}`}
+                    >
+                      <div
+                        className={`relative h-16 w-28 overflow-hidden rounded-md border transition-all duration-300 md:h-20 md:w-40 ${isActive
+                          ? "border-white/70 opacity-100"
+                          : "border-white/10 opacity-60 hover:opacity-90"
+                          }`}
+                      >
+                        <img
+                          src={thumb}
+                          alt={item.title}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+
+                        <div className="absolute inset-0 bg-black/10" />
+
+                        {item.isLive && (
+                          <div className="absolute left-2 top-2 rounded bg-primary px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+                            Live
+                          </div>
+                        )}
+                      </div>
+
+                      <div
+                        className={`mt-2 h-1 rounded-full transition-all duration-300 ${isActive ? "bg-primary" : "bg-primary/0"
+                          }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
+        <InlineRail
+          title="Live on Murika"
+          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
+          resetKey={mappedLivestreamsWithViewerCounts.length}
+        >
+          {isLoadingLive ? (
+            renderRailSkeletons()
+          ) : livestreamError ? (
+            <ErrorDisplay
+              title="Failed to load live streams"
+              message={
+                livestreamError instanceof Error
+                  ? livestreamError.message
+                  : "Unable to fetch live streams. Please check your connection and try again."
+              }
+              onRetry={() =>
+                queryClient.invalidateQueries({
+                  queryKey: ["livestreams", "active"],
+                })
+              }
+            />
+          ) : mappedLivestreamsWithViewerCounts.length > 0 ? (
+            mappedLivestreamsWithViewerCounts.map((item, index) => (
+              <ShowRailCard
+                key={item.id}
+                item={item}
+                index={index}
+                locale={locale}
+                isInMyShows={myShows.has(item.id)}
+                isLiked={likedShows.has(item.id)}
+                onToggleMyShow={toggleMyShow}
+                onToggleLike={toggleLikedShow}
+                onRequireAuthNavigate={requireAuthNavigate}
+                onRequireAuthAction={requireAuthAction}
+                showRank
+                variant="live"
+              />
+            ))
+          ) : (
+            <EmptyRailMessage message="No live streams are available right now." />
+          )}
+        </InlineRail>
+
+        <InlineRail
+          title="Live Soon"
+          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
+          resetKey={mappedUpcomingWithViewerCounts.length}
+        >
+          {isLoadingUpcoming ? (
+            renderRailSkeletons()
+          ) : upcomingError ? (
+            <ErrorDisplay
+              title="Failed to load upcoming events"
+              message={
+                upcomingError instanceof Error
+                  ? upcomingError.message
+                  : "Unable to fetch upcoming events. Please try again."
+              }
+              onRetry={() =>
+                queryClient.invalidateQueries({
+                  queryKey: ["upcomingEvents", "scheduled"],
+                })
+              }
+            />
+          ) : mappedUpcomingWithViewerCounts.length > 0 ? (
+            mappedUpcomingWithViewerCounts.map((item, index) => (
+              <ShowRailCard
+                key={item.id}
+                item={item}
+                index={index}
+                locale={locale}
+                isInMyShows={myShows.has(item.id)}
+                isLiked={likedShows.has(item.id)}
+                onToggleMyShow={toggleMyShow}
+                onToggleLike={toggleLikedShow}
+                onRequireAuthNavigate={requireAuthNavigate}
+                onRequireAuthAction={requireAuthAction}
+                variant="event"
+              />
+            ))
+          ) : (
+            <EmptyRailMessage message="No upcoming livestreams are available right now." />
+          )}
+        </InlineRail>
+
+        <div className="mb-10">
+          <VideosOnDemandSection
+            locale={locale}
+            seeAllHref={`/${locale}/browse/see-all/vod`}
+            title="Videos on Demand"
+            subtitle={safeT("top10.seeAll", "See all")}
+            limit={14}
+          />
+        </div>
+
+        <InlineRail
+          title="Recent Replays"
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/replays`)}
+          ctaLabel={safeT("top10.seeAll", "See all")}
+          resetKey={mappedAssets.length}
+        >
+          {isLoadingAssets ? (
+            renderRailSkeletons()
+          ) : assetsError ? (
+            <ErrorDisplay
+              title="Failed to load replays"
+              message={
+                assetsError instanceof Error
+                  ? assetsError.message
+                  : "Unable to fetch recorded content. Please check your connection and try again."
+              }
+              onRetry={() =>
+                queryClient.invalidateQueries({
+                  queryKey: ["recordedAssets", "ready"],
+                })
+              }
+            />
+          ) : mappedAssets.length > 0 ? (
+            mappedAssets.map((item, index) => (
+              <ShowRailCard
+                key={item.id}
+                item={item}
+                index={index}
+                locale={locale}
+                isInMyShows={myShows.has(item.id)}
+                isLiked={likedShows.has(item.id)}
+                onToggleMyShow={toggleMyShow}
+                onToggleLike={toggleLikedShow}
+                onRequireAuthNavigate={requireAuthNavigate}
+                onRequireAuthAction={requireAuthAction}
+                variant="replay"
+              />
+            ))
+          ) : (
+            <EmptyRailMessage message="No replays are available yet." />
+          )}
+        </InlineRail>
+
+        {/* <CircleInlineRail
+          title={safeT('venues.title', 'Featured Venues')}
+          items={VENUES}
+          renderItem={(venue) => <FeaturedVenueCard key={venue.id} venue={venue} />}
+        /> */}
+        <CircleInlineRail
+          title="Featured Artists"
+          items={featuredArtists}
+          renderItem={(artist) => (
+            <FeaturedArtistCard key={artist.id} artist={artist} />
+          )}
+        />
+        {/* <div className="px-[var(--page-gutter)]">
+          <button
+            type="button"
+            onClick={() => router.push(`/${locale}/browse/see-all/artists`)}
+            className="-mt-6 mb-10 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition hover:bg-primary/90"
+          >
+            See all
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div> */}
+        <div className="px-4 py-8 sm:px-6 sm:py-10 md:px-8 lg:px-16 lg:py-12">
+          <div className="w-full">
+            <PromoBanner />
+          </div>
+        </div>
+      </div>
+
+      <BrowseCartOverlay
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        item={{
+          id: heroCtaItem.id,
+          title: heroCtaItem.title,
+          artist: heroCtaItem.artist,
+          image: heroCtaItem.image,
+        }}
+        ticketPrice={45000}
+        locale={locale}
+      />
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        // onLoginSuccess={handleLoginSuccess}
+        onLoginSuccess={() => router.push("/en/browse")}
+      />
+    </main>
+  );
+}

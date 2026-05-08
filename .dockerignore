@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.local
+.env.development
+.env.production
+.vscode
+dist
+.git
+npm-debug.log
+Dockerfile
+docker-compose.staging.yml

@@ -1,0 +1,712 @@
+// src/app/[locale]/(core)/browse/videos/[videoId]/pay/page.tsx
+
+"use client";
+
+import { use, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  CreditCard,
+  Loader2,
+  Lock,
+  RefreshCcw,
+} from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAuthToken } from "@/services/auth";
+import {
+  formatVodMoney,
+  getOpenVodVideo,
+  getVodThumbnail,
+  getVodVideo,
+  payForVodVideo,
+} from "@/services/vod";
+
+type Props = {
+  params: Promise<{ locale: string; videoId: string }>;
+};
+
+const PAID_STATUSES = new Set([
+  "PAID",
+  "SUCCESS",
+  "SUCCESSFUL",
+  "COMPLETED",
+  "CONFIRMED",
+  "APPROVED",
+]);
+
+const UNPAID_STATUSES = new Set([
+  "PENDING",
+  "PROCESSING",
+  "INITIATED",
+  "WAITING",
+  "FAILED",
+  "CANCELLED",
+  "CANCELED",
+  "EXPIRED",
+  "UNPAID",
+]);
+
+function getVideoAmount(video: any) {
+  return Number(video?.amount || 0);
+}
+
+function contentLooksPaid(video: any) {
+  return Boolean(video?.isPaidContent) || getVideoAmount(video) > 0;
+}
+
+function getPaymentStatus(video: any) {
+  const rawStatus =
+    video?.paymentStatus ||
+    video?.payment?.status ||
+    video?.lastPayment?.status ||
+    video?.vodPayment?.status ||
+    video?.purchase?.status ||
+    "";
+
+  return String(rawStatus).toUpperCase();
+}
+
+function hasPaidAccess(video: any) {
+  if (!video) return false;
+
+  if (video.videoPaid === true) return true;
+  if (video.hasPaid === true) return true;
+  if (video.isPurchased === true) return true;
+  if (video.accessGranted === true) return true;
+
+  const status = getPaymentStatus(video);
+
+  return PAID_STATUSES.has(status);
+}
+
+function hasKnownUnpaidStatus(video: any) {
+  const status = getPaymentStatus(video);
+  return Boolean(status) && UNPAID_STATUSES.has(status);
+}
+
+function isPaymentRequiredError(error: any) {
+  const statusCode = error?.response?.status || error?.status;
+  const message = String(
+    error?.response?.data?.message || error?.message || ""
+  ).toLowerCase();
+
+  return statusCode === 403 && message.includes("payment required");
+}
+
+function normalizePhone(value: string) {
+  const cleaned = value.replace(/\s+/g, "").replace(/-/g, "");
+
+  if (cleaned.startsWith("+250")) return `250${cleaned.slice(4)}`;
+  if (cleaned.startsWith("250")) return cleaned;
+  if (cleaned.startsWith("0")) return `250${cleaned.slice(1)}`;
+
+  return cleaned;
+}
+
+function getMuxPlaybackId(video: any) {
+  if (video?.publicPlaybackId) return video.publicPlaybackId;
+  if (video?.playbackId) return video.playbackId;
+
+  if (typeof video?.playbackIds?.public === "string") {
+    return video.playbackIds.public;
+  }
+
+  const playbackIds = Array.isArray(video?.playbackIds)
+    ? video.playbackIds
+    : [];
+
+  const publicPlayback = playbackIds.find(
+    (item: { id?: string; policy?: string }) => item?.policy === "public"
+  );
+
+  if (publicPlayback?.id) return publicPlayback.id;
+
+  return null;
+}
+
+function getMuxPosterUrl(video: any) {
+  const playbackId = getMuxPlaybackId(video);
+
+  if (!playbackId) return getVodThumbnail(video);
+
+  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+}
+
+function getMuxPreviewUrl(video: any) {
+  const playbackId = getMuxPlaybackId(video);
+
+  if (!playbackId) return "";
+
+  return `https://stream.mux.com/${playbackId}.m3u8`;
+}
+
+function MuxPreviewVideo({
+  video,
+  className = "",
+}: {
+  video: any;
+  className?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const previewUrl = useMemo(() => getMuxPreviewUrl(video), [video]);
+  const posterUrl = useMemo(() => getMuxPosterUrl(video), [video]);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+
+    if (!videoEl || !previewUrl) return;
+
+    let hls: any;
+    let cancelled = false;
+
+    async function attachPreview() {
+      if (!videoEl) return;
+
+      try {
+        videoEl.muted = true;
+        videoEl.loop = true;
+        videoEl.playsInline = true;
+        videoEl.autoplay = true;
+
+        if (previewUrl.includes(".m3u8")) {
+          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+            videoEl.src = previewUrl;
+          } else {
+            const Hls = (await import("hls.js")).default;
+
+            if (cancelled) return;
+
+            if (Hls.isSupported()) {
+              hls = new Hls({
+                enableWorker: true,
+                lowLatencyMode: false,
+                maxBufferLength: 20,
+              });
+
+              hls.loadSource(previewUrl);
+              hls.attachMedia(videoEl);
+            } else {
+              videoEl.src = previewUrl;
+            }
+          }
+        } else {
+          videoEl.src = previewUrl;
+        }
+
+        await videoEl.play().catch(() => { });
+      } catch {
+        // keep poster fallback
+      }
+    }
+
+    attachPreview();
+
+    return () => {
+      cancelled = true;
+
+      try {
+        if (hls) hls.destroy();
+      } catch { }
+
+      try {
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      } catch { }
+    };
+  }, [previewUrl]);
+
+  if (!previewUrl) {
+    return (
+      <img
+        src={posterUrl}
+        alt={video?.title || "Video preview"}
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <video
+      ref={videoRef}
+      poster={posterUrl}
+      muted
+      loop
+      playsInline
+      autoPlay
+      className={className}
+    />
+  );
+}
+
+export default function VodPaymentPage({ params }: Props) {
+  const { locale, videoId } = use(params);
+
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [paymentCreated, setPaymentCreated] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+
+  const playerHref = `/${locale}/browse/videos/${videoId}`;
+  const loginHref = `/${locale}/login?redirectTo=${encodeURIComponent(
+    `/${locale}/browse/videos/${videoId}/pay`
+  )}`;
+
+  useEffect(() => {
+    const token = getAuthToken?.();
+
+    setIsLoggedIn(Boolean(token));
+    setAuthChecked(true);
+  }, []);
+
+  /**
+   * Open endpoint for display.
+   * This avoids 403 before payment.
+   */
+  const openVideoQuery = useQuery({
+    queryKey: ["vod-video-open", videoId],
+    queryFn: () => getOpenVodVideo(videoId),
+    enabled: authChecked,
+    retry: false,
+  });
+
+  /**
+   * Protected endpoint is used only to check payment/access status.
+   * It may return 403 before payment, and that is expected.
+   */
+  const accessQuery = useQuery({
+    queryKey: ["vod-video-access", videoId],
+    queryFn: () => getVodVideo(videoId),
+    enabled: authChecked && isLoggedIn,
+    retry: false,
+  });
+
+  const video = accessQuery.data || openVideoQuery.data;
+  const displayVideo = openVideoQuery.data || accessQuery.data;
+
+  const accessGranted = hasPaidAccess(accessQuery.data);
+  const accessKnownUnpaid =
+    hasKnownUnpaidStatus(accessQuery.data) ||
+    isPaymentRequiredError(accessQuery.error);
+
+  const shouldSkipPay =
+    authChecked &&
+    isLoggedIn &&
+    Boolean(accessQuery.data) &&
+    (accessGranted || !contentLooksPaid(accessQuery.data));
+
+  useEffect(() => {
+    if (!authChecked || !isLoggedIn) return;
+
+    if (shouldSkipPay) {
+      router.replace(playerHref);
+    }
+  }, [authChecked, isLoggedIn, shouldSkipPay, router, playerHref]);
+
+  const paymentMutation = useMutation({
+    mutationFn: async () => {
+      const formattedPhone = normalizePhone(phone);
+
+      if (!formattedPhone) {
+        throw new Error("Please enter your mobile money phone number.");
+      }
+
+      return payForVodVideo(videoId, formattedPhone);
+    },
+    onMutate: () => {
+      setPaymentError("");
+    },
+    onSuccess: async () => {
+      setPaymentCreated(true);
+
+      await queryClient.invalidateQueries({ queryKey: ["vod-video", videoId] });
+      await queryClient.invalidateQueries({
+        queryKey: ["vod-video-access", videoId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["vod-video-open", videoId],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["vod-videos"] });
+    },
+    onError: (error: any) => {
+      setPaymentError(
+        error?.response?.data?.message ||
+        error?.message ||
+        "Failed to initiate payment. Please try again."
+      );
+    },
+  });
+
+  const checkPaymentStatus = async () => {
+    setCheckingPayment(true);
+    setPaymentError("");
+
+    try {
+      const result = await accessQuery.refetch();
+      const freshVideo = result.data;
+
+      if (hasPaidAccess(freshVideo)) {
+        router.push(playerHref);
+        return;
+      }
+
+      if (hasKnownUnpaidStatus(freshVideo)) {
+        setPaymentError(
+          `Payment status is ${getPaymentStatus(
+            freshVideo
+          )}. Complete the prompt on your phone, then check again.`
+        );
+        return;
+      }
+
+      setPaymentError(
+        "Payment is not confirmed yet. Complete the prompt on your phone, then check again."
+      );
+    } catch (error: any) {
+      if (isPaymentRequiredError(error)) {
+        setPaymentError(
+          "Payment is not confirmed yet. Complete the prompt on your phone, then check again."
+        );
+      } else {
+        setPaymentError(
+          error?.response?.data?.message ||
+          error?.message ||
+          "Could not check payment status. Please try again."
+        );
+      }
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
+
+  const loading =
+    !authChecked ||
+    openVideoQuery.isLoading ||
+    (isLoggedIn && accessQuery.isLoading && !openVideoQuery.data);
+
+  if (loading || shouldSkipPay) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#070610] text-white">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-9 w-9 animate-spin text-[#ff2b63]" />
+          <p className="text-sm font-black uppercase tracking-[0.2em] text-white/40">
+            Checking access
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  if (openVideoQuery.isError || !displayVideo) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#070610] px-4 text-white">
+        <div className="max-w-lg text-center">
+          <h1
+            className="text-3xl font-black uppercase md:text-5xl"
+            style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+          >
+            Video not found
+          </h1>
+
+          <p className="mt-3 text-sm font-medium leading-6 text-white/50">
+            We could not load this video. It may have been removed or made
+            private.
+          </p>
+
+          <Link
+            href={`/${locale}/browse/videos`}
+            className="mt-6 inline-flex rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white"
+          >
+            Back to videos
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,43,99,0.14),transparent_30%),linear-gradient(180deg,#070610_0%,#090913_50%,#06050c_100%)] px-4 py-8 text-white md:px-8 lg:px-16">
+        <section className="mx-auto max-w-7xl">
+          <div className="mt-8 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
+              <div className="relative aspect-video overflow-hidden">
+                <MuxPreviewVideo
+                  video={displayVideo}
+                  className="h-full w-full object-cover opacity-80"
+                />
+
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0912] via-black/45 to-black/10" />
+
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-black/45 backdrop-blur">
+                    <Lock className="h-9 w-9 text-[#ff2b63]" />
+                  </div>
+                </div>
+
+                <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
+                  <h1
+                    className="text-3xl font-black uppercase leading-tight md:text-5xl"
+                    style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                  >
+                    Login before payment
+                  </h1>
+
+                  <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-white/70">
+                    You need to sign in before paying for this video.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <aside className="h-fit rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 shadow-2xl backdrop-blur">
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#ff2b63]">
+                Account required
+              </p>
+
+              <h2
+                className="mt-4 text-3xl font-black uppercase leading-tight"
+                style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+              >
+                {displayVideo.title}
+              </h2>
+
+              <p className="mt-4 text-sm font-medium leading-7 text-white/60">
+                {displayVideo.description}
+              </p>
+
+              <p className="mt-6 text-4xl font-black text-[#ff2b63]">
+                {formatVodMoney(displayVideo.amount, displayVideo.currency)}
+              </p>
+
+              <Link
+                href={loginHref}
+                className="mt-6 inline-flex w-full items-center justify-center rounded-full bg-[#ff2b63] px-6 py-4 text-sm font-black text-white shadow-lg shadow-[#ff2b63]/25 transition hover:bg-[#e61e55]"
+              >
+                Login to pay
+              </Link>
+            </aside>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const currentStatus = getPaymentStatus(video);
+  const statusLabel = accessGranted
+    ? "Access granted"
+    : currentStatus
+      ? `Status: ${currentStatus}`
+      : accessKnownUnpaid
+        ? "Payment required"
+        : "Payment required";
+
+  return (
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,43,99,0.14),transparent_30%),linear-gradient(180deg,#070610_0%,#090913_50%,#06050c_100%)] px-4 py-8 text-white md:px-8 lg:px-16">
+      <section className="mx-auto max-w-7xl">
+        <div className="mt-36 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
+            <div className="relative aspect-video overflow-hidden">
+              <MuxPreviewVideo
+                video={displayVideo}
+                className="h-full w-full object-cover opacity-80"
+              />
+
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0a0912] via-black/45 to-black/10" />
+
+              <div className="absolute left-5 top-5 flex flex-wrap gap-2">
+                <span className="rounded-full bg-[#ff2b63] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff2b63]/30">
+                  Pay to watch
+                </span>
+
+                <span className="rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-xs font-black uppercase text-white/85 backdrop-blur">
+                  {formatVodMoney(displayVideo.amount, displayVideo.currency)}
+                </span>
+              </div>
+
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-black/45 backdrop-blur">
+                  <Lock className="h-9 w-9 text-[#ff2b63]" />
+                </div>
+              </div>
+
+              <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
+                <h1
+                  className="max-w-3xl text-3xl font-black uppercase leading-tight md:text-5xl"
+                  style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                >
+                  Unlock this video
+                </h1>
+
+                <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-white/70">
+                  Pay first to access the player. After payment succeeds, check
+                  your access and continue watching.
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t border-white/10 bg-[#0b0a13] p-6">
+              <h2 className="line-clamp-2 text-2xl font-black uppercase">
+                {displayVideo.title}
+              </h2>
+
+              <p className="mt-3 text-sm font-medium leading-7 text-white/60">
+                {displayVideo.description}
+              </p>
+            </div>
+          </div>
+
+          <aside className="h-fit rounded-[2rem] border border-white/10 bg-[linear-gradient(180deg,rgba(20,18,34,0.96)_0%,rgba(12,10,22,0.98)_100%)] p-6 shadow-2xl backdrop-blur">
+            {paymentCreated ? (
+              <div className="text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10 text-green-400">
+                  <CheckCircle2 className="h-8 w-8" />
+                </div>
+
+                <h2
+                  className="mt-5 text-2xl font-black uppercase"
+                  style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                >
+                  Payment initiated
+                </h2>
+
+                <p className="mt-3 text-sm leading-6 text-white/60">
+                  Complete the mobile money prompt on your phone. Once payment is
+                  successful, check access below.
+                </p>
+
+                {paymentError ? (
+                  <div className="mt-5 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-left">
+                    <p className="text-sm font-bold leading-6 text-red-200">
+                      {paymentError}
+                    </p>
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  disabled={checkingPayment}
+                  onClick={checkPaymentStatus}
+                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#ff2b63] px-5 py-4 text-sm font-black text-white transition hover:bg-[#e61e55] disabled:opacity-50"
+                >
+                  {checkingPayment ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCcw className="h-4 w-4" />
+                  )}
+                  I have completed payment
+                </button>
+
+                <Link
+                  href={playerHref}
+                  className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white transition hover:bg-white/10"
+                >
+                  Go to player
+                </Link>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs font-black uppercase tracking-[0.22em] text-[#ff2b63]">
+                  Payment required
+                </p>
+
+                <h2
+                  className="mt-4 text-3xl font-black uppercase leading-tight"
+                  style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                >
+                  {displayVideo.title}
+                </h2>
+
+                <p className="mt-4 text-sm font-medium leading-7 text-white/60">
+                  Pay with mobile money to unlock this video.
+                </p>
+
+                <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-sm font-black text-white/50">
+                      Payment access
+                    </span>
+
+                    <span className="rounded-full bg-[#ff2b63]/15 px-3 py-1 text-xs font-black uppercase text-[#ff8aa9]">
+                      {statusLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/10 pt-4">
+                    <span className="text-sm font-black text-white/50">
+                      Amount
+                    </span>
+
+                    <span className="text-xl font-black text-white">
+                      {formatVodMoney(
+                        displayVideo.amount,
+                        displayVideo.currency
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <label className="mt-7 block">
+                  <span className="text-sm font-black text-white/80">
+                    Mobile money phone
+                  </span>
+
+                  <input
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="079 or 250788123456"
+                    className="mt-2 h-12 w-full rounded-2xl border border-white/10 bg-white/10 px-4 text-sm font-bold text-white outline-none placeholder:text-white/30 focus:border-[#ff2b63] focus:ring-4 focus:ring-[#ff2b63]/10"
+                  />
+                </label>
+
+                {paymentError ? (
+                  <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 p-4">
+                    <p className="text-sm font-bold leading-6 text-red-200">
+                      {paymentError}
+                    </p>
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  disabled={!phone.trim() || paymentMutation.isPending}
+                  onClick={() => paymentMutation.mutate()}
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#ff2b63] px-5 py-4 text-sm font-black text-white shadow-lg shadow-[#ff2b63]/25 transition hover:bg-[#e61e55] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {paymentMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CreditCard className="h-4 w-4" />
+                  )}
+                  Pay now
+                </button>
+
+                <button
+                  type="button"
+                  disabled={checkingPayment}
+                  onClick={checkPaymentStatus}
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white transition hover:bg-white/10 disabled:opacity-50"
+                >
+                  {checkingPayment ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCcw className="h-4 w-4" />
+                  )}
+                  Check payment status
+                </button>
+              </>
+            )}
+          </aside>
+        </div>
+      </section>
+    </main>
+  );
+}
