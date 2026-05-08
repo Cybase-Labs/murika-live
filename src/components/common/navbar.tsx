@@ -664,7 +664,7 @@ export default function Header() {
       </header>
 
       {showMobileMenu && (
-        <div className="fixed inset-0 z-[1600] bg-black/60 backdrop-blur-sm md:hidden">
+        <div className="fixed inset-0 z-[1600] bg-black/70 md:hidden">
           <div
             ref={mobileMenuRef}
             className="absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col bg-[#08080f] text-white shadow-2xl"
@@ -693,8 +693,8 @@ export default function Header() {
                       href={buildPath(item.path)}
                       onClick={closeMobileMenu}
                       className={`flex items-center gap-3 rounded-2xl px-4 py-4 text-sm font-black uppercase tracking-wide transition ${isActive(item.path)
-                          ? "bg-[#f71849] text-white"
-                          : "bg-white/[0.06] text-white/80 hover:bg-white/[0.1] hover:text-white"
+                        ? "bg-[#f71849] text-white"
+                        : "text-white/80 hover:bg-white/[0.1] hover:text-white"
                         }`}
                     >
                       <Icon className="h-5 w-5" />
