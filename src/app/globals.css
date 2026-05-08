@@ -1,0 +1,747 @@
+/* Community: Use Glancyr font for all community pages */
+.community-shell, .community-shell * {
+  font-family: 'Glancyr', sans-serif !important;
+}
+
+/* Community sidebar group list: font size and border */
+
+.community-sidebar-group {
+  font-family: 'Glancyr', sans-serif !important;
+  font-size: 14px !important;
+  border-top: 1px solid #ece6f7;
+}
+
+/* Sidebar group info and all community group text */
+.community-group-sidebar, .community-group-sidebar *,
+.community-group-text, .community-group-text * {
+  font-family: 'Glancyr', sans-serif !important;
+  font-size: 14px !important;
+}
+
+@import "tailwindcss";
+
+@theme {
+  --font-blocklyn: var(--font-blocklyn), "Blocklyn", sans-serif;
+  --font-heading: var(--font-heading), "Vortania", sans-serif;
+  --font-body: var(--font-body), "Glancyr", sans-serif;
+}
+
+/* smooth scroll */
+html {
+  scroll-behavior: smooth;
+}
+
+.community-shell {
+  scroll-behavior: smooth;
+}
+
+.community-content-enter {
+  animation: community-fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes community-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  html,
+  .community-shell {
+    scroll-behavior: auto;
+  }
+
+  .community-content-enter {
+    animation: none;
+  }
+}
+
+/* ── Headings: uppercase + wider tracking ──────────────────────── */
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+}
+
+/* ── Paragraphs: 16px base size ────────────────────────────────── */
+/* p {
+  font-size: 16px !important;
+} */
+
+.rich-text {
+  font-family: 'Glancyr', sans-serif !important;
+  color: #000 !important;
+}
+
+.rich-text * {
+  font-family: 'Glancyr', sans-serif !important;
+  color: #000 !important;
+}
+
+.svgBackground {
+  background-color: #ffffff;
+  background-repeat: no-repeat;
+  background-size: 30%, 12%;
+  /* Adjust sizes for each SVG */
+  background-position: top left, top right;
+  /* Position each SVG */
+  background-image:
+    url('/images/bg1.png'),
+    url('/images/bg2.png');
+  min-height: 100vh;
+}
+
+
+/* Font Families:
+   - Glancyr (body): Loaded via Next.js localFont in layout.tsx as --font-body
+   - Vortania (heading): Loaded via Next.js localFont in layout.tsx as --font-heading
+   All headings (h1-h6) use Vortania, body text uses Glancyr */
+
+/* Vortania Font Family - For headings */
+@font-face {
+  font-family: 'Vortania';
+  src: url('/fonts/vortania/VORTANIA-Regular.woff2') format('woff2'),
+    url('/fonts/vortania/VORTANIA-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+
+@font-face {
+  font-family: 'Blocklyn';
+  src: url('/fonts/blocklyn/Blocklyn-Condensed.woff2') format('woff2'),
+    url('/fonts/blocklyn/Blocklyn-Condensed.woff') format('woff');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Glancyr Font Family - For body text */
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-Thin.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-Thin.woff') format('woff');
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-ThinItalic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-ThinItalic.woff') format('woff');
+  font-weight: 100;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-ExtraLight.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-ExtraLight.woff') format('woff');
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-ExtraLightItalic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-ExtraLightItalic.woff') format('woff');
+  font-weight: 200;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-Light.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-Light.woff') format('woff');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-LightItalic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-LightItalic.woff') format('woff');
+  font-weight: 300;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-Regular.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-Italic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-Italic.woff') format('woff');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-Medium.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-Medium.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-MediumItalic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-MediumItalic.woff') format('woff');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-SemiBold.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-SemiBold.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-SemiBoldItalic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-SemiBoldItalic.woff') format('woff');
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-Bold.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-Bold.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Glancyr';
+  src: url('/fonts/glancyr/Glancyr-BoldItalic.woff2') format('woff2'),
+    url('/fonts/glancyr/Glancyr-BoldItalic.woff') format('woff');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+
+:root {
+  --background: #ffffff;
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-brand-red: #f71849;
+  --color-brand-orange: #f98d21;
+  /* Murika palette */
+  --color-murika-yellow: #fed41e;
+  --color-murika-lime: #aee50b;
+  --color-murika-purple: #9867f6;
+  --color-murika-deep-purple: #582898;
+  --color-murika-orange: #f98d21;
+}
+
+/* Fallback utility classes for primary/secondary colors
+   These ensure `text-primary` / `bg-primary` work even if
+   Tailwind generation misses them. */
+.text-primary {
+  color: var(--color-primary) !important;
+}
+
+.bg-primary {
+  background-color: var(--color-primary) !important;
+}
+
+.text-secondary {
+  color: var(--color-secondary) !important;
+}
+
+.bg-secondary {
+  background-color: var(--color-secondary) !important;
+}
+
+.border-primary {
+  border-color: var(--color-primary) !important;
+}
+
+.border-secondary {
+  border-color: var(--color-secondary) !important;
+}
+
+/* Brand color fallback utilities */
+.text-brand-red {
+  color: var(--color-brand-red) !important;
+}
+
+.bg-brand-red {
+  background-color: var(--color-brand-red) !important;
+}
+
+.border-brand-red {
+  border-color: var(--color-brand-red) !important;
+}
+
+.ring-brand-red {
+  --tw-ring-color: var(--color-brand-red) !important;
+}
+
+.text-brand-orange {
+  color: var(--color-brand-orange) !important;
+}
+
+.bg-brand-orange {
+  background-color: var(--color-brand-orange) !important;
+}
+
+.border-brand-orange {
+  border-color: var(--color-brand-orange) !important;
+}
+
+.ring-brand-orange {
+  --tw-ring-color: var(--color-brand-orange) !important;
+}
+
+.text-murika-yellow {
+  color: var(--color-murika-yellow) !important;
+}
+
+.bg-murika-yellow {
+  background-color: var(--color-murika-yellow) !important;
+}
+
+.border-murika-yellow {
+  border-color: var(--color-murika-yellow) !important;
+}
+
+.ring-murika-yellow {
+  --tw-ring-color: var(--color-murika-yellow) !important;
+}
+
+.text-murika-lime {
+  color: var(--color-murika-lime) !important;
+}
+
+.bg-murika-lime {
+  background-color: var(--color-murika-lime) !important;
+}
+
+.border-murika-lime {
+  border-color: var(--color-murika-lime) !important;
+}
+
+.ring-murika-lime {
+  --tw-ring-color: var(--color-murika-lime) !important;
+}
+
+.text-murika-purple {
+  color: var(--color-murika-purple) !important;
+}
+
+.bg-murika-purple {
+  background-color: var(--color-murika-purple) !important;
+}
+
+.border-murika-purple {
+  border-color: var(--color-murika-purple) !important;
+}
+
+.ring-murika-purple {
+  --tw-ring-color: var(--color-murika-purple) !important;
+}
+
+.text-murika-deep-purple {
+  color: var(--color-murika-deep-purple) !important;
+}
+
+.bg-murika-deep-purple {
+  background-color: var(--color-murika-deep-purple) !important;
+}
+
+.border-murika-deep-purple {
+  border-color: var(--color-murika-deep-purple) !important;
+}
+
+.ring-murika-deep-purple {
+  --tw-ring-color: var(--color-murika-deep-purple) !important;
+}
+
+.text-murika-orange {
+  color: var(--color-murika-orange) !important;
+}
+
+.bg-murika-orange {
+  background-color: var(--color-murika-orange) !important;
+}
+
+.border-murika-orange {
+  border-color: var(--color-murika-orange) !important;
+}
+
+.ring-murika-orange {
+  --tw-ring-color: var(--color-murika-orange) !important;
+}
+
+/* Hover fallback utility classes for primary colors */
+.hover\:text-primary:hover {
+  color: var(--color-primary) !important;
+}
+
+.hover\:bg-primary:hover {
+  background-color: var(--color-primary) !important;
+}
+
+.hover\:border-primary:hover {
+  border-color: var(--color-primary) !important;
+}
+
+.hover\:ring-primary:hover {
+  --tw-ring-color: var(--color-primary) !important;
+}
+
+/* Force app body font inside rendered resource HTML content */
+.resource-content-font,
+.resource-content-font * {
+  font-family: var(--font-body), 'Glancyr', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif !important;
+}
+
+.resource-content-font p {
+  margin-bottom: 0 !important;
+  text-align: start !important;
+}
+
+body {
+  background: var(--background);
+  font-family: var(--font-body), 'Glancyr', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* All headings use Vortania font */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading), 'Vortania', sans-serif;
+}
+
+/* Bottom sheet scroll styling */
+.bottom-sheet-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.001) transparent;
+}
+
+.bottom-sheet-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bottom-sheet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bottom-sheet-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+/* Hide scrollbar utility */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+  /* Chrome, Safari and Opera */
+}
+
+/* Thin scrollbar for form containers */
+.form-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+.form-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.form-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.form-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #d1d5db;
+  border-radius: 9999px;
+}
+
+.form-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #9ca3af;
+}
+
+/* ─── Community page keyframes ─────────────────────────────────── */
+@keyframes ticker {
+  0% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes orbFloat {
+
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+
+  33% {
+    transform: translate(12px, -18px) scale(1.04);
+  }
+
+  66% {
+    transform: translate(-8px, 10px) scale(0.97);
+  }
+}
+
+@keyframes pulse-dot {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+}
+
+/* ─── Community page component classes ─────────────────────────── */
+.anim-1 {
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both;
+}
+
+.anim-2 {
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+}
+
+.anim-3 {
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+}
+
+.anim-4 {
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+}
+
+.anim-5 {
+  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s both;
+}
+
+.ticker-track {
+  animation: ticker 30s linear infinite;
+}
+
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+.orb {
+  animation: orbFloat 8s ease-in-out infinite;
+}
+
+.orb-2 {
+  animation: orbFloat 11s ease-in-out 2s infinite;
+}
+
+.live-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.group-card {
+  transition: transform 0.25s cubic-bezier(0.34, 1.2, 0.64, 1), box-shadow 0.25s ease;
+}
+
+.group-card:hover {
+  transform: translateY(-6px);
+}
+
+.post-card {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.post-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08);
+}
+
+.highlight-word {
+  position: relative;
+  display: inline-block;
+}
+
+.highlight-word::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: -2px;
+  right: -2px;
+  height: 14px;
+  background: #f71849;
+  opacity: 0.12;
+  border-radius: 3px;
+  z-index: -1;
+}
+
+.grid-line-bg {
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #0d0d0d;
+  color: #fff;
+  padding: 14px 28px;
+  border-radius: 100px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border: none;
+}
+
+.btn-primary:hover {
+  background: #f71849;
+  transform: scale(1.03);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: #0d0d0d;
+  padding: 13px 28px;
+  border-radius: 100px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border: 1.5px solid rgba(0, 0, 0, 0.18);
+}
+
+.btn-secondary:hover {
+  border-color: #0d0d0d;
+  background: #0d0d0d;
+  color: #fff;
+}
+
+.stat-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 32px;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.stat-pill:last-child {
+  border-right: none;
+}
+
+.tag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.section-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #999;
+}

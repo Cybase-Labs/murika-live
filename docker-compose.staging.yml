@@ -1,0 +1,29 @@
+name: staging-frontend
+
+services:
+  staging-murika-frontend:
+    image: ghcr.io/cybase-labs/murika-frontend:staging
+    container_name: staging_murika_frontend
+    restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+      - NEXT_PUBLIC_API_FILE_URL=${NEXT_PUBLIC_API_FILE_URL}
+      - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+      - NEXT_PUBLIC_PREVIEW_PIN=${NEXT_PUBLIC_PREVIEW_PIN}
+      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID}
+      - NEXT_PUBLIC_FREEPIK_API_KEY=${NEXT_PUBLIC_FREEPIK_API_KEY}
+      - NODE_OPTIONS=--max-old-space-size=200
+    networks:
+      - web_network
+    deploy:
+      resources:
+        limits:
+          memory: 600M
+          cpus: '1.0'
+        reservations:
+          memory: 300M
+
+networks:
+  web_network:
+    external: true
+

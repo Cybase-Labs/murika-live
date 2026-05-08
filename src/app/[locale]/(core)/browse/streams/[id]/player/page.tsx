@@ -1,0 +1,2809 @@
+"use client";
+
+import {
+  FormEvent,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  Bell,
+  CalendarDays,
+  Check,
+  CreditCard,
+  Gift,
+  Heart,
+  Loader2,
+  Lock,
+  MessageCircle,
+  Phone,
+  Radio,
+  ShieldCheck,
+  Users,
+  Video,
+  X,
+} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import MuxPlayer from "@mux/mux-player-react";
+import { io } from "socket.io-client";
+
+import Header from "@/components/common/navbar";
+import { getAuthToken } from "@/services/auth";
+
+const RAW_API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://api.develop.murika.rw/api";
+
+function buildApiUrl(path: string) {
+  const base = RAW_API_BASE_URL.replace(/\/+$/, "");
+
+  if (base.endsWith("/v1") && path.startsWith("/v1/")) {
+    return `${base}${path.replace(/^\/v1/, "")}`;
+  }
+
+  return `${base}${path}`;
+}
+
+function getLivestreamSocketUrl() {
+  const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
+
+  if (explicitUrl) {
+    return explicitUrl;
+  }
+
+  const base = RAW_API_BASE_URL.replace(/\/+$/, "")
+    .replace(/\/api\/?$/, "")
+    .replace(/\/v1\/?$/, "");
+
+  return `${base}/events-livestream`;
+}
+
+function createClientUuid(prefix: string) {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function getOrCreatePlaybackClientId() {
+  if (typeof window === "undefined") {
+    return "server";
+  }
+
+  const key = "murikaPlaybackClientId";
+  const existing = window.sessionStorage.getItem(key);
+
+  if (existing) {
+    return existing;
+  }
+
+  const next = createClientUuid("playback");
+
+  window.sessionStorage.setItem(key, next);
+  return next;
+}
+
+function getOrCreatePlaybackDeviceId() {
+  if (typeof window === "undefined") {
+    return "server-device";
+  }
+
+  const key = "murikaPlaybackDeviceId";
+  const existing = window.localStorage.getItem(key);
+
+  if (existing) {
+    return existing;
+  }
+
+  const next = createClientUuid("device");
+  window.localStorage.setItem(key, next);
+  return next;
+}
+
+function getAuthUserHint() {
+  const token = getAuthToken?.();
+
+  if (!token) return "";
+
+  try {
+    const [, rawPayload] = token.split(".");
+    if (!rawPayload) return "";
+
+    const normalized = rawPayload.replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(normalized));
+
+    return String(
+      json?.sub || json?.userId || json?.user_id || json?.id || json?.uid || "",
+    );
+  } catch {
+    return "";
+  }
+}
+
+function getPlaybackLockKey(streamId: string) {
+  return `murika:active-playback:${streamId}`;
+}
+
+function getDuplicatePlaybackMessage() {
+  return "This stream is already playing in another tab or device. Close the other playback session and refresh this page.";
+}
+
+type Props = {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{
+    autoplay?: string;
+    token?: string;
+    streamId?: string;
+    eventId?: string;
+    source?: string;
+  }>;
+};
+
+type EventDetails = {
+  id: string;
+  eventId?: string;
+  title: string;
+  description?: string;
+  startAt?: string;
+  endAt?: string;
+  format?: string;
+  location?: string;
+  onlineLink?: string;
+  externalRegistrationLink?: string;
+  isLivestream?: boolean;
+  needsTechnicalSupport?: boolean;
+  coverImageUrl?: string;
+  coverImageFileId?: string;
+  organiserUserId?: string;
+  capacity?: number;
+  registrationsCount?: number;
+  ticketMode?: string;
+  visibility?: string;
+  status?: string;
+  creative_names?: string | string[];
+  organiserProfile?: {
+    displayName?: string;
+    name?: string;
+    avatarUrl?: string;
+    profileImageUrl?: string;
+  };
+  ticketOptions?: Array<{
+    id?: string;
+    name?: string;
+    price?: string | number;
+    currency?: string;
+  }>;
+  streamPrice?: string | number;
+};
+
+type RecordedLivestreamAsset = {
+  id?: string;
+  muxAssetId?: string;
+  status?: string;
+  duration?: number;
+  liveStreamId?: string;
+  streamStatus?: string;
+  playbackPolicy?: string;
+  playbackId?: string;
+  playbackIds?: Array<{
+    id?: string;
+    policy?: string;
+  }>;
+  event?: Partial<EventDetails> & {
+    id?: string;
+    eventId?: string;
+    userId?: string;
+    creative_names?: string | string[];
+    coverImageUrl?: string;
+    coverImageFileId?: string;
+    streamPrice?: string | number;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: any;
+};
+
+type StreamWatchResponse = {
+  playbackUrl?: string;
+  playbackPolicy?: string;
+  playbackId?: string;
+  sessionId?: string;
+  playbackSessionId?: string;
+  playback_session_id?: string;
+  session?: { id?: string; sessionId?: string };
+  url?: string;
+  hlsUrl?: string;
+  streamUrl?: string;
+  isLive?: boolean;
+  isReplay?: boolean;
+  status?: string;
+  eventId?: string;
+  event_id?: string;
+  event?: EventDetails;
+  livestream?: {
+    eventId?: string;
+    event_id?: string;
+    event?: EventDetails;
+  };
+  liveStream?: {
+    eventId?: string;
+    event_id?: string;
+    event?: EventDetails;
+  };
+  asset?: RecordedLivestreamAsset;
+  payment?: {
+    hasPaid?: boolean;
+    status?: string;
+    message?: string;
+    providerMessage?: string;
+    failureReason?: string;
+    reason?: string;
+  };
+  [key: string]: any;
+};
+
+type PaymentResponse = {
+  id?: string;
+  paymentId?: string;
+  referenceType?: string;
+  referenceId?: string;
+  userId?: string;
+  amount?: string | number;
+  currency?: string;
+  status?: string;
+  provider?: string;
+  providerPaymentId?: string;
+  providerRaw?: any;
+  phone?: string;
+  paymentCode?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  data?: {
+    id?: string;
+    paymentId?: string;
+    status?: string;
+    [key: string]: any;
+  };
+  [key: string]: any;
+};
+
+type GiftResponse = {
+  id?: string;
+  status?: string;
+  paymentStatus?: string;
+  paymentId?: string;
+  providerPaymentId?: string;
+  streamId?: string;
+  phoneNumber?: string;
+  amount?: string | number;
+  message?: string;
+  createdAt?: string;
+  payment?: {
+    id?: string;
+    status?: string;
+    providerPaymentId?: string;
+  };
+  data?: {
+    id?: string;
+    status?: string;
+    paymentStatus?: string;
+    paymentId?: string;
+    providerPaymentId?: string;
+    streamId?: string;
+    phoneNumber?: string;
+    amount?: string | number;
+    message?: string;
+    createdAt?: string;
+    payment?: {
+      id?: string;
+      status?: string;
+      providerPaymentId?: string;
+    };
+    [key: string]: any;
+  };
+  [key: string]: any;
+};
+
+type GiftStatsResponse = {
+  totalGifts?: number;
+  totalAmount?: number;
+  topSenders?: Array<{
+    userId?: string;
+    phoneNumber?: string;
+    phone?: string;
+    giftCount?: number;
+    totalAmount?: number;
+    amount?: number;
+    message?: string;
+    createdAt?: string;
+  }>;
+  recentGifts?: Array<{
+    id?: string;
+    phoneNumber?: string;
+    phone?: string;
+    amount?: number | string;
+    message?: string;
+    createdAt?: string;
+    status?: string;
+  }>;
+  data?: {
+    totalGifts?: number;
+    totalAmount?: number;
+    topSenders?: Array<{
+      userId?: string;
+      phoneNumber?: string;
+      phone?: string;
+      giftCount?: number;
+      totalAmount?: number;
+      amount?: number;
+      message?: string;
+      createdAt?: string;
+    }>;
+    recentGifts?: Array<{
+      id?: string;
+      phoneNumber?: string;
+      phone?: string;
+      amount?: number | string;
+      message?: string;
+      createdAt?: string;
+      status?: string;
+    }>;
+  };
+  [key: string]: any;
+};
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { auth?: boolean } = {},
+): Promise<T> {
+  const token = getAuthToken();
+  const headers = new Headers(options.headers);
+
+  headers.set("Accept", "application/json");
+
+  if (options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (options.auth !== false && token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(buildApiUrl(path), {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+
+  const payload = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error: any = new Error(
+      payload?.message || response.statusText || "Request failed",
+    );
+
+    error.status = response.status;
+    error.statusCode = payload?.statusCode || response.status;
+    error.data = payload;
+    error.response = {
+      status: response.status,
+      data: payload,
+    };
+
+    throw error;
+  }
+
+  return (payload?.data ?? payload) as T;
+}
+
+function getPublicEventById(eventId: string, token?: string) {
+  const params = new URLSearchParams();
+
+  if (token) {
+    params.set("token", token);
+  }
+
+  const queryString = params.toString();
+
+  return apiFetch<EventDetails>(
+    `/v1/events/${eventId}${queryString ? `?${queryString}` : ""}`,
+    { auth: false },
+  );
+}
+
+function getRecordedLivestreamAsset(assetId: string) {
+  return apiFetch<RecordedLivestreamAsset>(`/v1/events/assets/${assetId}`);
+}
+
+function getAssetPlaybackId(asset?: RecordedLivestreamAsset | null) {
+  if (!asset) return "";
+
+  if (asset.playbackId) return asset.playbackId;
+  if ((asset as any).publicPlaybackId) return (asset as any).publicPlaybackId;
+  if ((asset as any).muxPlaybackId) return (asset as any).muxPlaybackId;
+
+  const playbackIds = Array.isArray(asset.playbackIds)
+    ? asset.playbackIds
+    : Array.isArray((asset as any).playback_ids)
+      ? (asset as any).playback_ids
+      : [];
+
+  const publicPlayback = playbackIds.find(
+    (playback: any) => playback?.policy === "public",
+  );
+
+  const signedPlayback = playbackIds.find(
+    (playback: any) => playback?.policy === "signed",
+  );
+
+  return publicPlayback?.id || signedPlayback?.id || playbackIds?.[0]?.id || "";
+}
+
+function buildRecordedReplayWatchData(
+  asset: RecordedLivestreamAsset,
+): StreamWatchResponse {
+  const playbackId = getAssetPlaybackId(asset);
+  const event = asset.event || {};
+  const eventTitle = event.title || "Recorded Replay";
+  const coverImageUrl =
+    event.coverImageUrl ||
+    (event.coverImageFileId
+      ? buildApiUrl(`/v1/files/stream/id/${event.coverImageFileId}`)
+      : "") ||
+    (playbackId
+      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
+      : "/images/hero-image.png");
+
+  const replayEvent: EventDetails = {
+    id: event.id || event.eventId || asset.id || asset.muxAssetId || "replay",
+    eventId: event.eventId || event.id || asset.id || asset.muxAssetId,
+    title: eventTitle,
+    description: event.description || "",
+    startAt: event.startAt || asset.createdAt,
+    endAt: event.endAt || asset.updatedAt,
+    coverImageUrl,
+    coverImageFileId: event.coverImageFileId,
+    creative_names:
+      event.creative_names ||
+      (Array.isArray((event as any).creativeNames)
+        ? (event as any).creativeNames
+        : undefined) ||
+      "Murika Creator",
+    status: event.status || asset.streamStatus || "ended",
+    isLivestream: false,
+    streamPrice: 0,
+    ticketOptions: [],
+  };
+
+  return {
+    playbackUrl: playbackId ? `https://stream.mux.com/${playbackId}.m3u8` : "",
+    playbackPolicy: asset.playbackPolicy || "public",
+    playbackId,
+    isLive: false,
+    isReplay: true,
+    status: asset.status || "ready",
+    eventId: replayEvent.id,
+    event: replayEvent,
+    asset,
+    payment: {
+      hasPaid: true,
+      status: "SUCCESS",
+    },
+  };
+}
+
+function getStreamWatchAccess(
+  streamId: string,
+  options?: {
+    clientPlaybackId?: string;
+    deviceId?: string;
+    userHint?: string;
+  },
+) {
+  const params = new URLSearchParams({
+    playbackPolicy: "signed",
+    singleActiveSession: "true",
+    oneDeviceOnly: "true",
+    replaceExisting: "true",
+    forceTakeover: "true",
+    takeoverPolicy: "LATEST_WINS",
+    sessionScope: "USER_STREAM",
+  });
+
+  if (options?.clientPlaybackId) {
+    params.set("clientPlaybackId", options.clientPlaybackId);
+  }
+
+  if (options?.deviceId) {
+    params.set("deviceId", options.deviceId);
+  }
+
+  if (options?.userHint) {
+    params.set("userHint", options.userHint);
+  }
+
+  return apiFetch<StreamWatchResponse>(
+    `/v1/events/streams/${streamId}/watch?${params.toString()}`,
+  );
+}
+
+function payForLivestream(streamId: string, body: { phone: string }) {
+  return apiFetch<PaymentResponse>(`/v1/events/streams/${streamId}/pay`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+function sendStreamGift(
+  streamId: string,
+  body: {
+    amount: number;
+    phoneNumber: string;
+    message?: string;
+  },
+) {
+  return apiFetch<GiftResponse>("/v1/gifts", {
+    method: "POST",
+    body: JSON.stringify({
+      streamId,
+      phoneNumber: body.phoneNumber,
+      amount: body.amount,
+      message: body.message || undefined,
+    }),
+  });
+}
+
+function getStreamGiftStats(streamId: string) {
+  return apiFetch<GiftStatsResponse>(`/v1/gifts/stream/${streamId}/stats`);
+}
+
+function getGiftPaymentId(gift?: GiftResponse | null) {
+  return (
+    gift?.paymentId ||
+    gift?.payment?.id ||
+    gift?.data?.paymentId ||
+    gift?.data?.payment?.id ||
+    gift?.id ||
+    gift?.data?.id ||
+    ""
+  );
+}
+
+function getGiftStatus(gift?: GiftResponse | null) {
+  return String(
+    gift?.paymentStatus ||
+    gift?.status ||
+    gift?.payment?.status ||
+    gift?.data?.paymentStatus ||
+    gift?.data?.status ||
+    gift?.data?.payment?.status ||
+    "",
+  ).toUpperCase();
+}
+
+function isGiftSuccess(gift?: GiftResponse | null) {
+  const status = getGiftStatus(gift);
+
+  return ["SUCCESS", "SUCCESSFUL", "PAID", "COMPLETED", "CONFIRMED"].includes(
+    status,
+  );
+}
+
+function isGiftFailed(gift?: GiftResponse | null) {
+  const status = getGiftStatus(gift);
+
+  return [
+    "FAILED",
+    "FAILURE",
+    "CANCELLED",
+    "CANCELED",
+    "EXPIRED",
+    "DECLINED",
+    "REJECTED",
+    "REFUNDED",
+  ].includes(status);
+}
+
+function normalizeGiftStats(stats?: GiftStatsResponse | null) {
+  const data = stats?.data || stats || {};
+
+  return {
+    totalGifts: Number(data?.totalGifts || 0),
+    totalAmount: Number(data?.totalAmount || 0),
+    topSenders: Array.isArray(data?.topSenders) ? data.topSenders : [],
+    recentGifts: Array.isArray(data?.recentGifts) ? data.recentGifts : [],
+  };
+}
+
+function maskGiftPhone(value?: string) {
+  if (!value) return "Supporter";
+
+  const clean = value.replace(/\s+/g, "");
+
+  if (clean.length <= 5) return clean;
+
+  return `${clean.slice(0, 3)}***${clean.slice(-3)}`;
+}
+
+function pollPaymentStatus(paymentId: string) {
+  return apiFetch<PaymentResponse>(`/v1/payments/poll/${paymentId}`);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizePhone(phone: string) {
+  const value = phone.trim().replace(/\s+/g, "");
+
+  if (value.startsWith("+250")) return value.replace("+", "");
+  if (value.startsWith("250")) return value;
+  if (value.startsWith("0")) return value;
+
+  return value;
+}
+
+function normalizeCreativeNames(value?: string | string[]) {
+  if (Array.isArray(value)) return value.join(", ");
+  return value || "";
+}
+
+function formatMoney(amount?: number | string, currency = "RWF") {
+  const value = Number(amount || 0);
+
+  if (value <= 0) return "Free";
+
+  if (currency.toUpperCase() === "RWF") {
+    return `${new Intl.NumberFormat("en-RW", {
+      maximumFractionDigits: 0,
+    }).format(value)} RWF`;
+  }
+
+  return new Intl.NumberFormat("en-RW", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function formatDate(value?: string) {
+  if (!value) return "To be announced";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "To be announced";
+
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function getEventCover(event?: EventDetails | null) {
+  if (event?.coverImageFileId) {
+    return buildApiUrl(`/v1/files/stream/id/${event.coverImageFileId}`);
+  }
+
+  if (event?.coverImageUrl) {
+    return event.coverImageUrl;
+  }
+
+  return "/images/hero-image.png";
+}
+
+function getOrganizerName(event?: EventDetails | null) {
+  return (
+    normalizeCreativeNames(event?.creative_names) ||
+    event?.organiserProfile?.displayName ||
+    event?.organiserProfile?.name ||
+    "Murika"
+  );
+}
+
+function getOrganizerAvatar(event?: EventDetails | null) {
+  return (
+    event?.organiserProfile?.avatarUrl ||
+    event?.organiserProfile?.profileImageUrl ||
+    "/images/hero-image.png"
+  );
+}
+
+function getStreamPrice(event?: EventDetails | null) {
+  const directPrice = Number(event?.streamPrice || 0);
+
+  if (Number.isFinite(directPrice) && directPrice > 0) {
+    return directPrice;
+  }
+
+  const firstPaidTicket = event?.ticketOptions?.find(
+    (ticket) => Number(ticket?.price || 0) > 0,
+  );
+
+  const ticketPrice = Number(firstPaidTicket?.price || 0);
+
+  if (Number.isFinite(ticketPrice) && ticketPrice > 0) {
+    return ticketPrice;
+  }
+
+  return 0;
+}
+
+function getCurrency(event?: EventDetails | null) {
+  return event?.ticketOptions?.[0]?.currency || "RWF";
+}
+
+function getPaymentPriceLabel(event?: EventDetails | null) {
+  const amount = getStreamPrice(event);
+  const currency = getCurrency(event);
+
+  if (amount > 0) return formatMoney(amount, currency);
+
+  return "Payment required";
+}
+
+function requiresStreamPayment(event?: EventDetails | null) {
+  if (!event?.isLivestream) return false;
+
+  if (String(event?.ticketMode || "").toUpperCase() === "PAID") {
+    return true;
+  }
+
+  return getStreamPrice(event) > 0;
+}
+
+function getApiErrorStatus(error: any) {
+  return (
+    error?.response?.status ||
+    error?.response?.data?.statusCode ||
+    error?.data?.statusCode ||
+    error?.status ||
+    error?.statusCode
+  );
+}
+
+function getApiErrorMessage(error: any) {
+  return (
+    error?.response?.data?.message ||
+    error?.data?.message ||
+    error?.message ||
+    ""
+  );
+}
+
+function isPaymentRequiredError(error: any) {
+  const status = Number(getApiErrorStatus(error));
+  const message = String(getApiErrorMessage(error)).toLowerCase();
+
+  return (
+    status === 403 &&
+    (message.includes("payment required") ||
+      message.includes("required to watch") ||
+      message.includes("pay"))
+  );
+}
+
+function getWatchPayment(watchData?: StreamWatchResponse | null) {
+  return watchData?.payment || null;
+}
+
+function hasPaidFromWatchApi(watchData?: StreamWatchResponse | null) {
+  const payment = getWatchPayment(watchData);
+
+  if (payment?.hasPaid === true) return true;
+
+  const status = String(payment?.status || "").toUpperCase();
+
+  return ["PAID", "SUCCESS", "SUCCESSFUL", "COMPLETED", "CONFIRMED"].includes(
+    status,
+  );
+}
+
+function getPlaybackUrl(watchData?: StreamWatchResponse | null) {
+  return (
+    watchData?.playbackUrl ||
+    watchData?.hlsUrl ||
+    watchData?.streamUrl ||
+    watchData?.url ||
+    ""
+  );
+}
+
+function isStreamLive(watchData?: StreamWatchResponse | null) {
+  if (watchData?.isReplay) return false;
+  if (typeof watchData?.isLive === "boolean") return watchData.isLive;
+
+  const status = String(watchData?.status || "").toLowerCase();
+
+  return ["active", "live", "streaming"].includes(status);
+}
+
+function getMuxPlaybackIdFromUrl(playbackUrl?: string) {
+  if (!playbackUrl) return "";
+
+  const match = playbackUrl.match(
+    /stream\.mux\.com\/([A-Za-z0-9_-]+)(?:\.m3u8)?/,
+  );
+
+  return match?.[1] || "";
+}
+
+function getMuxPlaybackTokenFromUrl(playbackUrl?: string) {
+  if (!playbackUrl) return "";
+
+  try {
+    return new URL(playbackUrl).searchParams.get("token") || "";
+  } catch {
+    const match = playbackUrl.match(/[?&]token=([^&]+)/);
+    return match?.[1] ? decodeURIComponent(match[1]) : "";
+  }
+}
+
+function getEventFromWatchData(watchData?: StreamWatchResponse | null) {
+  return (
+    watchData?.event ||
+    watchData?.livestream?.event ||
+    watchData?.liveStream?.event ||
+    null
+  );
+}
+
+function getEventIdFromWatchData(watchData?: StreamWatchResponse | null) {
+  return (
+    watchData?.eventId ||
+    watchData?.event_id ||
+    watchData?.event?.id ||
+    watchData?.livestream?.eventId ||
+    watchData?.livestream?.event_id ||
+    watchData?.livestream?.event?.id ||
+    watchData?.liveStream?.eventId ||
+    watchData?.liveStream?.event_id ||
+    watchData?.liveStream?.event?.id ||
+    ""
+  );
+}
+
+function getEventFromApiError(error: any) {
+  const data = error?.response?.data?.data || error?.data?.data || error?.data;
+
+  return (
+    data?.event || data?.livestream?.event || data?.liveStream?.event || null
+  );
+}
+
+function getEventIdFromApiError(error: any) {
+  const data = error?.response?.data?.data || error?.data?.data || error?.data;
+
+  return (
+    data?.eventId ||
+    data?.event_id ||
+    data?.event?.id ||
+    data?.livestream?.eventId ||
+    data?.livestream?.event_id ||
+    data?.livestream?.event?.id ||
+    data?.liveStream?.eventId ||
+    data?.liveStream?.event_id ||
+    data?.liveStream?.event?.id ||
+    ""
+  );
+}
+
+function getPaymentId(payment?: PaymentResponse | null) {
+  return payment?.id || payment?.paymentId || payment?.data?.id || "";
+}
+
+function getPaymentStatus(payment?: PaymentResponse | null) {
+  return String(
+    payment?.status ||
+    payment?.data?.status ||
+    payment?.providerRaw?.[0]?.payment_status ||
+    "",
+  ).toUpperCase();
+}
+
+function getWatchSessionId(watchData?: StreamWatchResponse | null) {
+  return (
+    watchData?.sessionId ||
+    watchData?.playbackSessionId ||
+    watchData?.playback_session_id ||
+    watchData?.session?.id ||
+    watchData?.session?.sessionId ||
+    ""
+  );
+}
+
+function formatViewerCount(count?: number) {
+  if (typeof count !== "number" || !Number.isFinite(count)) return "";
+
+  if (count >= 1000) {
+    return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k watching`;
+  }
+
+  return `${count} watching`;
+}
+
+function extractViewerCount(source: any) {
+  const possibleValues = [
+    source?.viewerCount,
+    source?.viewers,
+    source?.activeViewers,
+    source?.active_viewers,
+    source?.liveViewers,
+    source?.live_viewers,
+    source?.currentViewers,
+    source?.current_viewers,
+    source?.stats?.viewers,
+    source?.metrics?.viewers,
+  ];
+
+  for (const value of possibleValues) {
+    const count = Number(value);
+
+    if (Number.isFinite(count) && count >= 0) {
+      return count;
+    }
+  }
+
+  return undefined;
+}
+
+function persistViewerCount(streamId: string, viewers: number) {
+  if (typeof window === "undefined" || !streamId) return;
+
+  try {
+    const raw = localStorage.getItem("murikaLivestreamViewerCounts");
+    const current = raw ? JSON.parse(raw) : {};
+    const next = {
+      ...(current && typeof current === "object" ? current : {}),
+      [streamId]: viewers,
+    };
+
+    localStorage.setItem("murikaLivestreamViewerCounts", JSON.stringify(next));
+    window.dispatchEvent(
+      new CustomEvent("murika:livestream-viewers", {
+        detail: { streamId, viewers },
+      }),
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function isPaymentSuccess(payment?: PaymentResponse | null) {
+  const status = getPaymentStatus(payment);
+
+  return ["SUCCESS", "SUCCESSFUL", "PAID", "COMPLETED", "CONFIRMED"].includes(
+    status,
+  );
+}
+
+function isPaymentFailed(payment?: PaymentResponse | null) {
+  const status = getPaymentStatus(payment);
+
+  return [
+    "FAILED",
+    "FAILURE",
+    "CANCELLED",
+    "CANCELED",
+    "EXPIRED",
+    "DECLINED",
+    "REJECTED",
+  ].includes(status);
+}
+
+function PaymentGate({
+  event,
+  isVerifying,
+  paymentStatusLabel,
+  paymentError,
+  paymentButtonLabel,
+  onStartPayment,
+  onVerify,
+}: {
+  event: EventDetails;
+  isVerifying: boolean;
+  paymentStatusLabel?: string;
+  paymentError?: string;
+  paymentButtonLabel?: string;
+  onStartPayment: (phone: string) => void;
+  onVerify: () => void;
+}) {
+  const [phone, setPhone] = useState("");
+
+  const poster = getEventCover(event);
+  const priceLabel = getPaymentPriceLabel(event);
+
+  const submit = (eventForm: FormEvent<HTMLFormElement>) => {
+    eventForm.preventDefault();
+
+    if (!phone.trim()) {
+      toast.error("Please enter your payment phone number.");
+      return;
+    }
+
+    onStartPayment(normalizePhone(phone));
+  };
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-[#05050b] text-white">
+      <Header />
+
+      <img
+        src={poster}
+        alt={event.title}
+        className="absolute inset-0 h-full w-full object-cover opacity-25"
+      />
+
+      <div className="absolute inset-0 bg-black/80" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
+
+      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 py-28 md:px-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
+            <Lock className="h-4 w-4" />
+            Payment required
+          </div>
+
+          <h1
+            className="mt-6 max-w-5xl text-4xl font-bold uppercase leading-[0.86] tracking-tight text-white md:text-6xl lg:text-7xl"
+            style={{ fontFamily: "Glancyr" }}
+          >
+            {event.title}
+          </h1>
+
+          <p className="mt-6 max-w-3xl text-base leading-8 text-white/55 md:text-lg">
+            {event.description ||
+              "Complete your stream payment to unlock the livestream player and start watching."}
+          </p>
+
+          <div className="mt-8 grid max-w-3xl gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur">
+              <CalendarDays className="h-5 w-5 text-[#f71849]" />
+              <p className="mt-4 text-xs font-black uppercase tracking-[0.22em] text-white/35">
+                Schedule
+              </p>
+              <p className="mt-2 text-sm font-black text-white/75">
+                {formatDate(event.startAt)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur">
+              <Video className="h-5 w-5 text-[#f98d21]" />
+              <p className="mt-4 text-xs font-black uppercase tracking-[0.22em] text-white/35">
+                Access
+              </p>
+              <p className="mt-2 text-sm font-black text-white/75">
+                Livestream access
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur">
+              <Lock className="h-5 w-5 text-[#aee50b]" />
+              <p className="mt-4 text-xs font-black uppercase tracking-[0.22em] text-white/35">
+                Status
+              </p>
+              <p className="mt-2 text-sm font-black text-white/75">
+                {paymentStatusLabel || "Payment required"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form
+          onSubmit={submit}
+          className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#17171c]/95 shadow-2xl backdrop-blur"
+        >
+          <div className="relative h-72 overflow-hidden bg-black">
+            <img
+              src={poster}
+              alt={event.title}
+              className="h-full w-full object-cover"
+            />
+
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+
+            <div className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-black/65 px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-white backdrop-blur">
+              <Lock className="h-4 w-4 text-[#f71849]" />
+              Pay to watch
+            </div>
+
+            <div className="absolute bottom-6 left-6">
+              <p className="text-xs font-black uppercase tracking-[0.28em] text-white/55">
+                Stream access
+              </p>
+
+              <p className="mt-1 text-4xl font-black tracking-tight text-white">
+                {priceLabel}
+              </p>
+            </div>
+          </div>
+
+          <div className="p-6">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-[#aee50b]" />
+
+                <div>
+                  <p className="text-sm font-black text-white">
+                    Secure livestream payment
+                  </p>
+
+                  <p className="mt-2 text-sm font-semibold leading-6 text-white/55">
+                    Enter your Mobile Money number and complete the payment
+                    prompt on your phone. After 30 seconds, we will check the
+                    payment status and unlock the player if payment succeeded.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {paymentStatusLabel &&
+              !paymentError &&
+              paymentStatusLabel !== "Payment required" && (
+                <div className="mt-4 rounded-2xl border border-[#f98d21]/25 bg-[#f98d21]/10 p-4">
+                  <p className="text-sm font-black text-[#f98d21]">
+                    {paymentStatusLabel}
+                  </p>
+
+                  <p className="mt-1 text-sm font-semibold text-white/60">
+                    Keep this page open. We are checking the payment provider
+                    and will unlock the player as soon as payment is confirmed.
+                  </p>
+                </div>
+              )}
+
+            {paymentError && (
+              <div className="mt-4 rounded-2xl border border-[#f71849]/30 bg-[#f71849]/10 p-4">
+                <p className="text-sm font-black text-[#f71849]">
+                  Still checking payment
+                </p>
+
+                <p className="mt-1 text-sm font-semibold text-white/60">
+                  {paymentError}
+                </p>
+              </div>
+            )}
+
+            <label className="mt-5 block">
+              <span className="text-sm font-black text-white">
+                Mobile Money phone number
+              </span>
+
+              <div className="mt-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-4 transition focus-within:border-[#f71849] focus-within:bg-black/50">
+                <Phone className="h-5 w-5 text-white/40" />
+
+                <input
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder="0788123456"
+                  disabled={isVerifying}
+                  className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder:text-white/30 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+              </div>
+            </label>
+
+            <button
+              type="submit"
+              disabled={isVerifying}
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#f71849]/25 transition hover:scale-[1.01] hover:bg-[#de1642] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isVerifying ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CreditCard className="h-4 w-4" />
+              )}
+              {isVerifying
+                ? paymentButtonLabel || "Checking payment..."
+                : "Pay to watch"}
+            </button>
+
+            <button
+              type="button"
+              disabled={isVerifying}
+              onClick={onVerify}
+              className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white/70 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              I have paid, check payment
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function StreamGiftTicker({
+  streamId,
+  currency,
+}: {
+  streamId: string;
+  currency: string;
+}) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const statsQuery = useQuery({
+    queryKey: ["stream-gift-stats", streamId],
+    queryFn: () => getStreamGiftStats(streamId),
+    enabled: Boolean(streamId),
+    retry: false,
+    staleTime: 10_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const stats = normalizeGiftStats(statsQuery.data);
+
+  const paidGifts = useMemo(() => {
+    const recent = stats.recentGifts
+      .filter((gift: any) => {
+        const status = String(gift?.status || "").toUpperCase();
+
+        return (
+          !status ||
+          ["SUCCESS", "SUCCESSFUL", "PAID", "COMPLETED", "CONFIRMED"].includes(
+            status,
+          )
+        );
+      })
+      .map((gift: any) => ({
+        id:
+          gift.id ||
+          `${gift.phoneNumber || gift.phone || "supporter"}-${gift.createdAt}`,
+        name: maskGiftPhone(gift.phoneNumber || gift.phone),
+        amount: Number(gift.amount || 0),
+        message: gift.message || "sent a gift",
+      }));
+
+    if (recent.length) return recent;
+
+    return stats.topSenders.map((sender: any, index: number) => ({
+      id: sender.userId || sender.phoneNumber || sender.phone || String(index),
+      name: maskGiftPhone(sender.phoneNumber || sender.phone),
+      amount: Number(sender.totalAmount || sender.amount || 0),
+      message:
+        Number(sender.giftCount || 0) > 1
+          ? `sent ${sender.giftCount} gifts`
+          : "sent a gift",
+    }));
+  }, [stats.recentGifts, stats.topSenders]);
+
+  useEffect(() => {
+    if (!paidGifts.length) {
+      setIsVisible(false);
+      return;
+    }
+
+    let hideTimer: number;
+    let nextTimer: number;
+
+    const showGift = () => {
+      setIsVisible(true);
+
+      hideTimer = window.setTimeout(() => {
+        setIsVisible(false);
+      }, 3200);
+
+      nextTimer = window.setTimeout(() => {
+        setActiveIndex((current) => (current + 1) % paidGifts.length);
+      }, 6200);
+    };
+
+    const startTimer = window.setTimeout(showGift, 1200);
+
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(hideTimer);
+      window.clearTimeout(nextTimer);
+    };
+  }, [activeIndex, paidGifts.length]);
+
+  useEffect(() => {
+    if (!paidGifts.length) return;
+
+    setActiveIndex((current) => {
+      if (current >= paidGifts.length) return 0;
+      return current;
+    });
+  }, [paidGifts.length]);
+
+  if (!paidGifts.length) return null;
+
+  const activeGift = paidGifts[activeIndex % paidGifts.length];
+
+  return (
+    <div
+      className={[
+        "pointer-events-none absolute left-4 top-[88px] z-20 w-fit max-w-[calc(100vw-2rem)] transition-all duration-500 sm:left-6 sm:top-[96px]",
+        isVisible
+          ? "translate-x-0 translate-y-0 opacity-100"
+          : "-translate-x-4 translate-y-2 opacity-0",
+      ].join(" ")}
+    >
+      <div className="relative flex max-w-[280px] items-center gap-2 rounded-full border border-white/10 bg-black/62 px-2.5 py-2 pr-3 text-white shadow-[0_14px_42px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+        <div className="absolute inset-0 rounded-full bg-gradient-to-r from-[#f71849]/20 via-[#f98d21]/10 to-transparent" />
+
+        <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f71849] shadow-[0_8px_24px_rgba(247,24,73,0.35)]">
+          <Gift className="h-4 w-4 text-white" />
+
+          <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-black bg-[#aee50b]" />
+        </div>
+
+        <div className="relative min-w-0 flex-1">
+          <p className="truncate text-[12px] font-black leading-4 text-white">
+            {activeGift.name}
+          </p>
+
+          <p className="truncate text-[10px] font-bold leading-4 text-white/50">
+            {activeGift.message}
+          </p>
+        </div>
+
+        <div className="relative shrink-0 rounded-full bg-white/10 px-2 py-1 text-[10px] font-black text-white">
+          {formatMoney(activeGift.amount, currency)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const GIFT_AMOUNTS = [100, 500, 1000, 2500, 5000, 10000];
+
+function StreamGiftButton({
+  streamId,
+  currency,
+}: {
+  streamId: string;
+  currency: string;
+}) {
+  const queryClient = useQueryClient();
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [amount, setAmount] = useState(GIFT_AMOUNTS[1]);
+  const [customAmount, setCustomAmount] = useState("");
+  const [phone, setPhone] = useState("");
+  const [giftMessage, setGiftMessage] = useState("");
+  const [giftError, setGiftError] = useState("");
+  const [isSendingGift, setIsSendingGift] = useState(false);
+  const [isPollingGiftPayment, setIsPollingGiftPayment] = useState(false);
+
+  const giftAmount = Number(customAmount || amount || 0);
+
+  const statsQuery = useQuery({
+    queryKey: ["stream-gift-stats", streamId],
+    queryFn: () => getStreamGiftStats(streamId),
+    enabled: Boolean(streamId),
+    retry: false,
+    staleTime: 10_000,
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const stats = normalizeGiftStats(statsQuery.data);
+
+  const resetStatus = () => {
+    setGiftError("");
+    setIsPollingGiftPayment(false);
+  };
+
+  const resetFormAfterSuccess = () => {
+    setIsOpen(false);
+    setGiftMessage("");
+    setCustomAmount("");
+    setGiftError("");
+    setIsPollingGiftPayment(false);
+  };
+
+  const pollGiftPaymentAfterDelay = useCallback(
+    (paymentIdToPoll: string) => {
+      if (!paymentIdToPoll) return;
+
+      window.setTimeout(async () => {
+        setIsPollingGiftPayment(true);
+        setGiftError("");
+
+        try {
+          const payment = await pollPaymentStatus(paymentIdToPoll);
+
+          if (isPaymentSuccess(payment)) {
+            toast.success(
+              "Gift sent successfully. Thank you for supporting the stream.",
+            );
+
+            queryClient.invalidateQueries({
+              queryKey: ["stream-gift-stats", streamId],
+            });
+
+            resetFormAfterSuccess();
+            return;
+          }
+
+          if (isPaymentFailed(payment)) {
+            const message =
+              payment?.message ||
+              "The gift payment failed. Please confirm the phone number and try again.";
+
+            setGiftError(message);
+            toast.error(message);
+            return;
+          }
+
+          pollGiftPaymentAfterDelay(paymentIdToPoll);
+        } catch (error: any) {
+          const message =
+            error?.response?.data?.message ||
+            error?.data?.message ||
+            error?.message ||
+            "Could not check gift payment status.";
+
+          setGiftError(message);
+          toast.error(message);
+        } finally {
+          setIsPollingGiftPayment(false);
+        }
+      }, 30_000);
+    },
+    [queryClient, streamId],
+  );
+
+  const submitGift = async (eventForm: FormEvent<HTMLFormElement>) => {
+    eventForm.preventDefault();
+    resetStatus();
+
+    if (!streamId) {
+      toast.error("This stream is not ready to receive gifts.");
+      return;
+    }
+
+    if (!Number.isFinite(giftAmount) || giftAmount <= 0) {
+      toast.error("Choose a gift amount.");
+      return;
+    }
+
+    const normalizedPhone = normalizePhone(phone);
+
+    if (!normalizedPhone) {
+      toast.error("Enter your Mobile Money number.");
+      return;
+    }
+
+    setIsSendingGift(true);
+    setGiftError("");
+
+    try {
+      const response = await sendStreamGift(streamId, {
+        amount: giftAmount,
+        phoneNumber: normalizedPhone,
+        message: giftMessage.trim() || undefined,
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: ["stream-gift-stats", streamId],
+      });
+
+      if (isGiftSuccess(response)) {
+        toast.success("Gift sent. Thank you for supporting the stream.");
+        resetFormAfterSuccess();
+        return;
+      }
+
+      if (isGiftFailed(response)) {
+        const message =
+          response?.message ||
+          response?.data?.message ||
+          "The gift payment failed. Please try again.";
+
+        setGiftError(message);
+        toast.error(message);
+        return;
+      }
+
+      const paymentIdToPoll = getGiftPaymentId(response);
+
+      toast.success("Gift request sent. Complete the Mobile Money prompt.");
+
+      if (paymentIdToPoll) {
+        pollGiftPaymentAfterDelay(paymentIdToPoll);
+      }
+    } catch (error: any) {
+      const message =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.data?.message ||
+        error?.message ||
+        "Could not send gift.";
+
+      setGiftError(message);
+      toast.error(message);
+    } finally {
+      setIsSendingGift(false);
+    }
+  };
+
+  const isBusy = isSendingGift || isPollingGiftPayment;
+
+  return (
+    <>
+      <StreamGiftTicker streamId={streamId} currency={currency} />
+
+      <button
+        type="button"
+        onClick={() => {
+          resetStatus();
+          setIsOpen(true);
+        }}
+        className="absolute bottom-5 right-4 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#f71849] px-4 py-3 text-xs font-black text-white shadow-[0_18px_55px_rgba(0,0,0,0.55)] transition hover:scale-[1.02] hover:bg-[#de1642] active:scale-[0.98] sm:bottom-7 sm:right-7 sm:px-5 sm:text-sm"
+      >
+        <Gift className="h-5 w-5" />
+        Send gift
+      </button>
+
+      {isOpen && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 px-3 py-6 sm:px-5 sm:py-8">
+          <form
+            onSubmit={submitGift}
+            className="flex max-h-[calc(100dvh-3rem)] w-full max-w-[560px] flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-[#121216]/98 text-white shadow-[0_30px_100px_rgba(0,0,0,0.85)] sm:max-h-[calc(100dvh-4rem)]"
+          >
+            <div className="shrink-0 border-b border-white/10 px-4 py-4 sm:px-5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f71849]">
+                    <Heart className="h-5 w-5 fill-white text-white" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-black">Send a gift</p>
+                    <p className="truncate text-xs font-semibold text-white/45">
+                      Support this livestream
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/15"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5">
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
+                      Total gifts
+                    </p>
+
+                    <p className="mt-2 text-2xl font-black text-white">
+                      {stats.totalGifts}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
+                      Total amount
+                    </p>
+
+                    <p className="mt-2 text-lg font-black text-white">
+                      {formatMoney(stats.totalAmount, currency)}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-white/40">
+                    Amount
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {GIFT_AMOUNTS.map((giftValue) => (
+                      <button
+                        key={giftValue}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setAmount(giftValue);
+                          setCustomAmount("");
+                        }}
+                        className={`rounded-2xl border px-4 py-3 text-left text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-50 ${!customAmount && amount === giftValue
+                            ? "border-[#f71849] bg-[#f71849]/18 text-white"
+                            : "border-white/10 bg-white/[0.04] text-white/68 hover:bg-white/[0.08]"
+                          }`}
+                      >
+                        {formatMoney(giftValue, currency)}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    value={customAmount}
+                    onChange={(event) => setCustomAmount(event.target.value)}
+                    disabled={isBusy}
+                    inputMode="numeric"
+                    placeholder="Custom amount"
+                    className="mt-2 w-full rounded-2xl border border-white/10 bg-black/35 px-4 py-3 text-sm font-bold text-white outline-none transition placeholder:text-white/30 focus:border-[#f71849] disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+
+                <label className="block">
+                  <span className="text-sm font-black text-white">
+                    Mobile Money phone
+                  </span>
+
+                  <div className="mt-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 transition focus-within:border-[#f71849]">
+                    <Phone className="h-5 w-5 shrink-0 text-white/40" />
+
+                    <input
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value)}
+                      disabled={isBusy}
+                      placeholder="0788123456"
+                      className="w-full min-w-0 bg-transparent text-sm font-bold text-white outline-none placeholder:text-white/30 disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                  </div>
+                </label>
+
+                <label className="block">
+                  <span className="text-sm font-black text-white">Message</span>
+
+                  <div className="mt-2 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 transition focus-within:border-[#f71849]">
+                    <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-white/40" />
+
+                    <textarea
+                      value={giftMessage}
+                      onChange={(event) => setGiftMessage(event.target.value)}
+                      disabled={isBusy}
+                      maxLength={120}
+                      rows={3}
+                      placeholder="Great stream, keep it up"
+                      className="w-full min-w-0 resize-none bg-transparent text-sm font-bold text-white outline-none placeholder:text-white/30 disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                  </div>
+
+                  <p className="mt-1 text-right text-xs font-semibold text-white/30">
+                    {giftMessage.length}/120
+                  </p>
+                </label>
+
+                {giftError && (
+                  <div className="rounded-2xl border border-[#f71849]/30 bg-[#f71849]/10 p-3 text-sm font-semibold text-white/75">
+                    {giftError}
+                  </div>
+                )}
+
+                {stats.topSenders.length > 0 && (
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-white/40">
+                      Top supporters
+                    </p>
+
+                    <div className="mt-3 space-y-2">
+                      {stats.topSenders
+                        .slice(0, 3)
+                        .map((sender: any, index: number) => (
+                          <div
+                            key={`${sender.userId ||
+                              sender.phoneNumber ||
+                              sender.phone ||
+                              index
+                              }`}
+                            className="flex items-center justify-between gap-3 rounded-xl bg-black/25 px-3 py-2"
+                          >
+                            <span className="min-w-0 truncate text-sm font-bold text-white/70">
+                              #{index + 1}{" "}
+                              {maskGiftPhone(
+                                sender.phoneNumber || sender.phone,
+                              )}
+                            </span>
+
+                            <span className="shrink-0 text-xs font-black text-white">
+                              {formatMoney(
+                                Number(
+                                  sender.totalAmount || sender.amount || 0,
+                                ),
+                                currency,
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-white/10 bg-[#121216] px-4 py-4 sm:px-5">
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1642] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Gift className="h-4 w-4" />
+                )}
+
+                {isSendingGift
+                  ? "Sending gift..."
+                  : isPollingGiftPayment
+                    ? "Checking payment..."
+                    : `Send ${formatMoney(giftAmount, currency)} Gift`}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
+
+function StreamNotifyButton({ event }: { event?: EventDetails | null }) {
+  const reminderId = event?.id || event?.title || "";
+  const [isReminded, setIsReminded] = useState(false);
+  const [isRequestingPermission, setIsRequestingPermission] = useState(false);
+
+  useEffect(() => {
+    if (!reminderId || typeof window === "undefined") return;
+
+    try {
+      const rawReminders = localStorage.getItem("murikaStreamReminders");
+      const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+      const reminderList = Array.isArray(reminders) ? reminders : [];
+
+      setIsReminded(
+        reminderList.some((reminder: any) =>
+          typeof reminder === "string"
+            ? reminder === reminderId
+            : reminder?.id === reminderId,
+        ),
+      );
+    } catch {
+      setIsReminded(false);
+    }
+  }, [reminderId]);
+
+  const saveReminder = () => {
+    if (!reminderId || typeof window === "undefined") return;
+
+    try {
+      const rawReminders = localStorage.getItem("murikaStreamReminders");
+      const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+      const reminderList = Array.isArray(reminders) ? reminders : [];
+      const filteredReminders = reminderList.filter((reminder: any) =>
+        typeof reminder === "string"
+          ? reminder !== reminderId
+          : reminder?.id !== reminderId,
+      );
+
+      localStorage.setItem(
+        "murikaStreamReminders",
+        JSON.stringify([
+          ...filteredReminders,
+          {
+            id: reminderId,
+            title: event?.title || "Livestream",
+            startAt: event?.startAt || null,
+            savedAt: new Date().toISOString(),
+          },
+        ]),
+      );
+
+      setIsReminded(true);
+    } catch {
+      setIsReminded(true);
+    }
+  };
+
+  const enableNotification = async () => {
+    if (!reminderId) return;
+
+    setIsRequestingPermission(true);
+
+    try {
+      let permission: NotificationPermission | "unsupported" = "unsupported";
+
+      if (typeof window !== "undefined" && "Notification" in window) {
+        permission =
+          Notification.permission === "default"
+            ? await Notification.requestPermission()
+            : Notification.permission;
+      }
+
+      saveReminder();
+
+      if (permission === "granted") {
+        new Notification("Reminder enabled", {
+          body: `${event?.title || "This livestream"} is saved in your reminders.`,
+          icon: getEventCover(event || null),
+        });
+      }
+
+      toast.success("We will remind you when this stream is ready.");
+    } catch {
+      saveReminder();
+      toast.success("Reminder saved.");
+    } finally {
+      setIsRequestingPermission(false);
+    }
+  };
+
+  if (!reminderId) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={enableNotification}
+      disabled={isRequestingPermission || isReminded}
+      className={`inline-flex items-center gap-3 rounded-full px-7 py-4 text-sm font-black shadow-2xl transition ${isReminded
+          ? "bg-[#aee50b] text-black"
+          : "bg-white text-black hover:bg-white/90"
+        } disabled:cursor-default disabled:opacity-90`}
+    >
+      {isReminded ? (
+        <Check className="h-5 w-5" />
+      ) : (
+        <Bell className="h-5 w-5" />
+      )}
+      {isRequestingPermission
+        ? "Saving..."
+        : isReminded
+          ? "Reminder set"
+          : "Notify me"}
+    </button>
+  );
+}
+
+function StreamUnavailableHero({
+  event,
+  badge = "Not available",
+  description,
+  actionLabel = "Event unavailable",
+}: {
+  event?: EventDetails | null;
+  badge?: string;
+  description?: string;
+  actionLabel?: string;
+}) {
+  const poster = getEventCover(event || null);
+  const organizerName = getOrganizerName(event || null);
+  const organizerAvatar = getOrganizerAvatar(event || null);
+  const title = event?.title || "Event unavailable";
+  const shouldOfferReminder =
+    badge === "Not live yet" ||
+    /not available for watching yet|not live yet|check back/i.test(
+      description || "",
+    );
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-black text-white">
+      <Header />
+
+      <img
+        src={poster}
+        alt={title}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+
+      <div className="absolute inset-0 bg-black/45" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/10" />
+      <div className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black via-black/75 to-transparent" />
+
+      <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 py-28 md:px-20 lg:px-28">
+        <div className="max-w-5xl">
+          <h1
+            className="max-w-4xl text-xl font-black uppercase leading-[0.86] tracking-tight text-white md:text-3xl lg:text-4xl"
+            style={{ fontFamily: "Glancyr" }}
+          >
+            {title}
+          </h1>
+
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-3">
+              <img
+                src={organizerAvatar}
+                alt={organizerName}
+                className="h-12 w-12 rounded-full border border-white/30 object-cover"
+              />
+              <p className="text-base font-black text-white md:text-lg">
+                {organizerName}
+              </p>
+            </div>
+
+            <span className="rounded-lg bg-[#f71849] px-4 py-2 text-xs font-black uppercase tracking-wide text-white">
+              {badge}
+            </span>
+          </div>
+
+          <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
+            {description ||
+              "This livestream is not yet available. Please check back later when the event goes live."}
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            {actionLabel !== "Stream unavailable" && (
+              <div className="inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-black text-black shadow-2xl">
+                {actionLabel}
+              </div>
+            )}
+
+            {shouldOfferReminder && <StreamNotifyButton event={event} />}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function PlaybackStatusScreen({
+  event,
+  viewerCount,
+  blockedMessage,
+  isBlocked,
+}: {
+  event: EventDetails;
+  viewerCount?: number;
+  blockedMessage?: string;
+  isBlocked?: boolean;
+}) {
+  const poster = getEventCover(event || null);
+  const title = event?.title || "Livestream";
+  const description = event?.description || "";
+  const viewerLabel = formatViewerCount(viewerCount);
+
+  return (
+    <main className="fixed inset-0 z-[9999] min-h-screen overflow-hidden bg-black text-white">
+      <div className="absolute inset-0">
+        <img
+          src={poster}
+          alt={title}
+          className="h-full w-full object-cover object-center"
+        />
+      </div>
+
+      <div className="absolute inset-0 bg-black/70" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.94)_0%,rgba(0,0,0,0.86)_22%,rgba(0,0,0,0.58)_48%,rgba(0,0,0,0.72)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_40%,rgba(247,24,73,0.18),transparent_36%)]" />
+
+      {viewerLabel && (
+        <div className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-2xl backdrop-blur md:right-8 md:top-8">
+          <Users className="h-4 w-4 text-[#f71849]" />
+          {viewerLabel}
+        </div>
+      )}
+
+      <div className="relative z-10 flex min-h-screen items-center">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl text-left">
+            <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/10 shadow-2xl backdrop-blur-md">
+              {isBlocked ? (
+                <Lock className="h-10 w-10 text-[#f71849]" />
+              ) : (
+                <Loader2 className="h-10 w-10 animate-spin text-[#f71849]" />
+              )}
+            </div>
+
+            <p className="mb-4 text-xs font-black uppercase tracking-[0.45em] text-[#f71849] sm:text-sm">
+              {isBlocked ? "Playback stopped" : "Checking access"}
+            </p>
+
+            <h1
+              className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
+              style={{ fontFamily: "Glancyr" }}
+            >
+              {isBlocked
+                ? "This session is not active"
+                : "Confirming playback session"}
+            </h1>
+
+            <p className="mt-6 max-w-xl text-left text-lg font-semibold leading-8 text-white/80 sm:text-xl">
+              {isBlocked
+                ? blockedMessage ||
+                "Playback was stopped. Please refresh and try again."
+                : "Please wait while we validate your stream access."}
+            </p>
+
+            {title && (
+              <p className="mt-8 text-left text-base font-bold text-white/60 sm:text-lg">
+                {title}
+              </p>
+            )}
+
+            {description && (
+              <p className="mt-3 max-w-2xl text-left text-sm leading-7 text-white/55 sm:text-base">
+                {description}
+              </p>
+            )}
+
+            {isBlocked && (
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="inline-flex h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-black text-black transition hover:bg-white/90"
+                >
+                  Refresh page
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.history.back()}
+                  className="inline-flex h-12 items-center justify-center rounded-full border border-white/20 bg-white/10 px-6 text-sm font-black text-white backdrop-blur-sm transition hover:bg-white/15"
+                >
+                  Go back
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function PlayerScreen({
+  event,
+  playbackUrl,
+  autoplay,
+  viewerCount,
+  playbackActive,
+  playbackBlockedMessage,
+  playerRenderKey,
+  streamId,
+  currency,
+  isReplay = false,
+}: {
+  event: EventDetails;
+  playbackUrl: string;
+  autoplay: boolean;
+  viewerCount?: number;
+  playbackActive: boolean;
+  playbackBlockedMessage?: string;
+  playerRenderKey: number;
+  streamId: string;
+  currency: string;
+  isReplay?: boolean;
+}) {
+  const muxPlaybackId = getMuxPlaybackIdFromUrl(playbackUrl);
+  const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
+  const shouldUsePlaybackId = Boolean(muxPlaybackId && !muxPlaybackToken);
+  const viewerLabel = formatViewerCount(viewerCount);
+
+  if (!playbackActive || !playbackUrl) {
+    return (
+      <PlaybackStatusScreen
+        event={event}
+        viewerCount={viewerCount}
+        blockedMessage={playbackBlockedMessage}
+        isBlocked={Boolean(playbackBlockedMessage)}
+      />
+    );
+  }
+
+  return (
+    <main className="fixed inset-0 z-[9999] h-[100dvh] w-screen overflow-hidden bg-black text-white">
+      <MuxPlayer
+        key={`${playerRenderKey}-${muxPlaybackId || "mux-src"}-${muxPlaybackToken ? "signed" : "public"
+          }`}
+        src={playbackUrl}
+        playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
+        muted={false}
+        autoPlay={autoplay}
+        streamType={isReplay ? "on-demand" : "live"}
+        className="h-full w-full"
+        style={{
+          width: "100%",
+          height: "100%",
+          backgroundColor: "black",
+          ["--media-object-fit" as any]: "cover",
+        }}
+      />
+
+      {!isReplay && viewerLabel && (
+        <div className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-2xl backdrop-blur md:right-8 md:top-8">
+          <Users className="h-4 w-4 text-[#f71849]" />
+          {viewerLabel}
+        </div>
+      )}
+
+      {!isReplay && (
+        <StreamGiftButton streamId={streamId} currency={currency} />
+      )}
+    </main>
+  );
+}
+
+export default function StreamPlayerPage({ params, searchParams }: Props) {
+  const { id } = use(params);
+  const query = use(searchParams);
+  const queryClient = useQueryClient();
+
+  const isReplayAssetRoute = query?.source === "asset";
+
+  const [accessGranted, setAccessGranted] = useState(false);
+  const [paidWatchData, setPaidWatchData] =
+    useState<StreamWatchResponse | null>(null);
+  const [paymentId, setPaymentId] = useState("");
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
+  const [paymentStatusLabel, setPaymentStatusLabel] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentButtonLabel, setPaymentButtonLabel] = useState(
+    "Checking payment...",
+  );
+  const [viewerCount, setViewerCount] = useState<number | undefined>(undefined);
+  const [playbackActive, setPlaybackActive] = useState(false);
+  const [activePlaybackUrl, setActivePlaybackUrl] = useState("");
+  const [playbackBlockedMessage, setPlaybackBlockedMessage] = useState("");
+  const [playerRenderKey, setPlayerRenderKey] = useState(0);
+  const socketRef = useRef<ReturnType<typeof io> | null>(null);
+
+  const hardStopPlayback = useCallback((message: string) => {
+    setPlaybackActive(false);
+    setActivePlaybackUrl("");
+    setPlaybackBlockedMessage(message);
+    setPlayerRenderKey((current) => current + 1);
+
+    try {
+      socketRef.current?.disconnect();
+    } catch {
+      // Ignore disconnect errors.
+    }
+
+    socketRef.current = null;
+  }, []);
+
+  const keepPlaybackActive = useCallback((url: string) => {
+    if (!url) return;
+
+    setPlaybackActive(true);
+    setActivePlaybackUrl(url);
+    setPlaybackBlockedMessage("");
+  }, []);
+
+  const routeStreamId = id;
+  const streamId = query?.streamId || routeStreamId;
+  const initialEventId = query?.eventId || "";
+
+  const playbackClientIdRef = useRef("");
+  const playbackDeviceIdRef = useRef("");
+  const authUserHintRef = useRef("");
+
+  if (typeof window !== "undefined") {
+    if (!playbackClientIdRef.current) {
+      playbackClientIdRef.current = getOrCreatePlaybackClientId();
+    }
+
+    if (!playbackDeviceIdRef.current) {
+      playbackDeviceIdRef.current = getOrCreatePlaybackDeviceId();
+    }
+
+    if (!authUserHintRef.current) {
+      authUserHintRef.current = getAuthUserHint();
+    }
+  }
+
+  const watchQuery = useQuery({
+    queryKey: [
+      isReplayAssetRoute ? "recorded-asset-watch" : "stream-watch-payment-access",
+      streamId,
+      isReplayAssetRoute,
+    ],
+    queryFn: async () => {
+      if (isReplayAssetRoute) {
+        const asset = await getRecordedLivestreamAsset(streamId);
+        return buildRecordedReplayWatchData(asset);
+      }
+
+      return getStreamWatchAccess(streamId, {
+        clientPlaybackId: playbackClientIdRef.current,
+        deviceId: playbackDeviceIdRef.current,
+        userHint: authUserHintRef.current,
+      });
+    },
+    enabled: Boolean(streamId),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 5 * 60 * 1000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: false,
+  });
+
+  const watchData = paidWatchData || watchQuery.data;
+  const eventIdFromWatch = getEventIdFromWatchData(watchData);
+  const eventIdFromError = getEventIdFromApiError(watchQuery.error);
+  const resolvedEventId =
+    initialEventId || eventIdFromWatch || eventIdFromError;
+
+  const eventQuery = useQuery({
+    queryKey: ["public-event-details", resolvedEventId, query?.token],
+    queryFn: () => getPublicEventById(resolvedEventId, query?.token),
+    enabled: Boolean(resolvedEventId) && !isReplayAssetRoute,
+    retry: false,
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  const event = eventQuery.data as EventDetails | undefined;
+  const eventFromWatch = getEventFromWatchData(watchData);
+  const eventFromError = getEventFromApiError(watchQuery.error);
+
+  const displayEvent: EventDetails = useMemo(() => {
+    return (
+      event ||
+      eventFromWatch ||
+      eventFromError || {
+        id: resolvedEventId || streamId,
+        title: isReplayAssetRoute ? "Recorded Replay" : "Livestream",
+        isLivestream: !isReplayAssetRoute,
+      }
+    );
+  }, [
+    event,
+    eventFromWatch,
+    eventFromError,
+    resolvedEventId,
+    streamId,
+    isReplayAssetRoute,
+  ]);
+
+  const effectiveStreamId = streamId;
+  const watchPaymentRequired =
+    !isReplayAssetRoute &&
+    !paidWatchData &&
+    isPaymentRequiredError(watchQuery.error);
+  const playbackUrl = getPlaybackUrl(watchData);
+  const sessionId = getWatchSessionId(watchData);
+  const isLive = isStreamLive(watchData);
+
+  const userHasPaid =
+    isReplayAssetRoute ||
+    accessGranted ||
+    hasPaidFromWatchApi(watchData) ||
+    Boolean(playbackUrl);
+
+  const eventNeedsPayment =
+    !isReplayAssetRoute &&
+    (watchPaymentRequired || requiresStreamPayment(displayEvent || null));
+
+  const resolvedViewerCount =
+    viewerCount ??
+    extractViewerCount(watchData) ??
+    extractViewerCount(displayEvent) ??
+    (!isReplayAssetRoute && (playbackActive || playbackUrl) ? 1 : undefined);
+
+  useEffect(() => {
+    const initialViewerCount =
+      extractViewerCount(watchData) ?? extractViewerCount(displayEvent);
+
+    if (typeof initialViewerCount === "number") {
+      setViewerCount(initialViewerCount);
+    }
+  }, [displayEvent, watchData]);
+
+  useEffect(() => {
+    if (isReplayAssetRoute) return;
+    if (typeof window === "undefined") return;
+    if (!playbackUrl || !sessionId || !effectiveStreamId) return;
+
+    const clientPlaybackId =
+      playbackClientIdRef.current || getOrCreatePlaybackClientId();
+    const deviceId =
+      playbackDeviceIdRef.current || getOrCreatePlaybackDeviceId();
+    const userHint = authUserHintRef.current || getAuthUserHint();
+    const lockKey = getPlaybackLockKey(effectiveStreamId);
+    const channel =
+      "BroadcastChannel" in window
+        ? new BroadcastChannel("murika-playback-lock")
+        : null;
+
+    const claim = {
+      type: "claim-playback",
+      streamId: effectiveStreamId,
+      sessionId,
+      clientPlaybackId,
+      deviceId,
+      userHint,
+      at: Date.now(),
+    };
+
+    const blockIfDifferentClient = (incoming: any) => {
+      if (!incoming || incoming.type !== "claim-playback") return;
+      if (incoming.streamId !== effectiveStreamId) return;
+      if (incoming.clientPlaybackId === clientPlaybackId) return;
+
+      hardStopPlayback(getDuplicatePlaybackMessage());
+    };
+
+    const handleChannelMessage = (event: MessageEvent) => {
+      blockIfDifferentClient(event.data);
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== lockKey || !event.newValue) return;
+
+      try {
+        blockIfDifferentClient(JSON.parse(event.newValue));
+      } catch {
+        // Ignore malformed lock values.
+      }
+    };
+
+    try {
+      window.localStorage.setItem(lockKey, JSON.stringify(claim));
+    } catch {
+      // Storage can be unavailable in private modes.
+    }
+
+    channel?.addEventListener("message", handleChannelMessage);
+    channel?.postMessage(claim);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      channel?.removeEventListener("message", handleChannelMessage);
+      channel?.close();
+      window.removeEventListener("storage", handleStorage);
+
+      try {
+        const raw = window.localStorage.getItem(lockKey);
+        const current = raw ? JSON.parse(raw) : null;
+
+        if (current?.clientPlaybackId === clientPlaybackId) {
+          window.localStorage.removeItem(lockKey);
+        }
+      } catch {
+        // Non-critical cleanup.
+      }
+    };
+  }, [
+    effectiveStreamId,
+    playbackUrl,
+    sessionId,
+    hardStopPlayback,
+    isReplayAssetRoute,
+  ]);
+
+  useEffect(() => {
+    setPlaybackBlockedMessage("");
+    setActivePlaybackUrl("");
+
+    if (!playbackUrl) {
+      setPlaybackActive(false);
+      return;
+    }
+
+    if (isReplayAssetRoute) {
+      setPlaybackActive(true);
+      setActivePlaybackUrl(playbackUrl);
+      setPlaybackBlockedMessage("");
+      return;
+    }
+
+    if (!sessionId) {
+      setPlaybackActive(false);
+      setActivePlaybackUrl("");
+      setPlaybackBlockedMessage(
+        "Playback session is missing. Please refresh this page and try again.",
+      );
+      return;
+    }
+
+    const token = getAuthToken();
+    const clientPlaybackId =
+      playbackClientIdRef.current || getOrCreatePlaybackClientId();
+    const deviceId =
+      playbackDeviceIdRef.current || getOrCreatePlaybackDeviceId();
+    const userHint = authUserHintRef.current || getAuthUserHint();
+    let receivedPlaybackDecision = false;
+
+    const socket = io(getLivestreamSocketUrl(), {
+      transports: ["websocket"],
+      forceNew: true,
+      auth: token ? { token } : undefined,
+      query: {
+        sessionId,
+        streamId: effectiveStreamId,
+        eventId: displayEvent?.id,
+        clientPlaybackId,
+        deviceId,
+        userHint,
+        playbackPolicy: "signed",
+        singleActiveSession: "true",
+        oneDeviceOnly: "true",
+        sessionScope: "USER_STREAM",
+        replaceExisting: "true",
+        forceTakeover: "true",
+      },
+    });
+
+    socketRef.current = socket;
+
+    socket.onAny((eventName: string, payload: unknown) => {
+      console.log("[LIVESTREAM SOCKET EVENT]", {
+        eventName,
+        payload,
+        currentSessionId: sessionId,
+        currentStreamId: effectiveStreamId,
+        currentSocketId: socket.id,
+      });
+    });
+
+    const validationTimer = window.setTimeout(() => {
+      if (receivedPlaybackDecision) return;
+
+      keepPlaybackActive(playbackUrl);
+    }, 15000);
+
+    socket.on("connect", () => {
+      const startPlaybackPayload = {
+        sessionId,
+        streamId: effectiveStreamId,
+        eventId: displayEvent?.id,
+        clientPlaybackId,
+        deviceId,
+        userHint,
+        playbackPolicy: "signed",
+        singleActiveSession: true,
+        oneDeviceOnly: true,
+        sessionScope: "USER_STREAM",
+        replaceExisting: true,
+        forceTakeover: true,
+      };
+
+      console.log("[SOCKET CONNECTED]", {
+        socketId: socket.id,
+        socketUrl: getLivestreamSocketUrl(),
+        sessionId,
+        streamId: effectiveStreamId,
+        eventId: displayEvent?.id,
+      });
+
+      console.log("[START PLAYBACK EMIT]", {
+        socketId: socket.id,
+        ...startPlaybackPayload,
+      });
+
+      socket.emit("start-playback", startPlaybackPayload);
+    });
+
+    socket.on("connect_error", () => {
+      receivedPlaybackDecision = true;
+      window.clearTimeout(validationTimer);
+      keepPlaybackActive(playbackUrl);
+    });
+
+    socket.on("playback:active", (payload: { sessionId?: string }) => {
+      if (payload?.sessionId && payload.sessionId !== sessionId) return;
+
+      receivedPlaybackDecision = true;
+      window.clearTimeout(validationTimer);
+      setPlaybackActive(true);
+      setActivePlaybackUrl(playbackUrl);
+      setPlaybackBlockedMessage("");
+    });
+
+    socket.on(
+      "playback:force-stop",
+      (payload: { reason?: string; message?: string }) => {
+        receivedPlaybackDecision = true;
+        window.clearTimeout(validationTimer);
+
+        if (payload?.reason === "DUPLICATE_SESSION") {
+          hardStopPlayback(
+            payload?.message ||
+            "This stream is active on another device. Close the other session, then reload this page.",
+          );
+          return;
+        }
+
+        keepPlaybackActive(playbackUrl);
+      },
+    );
+
+    socket.on(
+      "playback:error",
+      (payload: { code?: string; message?: string }) => {
+        receivedPlaybackDecision = true;
+        window.clearTimeout(validationTimer);
+        keepPlaybackActive(playbackUrl);
+      },
+    );
+
+    socket.on(
+      "livestream:viewers",
+      (payload: { streamId?: string; viewers?: number }) => {
+        if (!payload?.streamId || payload.streamId !== effectiveStreamId)
+          return;
+        if (typeof payload.viewers !== "number") return;
+
+        setViewerCount(payload.viewers);
+        persistViewerCount(payload.streamId, payload.viewers);
+      },
+    );
+
+    const disconnectSocket = () => {
+      socket.disconnect();
+    };
+
+    window.addEventListener("pagehide", disconnectSocket);
+    window.addEventListener("beforeunload", disconnectSocket);
+
+    return () => {
+      window.clearTimeout(validationTimer);
+      window.removeEventListener("pagehide", disconnectSocket);
+      window.removeEventListener("beforeunload", disconnectSocket);
+      socket.disconnect();
+
+      if (socketRef.current?.id === socket.id) {
+        socketRef.current = null;
+      }
+    };
+  }, [
+    displayEvent?.id,
+    effectiveStreamId,
+    playbackUrl,
+    sessionId,
+    hardStopPlayback,
+    keepPlaybackActive,
+    isReplayAssetRoute,
+  ]);
+
+  const fetchPlaybackAfterSuccessfulPayment = useCallback(async () => {
+    const freshWatchData = await getStreamWatchAccess(effectiveStreamId, {
+      clientPlaybackId: playbackClientIdRef.current,
+      deviceId: playbackDeviceIdRef.current,
+      userHint: authUserHintRef.current,
+    });
+    const freshPlaybackUrl = getPlaybackUrl(freshWatchData);
+
+    if (!freshPlaybackUrl) {
+      setPaymentError(
+        "Payment was confirmed, but the livestream access is not ready yet. Please check again.",
+      );
+      return false;
+    }
+
+    setPaidWatchData(freshWatchData);
+    setAccessGranted(true);
+    setPaymentStatusLabel("Payment confirmed");
+    setPaymentError("");
+
+    queryClient.setQueryData(
+      ["stream-watch-payment-access", effectiveStreamId],
+      freshWatchData,
+    );
+
+    toast.success("Payment confirmed. Loading player...");
+    return true;
+  }, [effectiveStreamId, queryClient]);
+
+  const pollPaymentOnce = useCallback(
+    async (idToPoll: string): Promise<"success" | "failed" | "pending"> => {
+      const paymentStatus = await pollPaymentStatus(idToPoll);
+
+      if (isPaymentSuccess(paymentStatus)) {
+        setPaymentStatusLabel("Payment confirmed");
+        setPaymentError("");
+        const playerUnlocked = await fetchPlaybackAfterSuccessfulPayment();
+        return playerUnlocked ? "success" : "pending";
+      }
+
+      if (isPaymentFailed(paymentStatus)) {
+        setPaymentStatusLabel("Payment failed");
+        setPaymentError(
+          "The payment failed. Please confirm your phone number and try again.",
+        );
+        return "failed";
+      }
+
+      const status = getPaymentStatus(paymentStatus);
+
+      setPaymentStatusLabel(status ? `Payment ${status}` : "Payment pending");
+      setPaymentError("");
+
+      return "pending";
+    },
+    [fetchPlaybackAfterSuccessfulPayment],
+  );
+
+  const checkPaymentWithPollApi = useCallback(async () => {
+    if (!paymentId) {
+      setPaymentError(
+        "Please click Pay to watch first so we can create a payment request.",
+      );
+      return;
+    }
+
+    setIsVerifyingPayment(true);
+    setPaymentError("");
+    setPaymentButtonLabel("Checking payment...");
+
+    try {
+      await pollPaymentOnce(paymentId);
+    } catch (error: any) {
+      const message =
+        getApiErrorMessage(error) || "Could not check payment status.";
+
+      setPaymentStatusLabel("Payment required");
+      setPaymentError(message);
+      toast.error(message);
+    } finally {
+      setIsVerifyingPayment(false);
+      setPaymentButtonLabel("Checking payment...");
+    }
+  }, [paymentId, pollPaymentOnce]);
+
+  const startPayment = useCallback(
+    async (phone: string) => {
+      const normalizedPhone = normalizePhone(phone);
+
+      if (!normalizedPhone) {
+        toast.error("Please enter your payment phone number.");
+        return;
+      }
+
+      if (!effectiveStreamId) {
+        toast.error("Stream payment is not available for this event yet.");
+        return;
+      }
+
+      setIsVerifyingPayment(true);
+      setPaymentStatusLabel("Payment required");
+      setPaymentError("");
+      setPaymentButtonLabel("Starting payment...");
+
+      try {
+        const payment = await payForLivestream(effectiveStreamId, {
+          phone: normalizedPhone,
+        });
+
+        const createdPaymentId = getPaymentId(payment);
+
+        if (!createdPaymentId) {
+          throw new Error(
+            "Payment was created, but no payment ID was returned.",
+          );
+        }
+
+        setPaymentId(createdPaymentId);
+
+        toast.success(
+          "Payment request sent. Complete the Mobile Money prompt.",
+        );
+        setPaymentStatusLabel("Payment pending");
+        setPaymentButtonLabel("Waiting 30 seconds...");
+
+        await sleep(30000);
+
+        setPaymentButtonLabel("Checking payment...");
+        await pollPaymentOnce(createdPaymentId);
+      } catch (error: any) {
+        const message = getApiErrorMessage(error) || "Could not start payment.";
+
+        setPaymentStatusLabel("Payment required");
+        setPaymentError(message);
+        toast.error(message);
+      } finally {
+        setIsVerifyingPayment(false);
+        setPaymentButtonLabel("Checking payment...");
+      }
+    },
+    [effectiveStreamId, pollPaymentOnce],
+  );
+
+  if (watchQuery.isLoading) {
+    return (
+      <PlaybackStatusScreen
+        event={displayEvent}
+        viewerCount={resolvedViewerCount}
+      />
+    );
+  }
+
+  if (watchPaymentRequired) {
+    return (
+      <PaymentGate
+        event={displayEvent}
+        isVerifying={isVerifyingPayment}
+        paymentStatusLabel={paymentStatusLabel || "Payment required"}
+        paymentError={paymentError}
+        paymentButtonLabel={paymentButtonLabel}
+        onStartPayment={startPayment}
+        onVerify={checkPaymentWithPollApi}
+      />
+    );
+  }
+
+  if (!isReplayAssetRoute && event && event.isLivestream === false) {
+    return (
+      <StreamUnavailableHero
+        event={event}
+        badge="Not a livestream"
+        description="This event is available as an event listing, but livestream access is not enabled for it."
+        actionLabel="Livestream unavailable"
+      />
+    );
+  }
+
+  if (watchQuery.isError && !paidWatchData) {
+    return (
+      <StreamUnavailableHero
+        event={displayEvent}
+        badge={isReplayAssetRoute ? "Replay unavailable" : "Stream unavailable"}
+        description={
+          getApiErrorMessage(watchQuery.error) ||
+          (isReplayAssetRoute
+            ? "We could not load this recorded replay right now. Please try again later."
+            : "We could not load the livestream right now. Please try again later.")
+        }
+        actionLabel={
+          isReplayAssetRoute ? "Replay unavailable" : "Stream unavailable"
+        }
+      />
+    );
+  }
+
+  if (eventNeedsPayment && !userHasPaid) {
+    return (
+      <PaymentGate
+        event={displayEvent}
+        isVerifying={isVerifyingPayment}
+        paymentStatusLabel={paymentStatusLabel || "Payment required"}
+        paymentError={paymentError}
+        paymentButtonLabel={paymentButtonLabel}
+        onStartPayment={startPayment}
+        onVerify={checkPaymentWithPollApi}
+      />
+    );
+  }
+
+  if (isReplayAssetRoute && !playbackUrl) {
+    return (
+      <StreamUnavailableHero
+        event={displayEvent}
+        badge="Replay not ready"
+        description="This replay is still preparing or does not have a playable asset yet."
+        actionLabel="Replay not ready"
+      />
+    );
+  }
+
+  if (!isReplayAssetRoute && (!isLive || !playbackUrl)) {
+    return (
+      <StreamUnavailableHero
+        event={displayEvent}
+        badge="Not live yet"
+        description="This livestream is not live yet. Please check back when the event starts."
+        actionLabel="Not live yet"
+      />
+    );
+  }
+
+  return (
+    <PlayerScreen
+      event={displayEvent}
+      playbackUrl={playbackUrl}
+      autoplay={query?.autoplay === "1"}
+      viewerCount={resolvedViewerCount}
+      playbackActive={playbackActive}
+      playbackBlockedMessage={playbackBlockedMessage}
+      playerRenderKey={playerRenderKey}
+      streamId={effectiveStreamId}
+      currency={getCurrency(displayEvent)}
+      isReplay={isReplayAssetRoute}
+    />
+  );
+}
