@@ -36,19 +36,13 @@ import {
 import { getProfileData, storeProfileData } from '@/services/auth';
 import PortfolioSection, { PortfolioSectionRef } from '@/components/PortfolioSection';
 import { getExternalUrlPreview } from '@/components/PortfolioMediaPreview';
-import SocialLinksEditor from '@/components/SocialLinksEditor';
 import { getPublicProfileUrl } from '@/utils/profileUrl';
 import Loading from '@/components/Loading';
-import ImagePlaceholder from '@/components/ImagePlaceholder';
-import UploadIndicator from '@/components/UploadIndicator';
 import Link from 'next/link';
 import { fetchOpportunities, fetchMyCreatedOpportunities, fetchMyEvents } from '@/services/opportunity';
 import VerificationBanner from '@/components/VerificationBanner';
 import VerificationRequestsModal from '@/components/profile/VerificationRequestsModal';
-import AddSkillsModal from '@/components/AddSkillsModal';
-import AddSocialLinksModal from '@/components/AddSocialLinksModal';
 import WorkExperienceStep from '@/components/WorkExperienceStep';
-import ServicesSection, { ServicesSectionRef } from '@/components/ServicesSection';
 import { Wallet, Briefcase, Bookmark, Edit3, Plus, Trash2, X, Loader2, Upload, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLocaleRouter } from "@/hooks/useLocaleRouter";
 import { ProfilePageSkeleton } from '@/components/common/skeleton';
@@ -60,11 +54,16 @@ import PortfolioItemViewModal from '@/components/PortfolioItemViewModal';
 import BannerImageCropModal from '@/components/BannerImageCropModal';
 import ProfileImageCropModal from '@/components/ProfileImageCropModal';
 import Modal from '@/components/ui/Modal';
-import { CvPortfolioRadioPrompt } from '@/components/SkillsStep';
 import MyEventsTab from '@/components/profile/MyEventsTab';
 import { getVerificationRequests } from '@/services/verification';
 import MyProductsTab from '@/components/marketplace/profile/MyProductsTab';
 import MyVideosTab from '@/components/profile/MyVideosTab';
+import ServicesSection, { ServicesSectionRef } from '@/components/ServicesSection';
+import UploadIndicator from '@/components/UploadIndicator';
+import SocialLinksEditor from '@/components/SocialLinksEditor';
+import AddSkillsModal from '@/components/AddSkillsModal';
+import AddSocialLinksModal from '@/components/AddSocialLinksModal';
+import { CvPortfolioRadioPrompt } from '@/components/SkillsStep';
 // import MyProductsTab from '@/components/profile/MyProductsTab';
 
 type TabType =

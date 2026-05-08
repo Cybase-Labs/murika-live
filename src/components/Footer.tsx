@@ -28,31 +28,31 @@ export default function Footer() {
     [locale]
   );
 
-  const partnerLogos = useMemo(
-    () => [
-      {
-        src: '/images/footer/miniyouth.png',
-        alt: 'Mini Youth',
-        scaleClass: 'scale-[1.45] sm:scale-[1.6] md:scale-[1.75]',
-      },
-      {
-        src: '/images/footer/kinarwanda.png',
-        alt: 'Kinarwanda',
-        scaleClass: 'scale-[1.6] sm:scale-[1.75] md:scale-[1.9]',
-      },
-      {
-        src: '/images/footer/swisscorporation.png',
-        alt: 'Swiss Corporation',
-        scaleClass: 'scale-[1.5] sm:scale-[1.65] md:scale-[1.8]',
-      },
-      {
-        src: '/images/footer/lespace.png',
-        alt: 'L’Espace',
-        scaleClass: 'scale-[1.6] sm:scale-[1.75] md:scale-[1.9]',
-      },
-    ],
-    []
-  );
+  // const partnerLogos = useMemo(
+  //   () => [
+  //     {
+  //       src: '/images/footer/miniyouth.png',
+  //       alt: 'Mini Youth',
+  //       scaleClass: 'scale-[1.45] sm:scale-[1.6] md:scale-[1.75]',
+  //     },
+  //     {
+  //       src: '/images/footer/kinarwanda.png',
+  //       alt: 'Kinarwanda',
+  //       scaleClass: 'scale-[1.6] sm:scale-[1.75] md:scale-[1.9]',
+  //     },
+  //     {
+  //       src: '/images/footer/swisscorporation.png',
+  //       alt: 'Swiss Corporation',
+  //       scaleClass: 'scale-[1.5] sm:scale-[1.65] md:scale-[1.8]',
+  //     },
+  //     {
+  //       src: '/images/footer/lespace.png',
+  //       alt: 'L’Espace',
+  //       scaleClass: 'scale-[1.6] sm:scale-[1.75] md:scale-[1.9]',
+  //     },
+  //   ],
+  //   []
+  // );
 
   if (isCommunityRoute || isStandalonePostRoute) return null;
 
@@ -248,7 +248,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mb-8 flex flex-col items-center gap-5 md:gap-6">
+        {/* <div className="mb-8 flex flex-col items-center gap-5 md:gap-6">
           <div className="grid w-full grid-cols-2 items-center gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-4 md:gap-8">
             {partnerLogos.map((logo) => (
               <div
@@ -264,7 +264,7 @@ export default function Footer() {
               </div>
             ))}
           </div>
-        </div>
+        </div> */}
       </div>
 
       {/* Bottom Section */}
