@@ -426,13 +426,7 @@ export default function Header() {
         key: "dashboard",
         label: "Manage profile",
         icon: User,
-      },
-      {
-        path: "/streamer/studio",
-        key: "streamerStudio",
-        label: "Streamer studio",
-        icon: Radio,
-      },
+      }
     ];
 
     if (publicProfilePath) {
@@ -516,7 +510,7 @@ export default function Header() {
 
   const headerClassName = useTransparentHeader
     ? "absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16"
-    : "sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 border-b border-[#EAECF0] bg-white p-0 shadow-sm transition-all duration-300 md:px-8 md:py-3 lg:px-16";
+    : "sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16";
 
   const desktopNavLinkClass = useTransparentHeader
     ? "font-bold tracking-wide text-white/85 transition hover:text-white hover:underline hover:underline-offset-4 hover:decoration-[#f71849]"
