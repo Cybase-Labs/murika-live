@@ -241,8 +241,6 @@ export default function Header() {
     };
 
     window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("murika:auth-changed", handleAuthChanged);
-    window.addEventListener("focus", handleAuthChanged);
 
     const interval = window.setInterval(checkAuth, 30000);
 
