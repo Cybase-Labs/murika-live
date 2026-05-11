@@ -28,6 +28,7 @@ type Props = {
 type SectionKey = "live" | "upcoming" | "vod" | "replays" | "artists";
 
 const PAGE_SIZE = 10;
+const FALLBACK_IMAGE = "/images/auth/122879.jpg.jpeg";
 
 const SECTION_CONFIG: Record<
     SectionKey,
@@ -102,7 +103,28 @@ function getPaginationMeta(response: any) {
     );
 }
 
-function getNextPageParam(lastPage: any, currentPageFallback: number) {
+function getStableSourceId(source: any) {
+    return String(
+        source?.id ||
+        source?.assetId ||
+        source?.asset_id ||
+        source?.recordingId ||
+        source?.videoId ||
+        source?.video_id ||
+        source?.muxAssetId ||
+        source?.mux_asset_id ||
+        source?.event?.id ||
+        source?.owner?.id ||
+        source?.title ||
+        JSON.stringify(source),
+    );
+}
+
+function resolveNextPageParam(
+    lastPage: any,
+    allPages: any[],
+    currentPageFallback: number,
+) {
     const list = normalizeArray(lastPage);
     const meta = getPaginationMeta(lastPage);
 
@@ -163,11 +185,32 @@ function getNextPageParam(lastPage: any, currentPageFallback: number) {
         return currentPage * limit < totalItems ? currentPage + 1 : undefined;
     }
 
+    const previousPages = allPages.slice(0, -1);
+    const previousIds = new Set(
+        previousPages
+            .flatMap((page) => normalizeArray(page))
+            .map((item: any) => getStableSourceId(item)),
+    );
+
+    const lastIds = list.map((item: any) => getStableSourceId(item));
+    const lastPageAlreadyLoaded =
+        lastIds.length > 0 && lastIds.every((id: any) => previousIds.has(id));
+
+    if (lastPageAlreadyLoaded) {
+        return undefined;
+    }
+
     /**
-     * Fallback for APIs that do not return pagination metadata:
-     * keep fetching while the last page is full.
+     * Important:
+     * If the API returns more than PAGE_SIZE with no pagination metadata,
+     * it probably ignored page/limit and returned an unpaginated list.
+     * In that case, stop fetching to avoid repeated replay API calls.
      */
-    return list.length >= limit ? currentPage + 1 : undefined;
+    if (list.length !== limit) {
+        return undefined;
+    }
+
+    return currentPage + 1;
 }
 
 function extractPlaybackId(source: any) {
@@ -244,7 +287,7 @@ function getImageFromSource(source: any) {
         return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
     }
 
-    return "/images/hero-image.png";
+    return FALLBACK_IMAGE;
 }
 
 function getArtistName(source: any) {
@@ -342,7 +385,12 @@ function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
         artist: getArtistName(ls),
         description: event?.description || ls?.description || "",
         image: getImageFromSource(ls),
-        date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
+        date:
+            event?.startAt ||
+            event?.start_at ||
+            ls?.startAt ||
+            ls?.start_at ||
+            ls?.createdAt,
         isLive: true,
         playbackId: extractPlaybackId(ls),
         viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
@@ -378,7 +426,12 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
         artist: getArtistName(ls),
         description: event?.description || ls?.description || "",
         image: getImageFromSource(ls),
-        date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
+        date:
+            event?.startAt ||
+            event?.start_at ||
+            ls?.startAt ||
+            ls?.start_at ||
+            ls?.createdAt,
         isLive: false,
         playbackId: extractPlaybackId(ls),
         viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
@@ -394,8 +447,18 @@ function mapReplayToCard(source: any): BrowseSeeAllCardItem {
         "Replay";
 
     return {
-        id: String(source?.id || source?.assetId || source?.asset_id || source?.recordingId || title),
-        eventId: source?.eventId || source?.event_id || source?.event?.id || source?.owner?.eventId,
+        id: String(
+            source?.id ||
+            source?.assetId ||
+            source?.asset_id ||
+            source?.recordingId ||
+            title,
+        ),
+        eventId:
+            source?.eventId ||
+            source?.event_id ||
+            source?.event?.id ||
+            source?.owner?.eventId,
         streamRouteId:
             source?.liveStreamId ||
             source?.live_stream_id ||
@@ -410,7 +473,12 @@ function mapReplayToCard(source: any): BrowseSeeAllCardItem {
             source?.event?.description ||
             "",
         image: getImageFromSource(source),
-        date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at || source?.event?.startAt,
+        date:
+            source?.createdAt ||
+            source?.created_at ||
+            source?.updatedAt ||
+            source?.updated_at ||
+            source?.event?.startAt,
         isLive: false,
         playbackId: extractPlaybackId(source),
         viewCount: extractViewCount(source),
@@ -475,8 +543,12 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
             source?.owner?.creative_names ||
             "Murika Creator",
         description: source?.description || source?.summary || "",
-        image: image || "/images/hero-image.png",
-        date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
+        image: image || FALLBACK_IMAGE,
+        date:
+            source?.createdAt ||
+            source?.created_at ||
+            source?.updatedAt ||
+            source?.updated_at,
         viewCount: extractViewCount(source),
         playbackId,
         type: "vod",
@@ -503,10 +575,16 @@ function mapArtistToCard(source: any): BrowseSeeAllCardItem {
         profile?.avatar_url ||
         profile?.avatarUrl ||
         source?.image ||
-        "/images/hero-image.png";
+        FALLBACK_IMAGE;
 
     return {
-        id: String(profile?.id || source?.id || profile?.username || profile?.stage_name || "artist"),
+        id: String(
+            profile?.id ||
+            source?.id ||
+            profile?.username ||
+            profile?.stage_name ||
+            "artist",
+        ),
         title:
             profile?.stage_name ||
             profile?.stageName ||
@@ -529,8 +607,12 @@ function getSectionKey(section: string): SectionKey {
     if (normalized === "live") return "live";
     if (normalized === "upcoming") return "upcoming";
     if (normalized === "vod" || normalized === "videos-on-demand") return "vod";
-    if (normalized === "replays" || normalized === "recent-replays") return "replays";
-    if (normalized === "artists" || normalized === "featured-artists") return "artists";
+    if (normalized === "replays" || normalized === "recent-replays") {
+        return "replays";
+    }
+    if (normalized === "artists" || normalized === "featured-artists") {
+        return "artists";
+    }
 
     return "live";
 }
@@ -558,7 +640,11 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             const page = Number(pageParam) || 1;
 
             if (sectionKey === "live") {
-                return getLivestreams({ page, limit: PAGE_SIZE, status: "active" });
+                return getLivestreams({
+                    page,
+                    limit: PAGE_SIZE,
+                    status: "active",
+                });
             }
 
             if (sectionKey === "upcoming") {
@@ -570,11 +656,18 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             }
 
             if (sectionKey === "vod") {
-                return (listVodVideos as any)({ page, limit: PAGE_SIZE });
+                return (listVodVideos as any)({
+                    page,
+                    limit: PAGE_SIZE,
+                });
             }
 
             if (sectionKey === "replays") {
-                return getRecordedAssets({ page, limit: PAGE_SIZE, status: "ready" });
+                return (getRecordedAssets as any)({
+                    page,
+                    limit: PAGE_SIZE,
+                    status: "ready",
+                });
             }
 
             return (getFeaturedArtistLivestreams as any)({
@@ -583,9 +676,12 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             });
         },
         getNextPageParam: (lastPage, allPages) =>
-            getNextPageParam(lastPage, allPages.length),
+            resolveNextPageParam(lastPage, allPages, allPages.length),
         staleTime: 60_000,
+        gcTime: 5 * 60_000,
         retry: 1,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
     });
 
     const rawList = useMemo(() => {
@@ -644,9 +740,10 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                 if (
                     firstEntry?.isIntersecting &&
                     query.hasNextPage &&
-                    !query.isFetchingNextPage
+                    !query.isFetchingNextPage &&
+                    !query.isFetching
                 ) {
-                    query.fetchNextPage();
+                    void query.fetchNextPage();
                 }
             },
             {
@@ -659,9 +756,14 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
         observer.observe(element);
 
         return () => observer.disconnect();
-    }, [query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
+    }, [
+        query.hasNextPage,
+        query.isFetching,
+        query.isFetchingNextPage,
+        query.fetchNextPage,
+    ]);
 
-    const heroImage = heroItem?.image || "/images/hero-image.png";
+    const heroImage = heroItem?.image || FALLBACK_IMAGE;
 
     return (
         <main className="min-h-screen bg-[#05050b] text-white">
