@@ -63,6 +63,14 @@ function toIsoDateTime(value: string) {
   return date.toISOString();
 }
 
+function normalizeEventTypesResponse(response: any) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  return [];
+}
+
 function formatDateTimeForInput(value?: string | null) {
   if (!value) return "";
 
@@ -82,7 +90,7 @@ function getCoverPreviewFromFileId(fileId?: string | null) {
   return `${API_BASE_URL}/v1/files/stream/id/${fileId}`;
 }
 
-function getEventTypeIds(event: any): string[] {
+function getEventTypeIds(event: any, eventTypes: any[] = []): string[] {
   const ids = new Set<string>();
 
   if (Array.isArray(event?.typeIds)) {
@@ -108,6 +116,25 @@ function getEventTypeIds(event: any): string[] {
   }
 
   if (event?.type?.id) ids.add(String(event.type.id));
+
+  if (Array.isArray(event?.disciplines) && Array.isArray(eventTypes)) {
+    const disciplineNames = event.disciplines
+      .map((item: any) => {
+        if (typeof item === "string") return item;
+        return item?.name || item?.slug || item?.skill_name || "";
+      })
+      .map((item: string) => item.toLowerCase().trim())
+      .filter(Boolean);
+
+    eventTypes.forEach((type: any) => {
+      const typeName = String(type?.name || "").toLowerCase().trim();
+      const typeSlug = String(type?.slug || "").toLowerCase().trim();
+
+      if (type?.id && (disciplineNames.includes(typeName) || disciplineNames.includes(typeSlug))) {
+        ids.add(String(type.id));
+      }
+    });
+  }
 
   return Array.from(ids);
 }
@@ -174,10 +201,15 @@ function EditEventPage() {
     retry: 0,
   });
 
-  const { data: eventTypes = [], isLoading: isLoadingEventTypes } = useQuery({
+  const { data: eventTypesResponse = [], isLoading: isLoadingEventTypes } = useQuery({
     queryKey: ["eventTypes"],
     queryFn: getAllEventTypes,
   });
+
+  const eventTypes = useMemo(
+    () => normalizeEventTypesResponse(eventTypesResponse),
+    [eventTypesResponse],
+  );
 
   const filteredEventTypes = useMemo(() => {
     const list = Array.isArray(eventTypes) ? eventTypes : [];
@@ -210,7 +242,7 @@ function EditEventPage() {
       startAt: formatDateTimeForInput(event.startAt),
       endAt: formatDateTimeForInput(event.endAt),
       format: event.format || "IN_PERSON",
-      typeIds: getEventTypeIds(event),
+      typeIds: getEventTypeIds(event, Array.isArray(eventTypes) ? eventTypes : []),
       location: event.location || "",
       onlineLink: event.onlineLink || "",
       externalRegistrationLink: event.externalRegistrationLink || "",
@@ -236,7 +268,7 @@ function EditEventPage() {
       needsTechnicalSupport: Boolean(event.needsTechnicalSupport),
       streamPrice: String(event.streamPrice ?? ""),
     });
-  }, [event]);
+  }, [event, eventTypes]);
 
   const updateMutation = useMutation({
     mutationFn: (payload: Partial<CreateEventPayload>) =>
@@ -418,6 +450,16 @@ function EditEventPage() {
 
   const buildPayload = (): Partial<CreateEventPayload> => {
     const streamPrice = Number(formData.streamPrice || 0);
+    const selectedEventTypeDisciplines = selectedEventTypes
+      .map((type: any) => String(type?.name || "").trim())
+      .filter(Boolean);
+    const typedDisciplines = formData.disciplinesInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const disciplines = Array.from(
+      new Set([...selectedEventTypeDisciplines, ...typedDisciplines]),
+    );
 
     const regularTicketOptions: CreateEventTicketOption[] =
       formData.ticketMode === "PAID"
@@ -457,10 +499,7 @@ function EditEventPage() {
       ticketMode: formData.ticketMode,
       ticketOptions: regularTicketOptions,
       visibility: formData.visibility,
-      disciplines: formData.disciplinesInput
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean),
+      disciplines,
       speakers: [],
       agenda: [],
       streamPrice: formData.isLivestream ? streamPrice : undefined,
@@ -578,7 +617,7 @@ function EditEventPage() {
                 Basic information
               </p>
 
-              <h1 className="mt-2 text-4xl font-black uppercase tracking-tight text-[#3B424E]">
+              <h1 className="mt-2 text-4xl uppercase tracking-tight text-[#3B424E]">
                 Edit event
               </h1>
 
@@ -662,66 +701,66 @@ function EditEventPage() {
                   )}
                 </div>
 
-                {/* <div>
-                <span className="text-sm font-black text-[#3B424E]">
-                  Event types
-                </span>
+                <div>
+                  <span className="text-sm font-black text-[#3B424E]">
+                    Event types
+                  </span>
 
-                <div className="mt-2 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-3">
-                  <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-3">
-                    <Search className="h-4 w-4 text-[#606060]" />
-                    <input
-                      value={eventTypeSearch}
-                      onChange={(event) =>
-                        setEventTypeSearch(event.target.value)
-                      }
-                      placeholder="Search event types"
-                      className="w-full bg-transparent text-sm font-bold outline-none"
-                    />
+                  <div className="mt-2 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-3">
+                    <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-3">
+                      <Search className="h-4 w-4 text-[#606060]" />
+                      <input
+                        value={eventTypeSearch}
+                        onChange={(event) =>
+                          setEventTypeSearch(event.target.value)
+                        }
+                        placeholder="Search event types"
+                        className="w-full bg-transparent text-sm font-bold outline-none"
+                      />
+                    </div>
+
+                    <div className="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto">
+                      {isLoadingEventTypes ? (
+                        <span className="text-sm font-bold text-[#606060]">
+                          Loading event types...
+                        </span>
+                      ) : (
+                        filteredEventTypes.map((type: any) => (
+                          <button
+                            key={type.id}
+                            type="button"
+                            onClick={() => toggleEventType(type.id)}
+                            className={`rounded-full px-4 py-2 text-xs font-black transition ${formData.typeIds.includes(type.id)
+                              ? "bg-[#f71849] text-white"
+                              : "bg-white text-[#3B424E]"
+                              }`}
+                          >
+                            {type.name}
+                          </button>
+                        ))
+                      )}
+                    </div>
                   </div>
 
-                  <div className="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto">
-                    {isLoadingEventTypes ? (
-                      <span className="text-sm font-bold text-[#606060]">
-                        Loading event types...
-                      </span>
-                    ) : (
-                      filteredEventTypes.map((type: any) => (
-                        <button
+                  {selectedEventTypes.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {selectedEventTypes.map((type: any) => (
+                        <span
                           key={type.id}
-                          type="button"
-                          onClick={() => toggleEventType(type.id)}
-                          className={`rounded-full px-4 py-2 text-xs font-black transition ${formData.typeIds.includes(type.id)
-                            ? "bg-[#f71849] text-white"
-                            : "bg-white text-[#3B424E]"
-                            }`}
+                          className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/10 px-3 py-1 text-xs font-black text-[#f71849]"
                         >
                           {type.name}
-                        </button>
-                      ))
-                    )}
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleEventType(type.id)}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-
-                {selectedEventTypes.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selectedEventTypes.map((type: any) => (
-                      <span
-                        key={type.id}
-                        className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/10 px-3 py-1 text-xs font-black text-[#f71849]"
-                      >
-                        {type.name}
-                        <button
-                          type="button"
-                          onClick={() => toggleEventType(type.id)}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div> */}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     {formData.format !== "VIRTUAL" && (
@@ -1010,18 +1049,6 @@ function EditEventPage() {
                   <option value="PUBLIC">Public</option>
                   <option value="PRIVATE">Private</option>
                 </select>
-              </label>
-
-              <label className="mt-4 block">
-                <span className="text-sm font-black">Disciplines</span>
-                <input
-                  value={formData.disciplinesInput}
-                  onChange={(event) =>
-                    updateField("disciplinesInput", event.target.value)
-                  }
-                  placeholder="Music, Film, Design"
-                  className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none"
-                />
               </label>
 
               <button

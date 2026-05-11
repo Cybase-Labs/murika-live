@@ -131,7 +131,10 @@ const DEFAULT_HERO_ARTIST = "Murika Creatives";
 
 const HOVER_WIDTH = 350;
 const HOVER_IMAGE_HEIGHT = 250;
+const LIVE_PAGE_SIZE = 10;
+const UPCOMING_PAGE_SIZE = 10;
 const REPLAY_PAGE_SIZE = 10;
+const ARTISTS_PAGE_SIZE = 10;
 
 function normalizeArray(response: any) {
   if (Array.isArray(response)) return response;
@@ -1560,22 +1563,23 @@ function ShowRailCard({
     variant === "replay" ? "/images/landing1.png" : "/images/hero-image.png",
   );
 
-  const previewUrl = getShowPreviewUrl(item);
+  const isReplayCard =
+    variant === "replay" || item.playbackKind === "replay" || item.badge === "Replay";
+  const shouldShowLive = Boolean(item.isLive && !isReplayCard);
+  const previewUrl =
+    isReplayCard && item.playbackId
+      ? `https://stream.mux.com/${item.playbackId}.m3u8`
+      : getShowPreviewUrl({ ...item, isLive: shouldShowLive });
 
-  const typeLabel = item.isLive
-    ? "Live"
-    : variant === "replay"
-      ? "Replay"
-      : "Event";
+  const typeLabel = isReplayCard ? "Replay" : shouldShowLive ? "Live" : "Event";
 
-  const description =
-    variant === "replay"
-      ? "Watch this replay on demand."
-      : item.isLive
-        ? "Watch this live event on Murika."
-        : item.date
-          ? `Starts on ${item.date}.`
-          : "Discover this Murika event.";
+  const description = isReplayCard
+    ? "Watch this replay on demand."
+    : shouldShowLive
+      ? "Watch this live event on Murika."
+      : item.date
+        ? `Starts on ${item.date}.`
+        : "Discover this Murika event.";
 
   const isInteractiveTarget = (target: EventTarget | null) => {
     const element = target as HTMLElement | null;
@@ -1664,7 +1668,7 @@ function ShowRailCard({
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
-          {item.isLive ? (
+          {shouldShowLive ? (
             <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[0_10px_20px_rgba(0,0,0,0.22)] backdrop-blur-md">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
               Live Now
@@ -1707,13 +1711,13 @@ function ShowRailCard({
               {item.artist}
             </p>
 
-            {item.isLive && getWatchingLabel(item) && (
+            {shouldShowLive && getWatchingLabel(item) && (
               <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
                 {getWatchingLabel(item)}
               </p>
             )}
 
-            {variant === "replay" && (
+            {isReplayCard && (
               <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
                 {getReplayMetaLabel(item)}
               </p>
@@ -1791,7 +1795,7 @@ function ShowRailCard({
               <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
 
               <div className="absolute left-4 top-4">
-                {item.isLive ? (
+                {shouldShowLive ? (
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
                     Live Now
@@ -1817,9 +1821,9 @@ function ShowRailCard({
                     }}
                     className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
                     aria-label={
-                      item.isLive
+                      shouldShowLive
                         ? "Watch live"
-                        : variant === "replay"
+                        : isReplayCard
                           ? "Play replay"
                           : "Open event"
                     }
@@ -1895,11 +1899,11 @@ function ShowRailCard({
 
                 <span>{item.isFree ? "Free" : "Premium"}</span>
 
-                {item.isLive && getWatchingLabel(item) && (
+                {shouldShowLive && getWatchingLabel(item) && (
                   <span>{getWatchingLabel(item)}</span>
                 )}
 
-                {variant === "replay" && (
+                {isReplayCard && (
                   <span>{getReplayMetaLabel(item)}</span>
                 )}
               </div>
@@ -2411,7 +2415,10 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     "/images/hero-image.png";
 
   const startAt = event.startAt ? new Date(event.startAt) : null;
-  const isActuallyLive = !!startAt && startAt <= new Date();
+  const streamStatus = String(
+    ls?.status || ls?.streamStatus || ls?.stream_status || ls?.appStatus || "",
+  ).toLowerCase();
+  const isActuallyLive = ["active", "live", "streaming"].includes(streamStatus);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
 
   return {
@@ -2441,6 +2448,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     title,
     artist,
     image,
+    playbackKind: isActuallyLive ? "live" : "upcoming",
     badge: isActuallyLive ? "Live" : "Coming Soon",
     date: startAt
       ? startAt.toLocaleDateString("en-US", {
@@ -2522,15 +2530,32 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     router.refresh();
   }, [queryClient, router]);
   const {
-    data: livestreamData,
+    data: livestreamPages,
     isLoading: isLoadingLive,
     error: livestreamError,
-  } = useSafeQuery({
-    queryKey: ["livestreams", "active"],
-    queryFn: () => getLivestreams({ page: 1, limit: 12, status: "active" }),
+    fetchNextPage: fetchNextLivePage,
+    hasNextPage: hasNextLivePage,
+    isFetchingNextPage: isFetchingNextLivePage,
+  } = useInfiniteQuery({
+    queryKey: ["livestreams", "active", LIVE_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: LIVE_PAGE_SIZE,
+        status: "active",
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 300000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchInterval: 300000,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const {
@@ -2562,29 +2587,61 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   });
 
   const {
-    data: upcomingEvents,
+    data: upcomingPages,
     isLoading: isLoadingUpcoming,
     error: upcomingError,
-  } = useSafeQuery({
-    queryKey: ["upcomingEvents", "scheduled"],
-    queryFn: () =>
-      getLivestreams({ page: 1, limit: 12, appStatus: "scheduled" }),
+    fetchNextPage: fetchNextUpcomingPage,
+    hasNextPage: hasNextUpcomingPage,
+    isFetchingNextPage: isFetchingNextUpcomingPage,
+  } = useInfiniteQuery({
+    queryKey: ["upcomingEvents", "scheduled", UPCOMING_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: UPCOMING_PAGE_SIZE,
+        appStatus: "scheduled",
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 600000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  const { data: featuredEvents } = useSafeQuery({
-    queryKey: ["featuredArtists"],
-    queryFn: () => getFeaturedArtistLivestreams(),
+  const {
+    data: featuredArtistPages,
+    fetchNextPage: fetchNextArtistPage,
+    hasNextPage: hasNextArtistPage,
+    isFetchingNextPage: isFetchingNextArtistPage,
+  } = useInfiniteQuery({
+    queryKey: ["featuredArtists", ARTISTS_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getFeaturedArtistLivestreams as any)({
+        page,
+        limit: ARTISTS_PAGE_SIZE,
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 900000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  const livestreamList = Array.isArray((livestreamData as any)?.data)
-    ? (livestreamData as any).data
-    : Array.isArray(livestreamData)
-      ? livestreamData
-      : [];
+  const livestreamList = useMemo(() => {
+    return livestreamPages?.pages.flatMap((page) => normalizeArray(page)) || [];
+  }, [livestreamPages]);
 
   const recordedAssetList = useMemo(() => {
     return (
@@ -2592,11 +2649,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     );
   }, [recordedAssetsPages]);
 
-  const upcomingList = Array.isArray((upcomingEvents as any)?.data)
-    ? (upcomingEvents as any).data
-    : Array.isArray(upcomingEvents)
-      ? upcomingEvents
-      : [];
+  const upcomingList = useMemo(() => {
+    return upcomingPages?.pages.flatMap((page) => normalizeArray(page)) || [];
+  }, [upcomingPages]);
 
   const mappedLivestreams: ShowCard[] = useMemo(() => {
     return livestreamList.map(mapLivestreamToShowCard).filter(Boolean);
@@ -2657,11 +2712,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, [mappedUpcoming, viewerCounts]);
 
   const featuredArtists = useMemo(() => {
-    const events = Array.isArray(featuredEvents)
-      ? featuredEvents
-      : Array.isArray((featuredEvents as any)?.data)
-        ? (featuredEvents as any).data
-        : [];
+    const events =
+      featuredArtistPages?.pages.flatMap((page) => normalizeArray(page)) || [];
 
     const map = new Map<string, any>();
 
@@ -2688,7 +2740,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     });
 
     return Array.from(map.values());
-  }, [featuredEvents]);
+  }, [featuredArtistPages]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3129,7 +3181,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           title="Live on Murika"
           ctaLabel={safeT("top10.seeAll", "See all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
-          resetKey={mappedLivestreamsWithViewerCounts.length}
+          resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextLivePage)}
+          isLoadingMore={isFetchingNextLivePage}
+          onReachEnd={() => {
+            if (hasNextLivePage && !isFetchingNextLivePage) {
+              void fetchNextLivePage();
+            }
+          }}
         >
           {isLoadingLive ? (
             renderRailSkeletons()
@@ -3143,27 +3202,35 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               }
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["livestreams", "active"],
+                  queryKey: ["livestreams", "active", LIVE_PAGE_SIZE],
                 })
               }
             />
           ) : mappedLivestreamsWithViewerCounts.length > 0 ? (
-            mappedLivestreamsWithViewerCounts.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                showRank
-                variant="live"
-              />
-            ))
+            <>
+              {mappedLivestreamsWithViewerCounts.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  showRank
+                  variant="live"
+                />
+              ))}
+
+              {isFetchingNextLivePage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
             <EmptyRailMessage message="No live streams are available right now." />
           )}
@@ -3173,7 +3240,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           title="Live Soon"
           ctaLabel={safeT("top10.seeAll", "See all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
-          resetKey={mappedUpcomingWithViewerCounts.length}
+          resetKey={`${mappedUpcomingWithViewerCounts.length}-${hasNextUpcomingPage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextUpcomingPage)}
+          isLoadingMore={isFetchingNextUpcomingPage}
+          onReachEnd={() => {
+            if (hasNextUpcomingPage && !isFetchingNextUpcomingPage) {
+              void fetchNextUpcomingPage();
+            }
+          }}
         >
           {isLoadingUpcoming ? (
             renderRailSkeletons()
@@ -3187,26 +3261,34 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               }
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["upcomingEvents", "scheduled"],
+                  queryKey: ["upcomingEvents", "scheduled", UPCOMING_PAGE_SIZE],
                 })
               }
             />
           ) : mappedUpcomingWithViewerCounts.length > 0 ? (
-            mappedUpcomingWithViewerCounts.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                variant="event"
-              />
-            ))
+            <>
+              {mappedUpcomingWithViewerCounts.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  variant="event"
+                />
+              ))}
+
+              {isFetchingNextUpcomingPage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
             <EmptyRailMessage message="No upcoming livestreams are available right now." />
           )}
@@ -3285,13 +3367,35 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           items={VENUES}
           renderItem={(venue) => <FeaturedVenueCard key={venue.id} venue={venue} />}
         /> */}
-        <CircleInlineRail
+        <InlineRail
           title="Featured Artists"
-          items={featuredArtists}
-          renderItem={(artist) => (
-            <FeaturedArtistCard key={artist.id} artist={artist} />
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/artists`)}
+          ctaLabel={safeT("top10.seeAll", "See all")}
+          resetKey={`${featuredArtists.length}-${hasNextArtistPage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextArtistPage)}
+          isLoadingMore={isFetchingNextArtistPage}
+          onReachEnd={() => {
+            if (hasNextArtistPage && !isFetchingNextArtistPage) {
+              void fetchNextArtistPage();
+            }
+          }}
+        >
+          {featuredArtists.length > 0 ? (
+            <>
+              {featuredArtists.map((artist) => (
+                <FeaturedArtistCard key={artist.id} artist={artist} />
+              ))}
+
+              {isFetchingNextArtistPage && (
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] md:h-32 md:w-32">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyRailMessage message="No featured artists are available right now." />
           )}
-        />
+        </InlineRail>
         {/* <div className="px-[var(--page-gutter)]">
           <button
             type="button"
