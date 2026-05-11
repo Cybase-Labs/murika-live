@@ -37,9 +37,14 @@ import {
   Volume2,
   VolumeX,
   X,
+  Loader2,
 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { getStreamUrl } from "@/utils/fileStreaming";
 import {
   getFeaturedArtistLivestreams,
@@ -126,6 +131,143 @@ const DEFAULT_HERO_ARTIST = "Murika Creatives";
 
 const HOVER_WIDTH = 350;
 const HOVER_IMAGE_HEIGHT = 250;
+const REPLAY_PAGE_SIZE = 10;
+
+function normalizeArray(response: any) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  if (Array.isArray(response?.data?.items)) return response.data.items;
+  if (Array.isArray(response?.results)) return response.results;
+  if (Array.isArray(response?.data?.results)) return response.data.results;
+  return [];
+}
+
+function readNumber(...values: any[]) {
+  for (const value of values) {
+    const number = Number(value);
+
+    if (Number.isFinite(number) && number > 0) return number;
+  }
+
+  return undefined;
+}
+
+function getPaginationMeta(response: any) {
+  return (
+    response?.meta ||
+    response?.pagination ||
+    response?.data?.meta ||
+    response?.data?.pagination ||
+    response?.data?.data?.meta ||
+    response?.data?.data?.pagination ||
+    {}
+  );
+}
+
+function getStableReplayId(source: any) {
+  return String(
+    source?.id ||
+    source?.assetId ||
+    source?.asset_id ||
+    source?.recordingId ||
+    source?.muxAssetId ||
+    source?.mux_asset_id ||
+    source?.liveStreamId ||
+    source?.live_stream_id ||
+    source?.event?.id ||
+    source?.title ||
+    JSON.stringify(source),
+  );
+}
+
+function getNextReplayPageParam(
+  lastPage: any,
+  allPages: any[],
+  currentPageFallback: number,
+) {
+  const list = normalizeArray(lastPage);
+  const meta = getPaginationMeta(lastPage);
+
+  const currentPage =
+    readNumber(
+      meta?.currentPage,
+      meta?.current_page,
+      meta?.page,
+      lastPage?.page,
+      lastPage?.data?.page,
+    ) || currentPageFallback;
+
+  const totalPages = readNumber(
+    meta?.totalPages,
+    meta?.total_pages,
+    meta?.pages,
+    meta?.lastPage,
+    meta?.last_page,
+    lastPage?.totalPages,
+    lastPage?.data?.totalPages,
+  );
+
+  const totalItems = readNumber(
+    meta?.total,
+    meta?.totalItems,
+    meta?.total_items,
+    meta?.count,
+    lastPage?.total,
+    lastPage?.data?.total,
+  );
+
+  const limit =
+    readNumber(
+      meta?.limit,
+      meta?.pageSize,
+      meta?.page_size,
+      lastPage?.limit,
+      lastPage?.data?.limit,
+    ) || REPLAY_PAGE_SIZE;
+
+  const hasNext =
+    meta?.hasNextPage ??
+    meta?.has_next_page ??
+    meta?.hasNext ??
+    meta?.has_next ??
+    lastPage?.hasNextPage ??
+    lastPage?.data?.hasNextPage;
+
+  if (typeof hasNext === "boolean") {
+    return hasNext ? currentPage + 1 : undefined;
+  }
+
+  if (totalPages) {
+    return currentPage < totalPages ? currentPage + 1 : undefined;
+  }
+
+  if (totalItems) {
+    return currentPage * limit < totalItems ? currentPage + 1 : undefined;
+  }
+
+  const previousIds = new Set(
+    allPages
+      .slice(0, -1)
+      .flatMap((page) => normalizeArray(page))
+      .map((item) => getStableReplayId(item)),
+  );
+
+  const lastIds = list.map((item: any) => getStableReplayId(item));
+  const samePageReturned =
+    lastIds.length > 0 && lastIds.every((id: any) => previousIds.has(id));
+
+  if (samePageReturned) return undefined;
+
+  /**
+   * If the backend/service ignores page and limit and returns a full list,
+   * stop here so the horizontal replay row does not keep calling the API.
+   */
+  if (list.length !== limit) return undefined;
+
+  return currentPage + 1;
+}
 
 const VENUES: Venue[] = [
   { id: "v1", name: "The Wiltern", image: "/images/landing1.png" },
@@ -1839,6 +1981,9 @@ function InlineRail({
   children,
   scrollAmount = 620,
   resetKey,
+  hasMore = false,
+  isLoadingMore = false,
+  onReachEnd,
 }: {
   title: string;
   ctaLabel?: string;
@@ -1846,6 +1991,9 @@ function InlineRail({
   children: ReactNode;
   scrollAmount?: number;
   resetKey?: string | number;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onReachEnd?: () => void;
 }) {
   const {
     railRef,
@@ -1866,6 +2014,30 @@ function InlineRail({
   } = useHorizontalRail(scrollAmount, [resetKey]);
 
   const edgePadding = "var(--page-gutter)";
+
+  const maybeLoadMore = useCallback(() => {
+    const rail = railRef.current;
+
+    if (!rail || !hasMore || isLoadingMore || !onReachEnd) return;
+
+    const remainingScroll = rail.scrollWidth - rail.scrollLeft - rail.clientWidth;
+
+    if (remainingScroll <= 520) {
+      onReachEnd();
+    }
+  }, [hasMore, isLoadingMore, onReachEnd, railRef]);
+
+  const handleRailScroll = () => {
+    maybeLoadMore();
+  };
+
+  const handleArrowScroll = (direction: "left" | "right") => {
+    scroll(direction);
+
+    if (direction === "right") {
+      window.setTimeout(maybeLoadMore, 640);
+    }
+  };
 
   return (
     <section className="group/rail relative mb-10">
@@ -1899,7 +2071,7 @@ function InlineRail({
           isScrollable={isScrollable}
           canScroll={canScrollLeft}
           isAnimating={isAnimating}
-          onClick={() => scroll("left")}
+          onClick={() => handleArrowScroll("left")}
         />
 
         <RailArrow
@@ -1907,7 +2079,7 @@ function InlineRail({
           isScrollable={isScrollable}
           canScroll={canScrollRight}
           isAnimating={isAnimating}
-          onClick={() => scroll("right")}
+          onClick={() => handleArrowScroll("right")}
         />
 
         <RailShadow side="left" show={isScrollable && canScrollLeft} />
@@ -1915,6 +2087,7 @@ function InlineRail({
 
         <div
           ref={railRef}
+          onScroll={handleRailScroll}
           onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -1949,35 +2122,37 @@ function ErrorDisplay({
   onRetry?: () => void;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
-        <svg
-          className="h-6 w-6 text-brand-red"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-          />
-        </svg>
+    <div className="px-4 sm:px-6 md:px-8">
+      <div className="mx-auto flex max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
+          <svg
+            className="h-6 w-6 text-brand-red"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
+            />
+          </svg>
+        </div>
+
+        <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
+        <p className="mb-4 text-sm text-white/70">{message}</p>
+
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
+          >
+            Try Again
+          </button>
+        )}
       </div>
-
-      <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
-      <p className="mb-4 text-sm text-white/70">{message}</p>
-
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
-        >
-          Try Again
-        </button>
-      )}
     </div>
   );
 }
@@ -2030,37 +2205,39 @@ function PromoBanner() {
   const t = useTranslations("browse");
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
-      <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
-      <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
+    <div className="mx-auto max-w-7xl">
+      <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
+        <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
+        <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
-        <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
-            {t("promo.label")}
-          </p>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
+              {t("promo.label")}
+            </p>
 
-          <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
-            {t("promo.title")}
-            <br />
-            {t("promo.titleLine2")}
-          </h3>
+            <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
+              {t("promo.title")}
+              <br />
+              {t("promo.titleLine2")}
+            </h3>
 
-          <p className="mt-2 text-sm text-white/78">{t("promo.description")}</p>
-        </div>
+            <p className="mt-2 text-sm text-white/78">{t("promo.description")}</p>
+          </div>
 
-        <div className="flex flex-col items-start gap-2">
-          <button
-            type="button"
-            className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
-          >
-            {t("promo.cta")}
-          </button>
+          <div className="flex flex-col items-start gap-2">
+            <button
+              type="button"
+              className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
+            >
+              {t("promo.cta")}
+            </button>
 
-          <p className="pl-1 text-[11px] text-white/72">
-            {t("promo.disclaimer")}
-          </p>
+            <p className="pl-1 text-[11px] text-white/72">
+              {t("promo.disclaimer")}
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -2357,14 +2534,31 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   });
 
   const {
-    data: recordedAssets,
+    data: recordedAssetsPages,
     isLoading: isLoadingAssets,
     error: assetsError,
-  } = useSafeQuery({
-    queryKey: ["recordedAssets", "ready"],
-    queryFn: () => getRecordedAssets({ status: "ready" }),
+    fetchNextPage: fetchNextReplayPage,
+    hasNextPage: hasNextReplayPage,
+    isFetchingNextPage: isFetchingNextReplayPage,
+  } = useInfiniteQuery({
+    queryKey: ["recordedAssets", "ready", REPLAY_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getRecordedAssets as any)({
+        page,
+        limit: REPLAY_PAGE_SIZE,
+        status: "ready",
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 900000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const {
@@ -2392,13 +2586,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       ? livestreamData
       : [];
 
-  const recordedAssetList = Array.isArray(recordedAssets)
-    ? recordedAssets
-    : Array.isArray((recordedAssets as any)?.data)
-      ? (recordedAssets as any).data
-      : Array.isArray((recordedAssets as any)?.data?.items)
-        ? (recordedAssets as any).data.items
-        : [];
+  const recordedAssetList = useMemo(() => {
+    return (
+      recordedAssetsPages?.pages.flatMap((page) => normalizeArray(page)) || []
+    );
+  }, [recordedAssetsPages]);
 
   const upcomingList = Array.isArray((upcomingEvents as any)?.data)
     ? (upcomingEvents as any).data
@@ -2411,11 +2603,17 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, [livestreamList]);
 
   const mappedAssets: ShowCard[] = useMemo(() => {
-    return recordedAssetList
-      .filter((asset: any) => asset?.status === "ready")
-      .slice(0, 12)
+    const unique = new Map<string, ShowCard>();
+
+    recordedAssetList
+      .filter((asset: any) => !asset?.status || asset?.status === "ready")
       .map(mapRecordedAssetToShowCard)
-      .filter(Boolean);
+      .filter(Boolean)
+      .forEach((item: ShowCard) => {
+        if (!unique.has(item.id)) unique.set(item.id, item);
+      });
+
+    return Array.from(unique.values());
   }, [recordedAssetList]);
 
   const mappedUpcoming: ShowCard[] = useMemo(() => {
@@ -3020,7 +3218,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             seeAllHref={`/${locale}/browse/see-all/vod`}
             title="Videos on Demand"
             subtitle={safeT("top10.seeAll", "See all")}
-            limit={14}
+            limit={10}
           />
         </div>
 
@@ -3028,7 +3226,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           title="Recent Replays"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/replays`)}
           ctaLabel={safeT("top10.seeAll", "See all")}
-          resetKey={mappedAssets.length}
+          resetKey={`${mappedAssets.length}-${hasNextReplayPage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextReplayPage)}
+          isLoadingMore={isFetchingNextReplayPage}
+          onReachEnd={() => {
+            if (hasNextReplayPage && !isFetchingNextReplayPage) {
+              void fetchNextReplayPage();
+            }
+          }}
         >
           {isLoadingAssets ? (
             renderRailSkeletons()
@@ -3042,26 +3247,34 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               }
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["recordedAssets", "ready"],
+                  queryKey: ["recordedAssets", "ready", REPLAY_PAGE_SIZE],
                 })
               }
             />
           ) : mappedAssets.length > 0 ? (
-            mappedAssets.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                variant="replay"
-              />
-            ))
+            <>
+              {mappedAssets.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  variant="replay"
+                />
+              ))}
+
+              {isFetchingNextReplayPage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
             <EmptyRailMessage message="No replays are available yet." />
           )}
@@ -3089,11 +3302,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             <ArrowRight className="h-4 w-4" />
           </button>
         </div> */}
-        <div className="px-4 py-8 sm:px-6 sm:py-10 md:px-8 lg:px-16 lg:py-12">
-          <div className="w-full">
-            <PromoBanner />
-          </div>
-        </div>
+        <PromoBanner />
       </div>
 
       <BrowseCartOverlay

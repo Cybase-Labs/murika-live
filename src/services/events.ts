@@ -721,6 +721,8 @@ export const deleteEventVodAsset = async (id: string, muxAssetId: string): Promi
  * List recorded livestream assets
  */
 export const getRecordedAssets = async (params?: {
+  page?: number
+  limit?: number
   status?: string
 }): Promise<any[]> => {
   try {
