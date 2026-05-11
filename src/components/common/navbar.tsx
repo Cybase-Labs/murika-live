@@ -47,6 +47,9 @@ import { isTokenExpired } from "@/utils/tokenUtils";
 const MURIKA_MAIN_URL =
   process.env.NEXT_PUBLIC_MURIKA_MAIN_URL || "https://murika.rw";
 
+const NAV_FONT_FAMILY =
+  'var(--font-body), "Glancyr", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif';
+
 const isUnauthorizedError = (error: unknown): boolean => {
   const status = (error as any)?.response?.status;
   return status === 401 || status === 403;
@@ -513,7 +516,7 @@ export default function Header() {
     : "sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16";
 
   const desktopNavLinkClass = useTransparentHeader
-    ? "font-bold tracking-wide text-white/85 transition hover:text-white hover:underline hover:underline-offset-4 hover:decoration-[#f71849]"
+    ? "inline-flex items-center text-white/75 gap-1 text-sm font-medium hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors"
     : "font-bold tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849]";
 
   const activeDesktopNavLinkClass = useTransparentHeader
@@ -521,7 +524,7 @@ export default function Header() {
     : "text-[#f71849] underline underline-offset-4 decoration-[#f71849]";
 
   const signInClass = useTransparentHeader
-    ? "px-5 py-2 font-black text-white transition hover:text-white/80"
+    ? "px-6 py-2 cursor-pointer text-sm uppercase text-white hover:text-primary/90 font-bold transition-colors"
     : "px-5 py-2 font-black text-[#f71849] transition hover:text-[#d81440]";
 
   const mobileButtonClass = useTransparentHeader
@@ -529,12 +532,12 @@ export default function Header() {
     : "flex h-11 w-11 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#3B424E] shadow-sm";
 
   const mainSiteButtonClass = useTransparentHeader
-    ? "hidden items-center gap-2 rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex"
+    ? "hidden items-center gap-2 uppercase font-medium rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex"
     : "hidden items-center gap-2 rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-sm transition hover:bg-[#de1642] xl:inline-flex";
 
   return (
     <>
-      <header className={headerClassName}>
+      <header className={headerClassName} style={{ fontFamily: NAV_FONT_FAMILY }}>
         <div className="mx-auto hidden w-full max-w-7xl items-center justify-between md:flex">
           <Link
             href={buildPath("/")}
@@ -621,7 +624,7 @@ export default function Header() {
 
                   <Link
                     href={`/${locale}/signup`}
-                    className="rounded-full bg-[#d81440] px-6 py-2 font-black text-white transition hover:bg-[#f71849]"
+                    className="px-6 py-2 text-sm cursor-pointer uppercase bg-[#d81440] text-white rounded-full hover:bg-primary transition-colors"
                   >
                     Sign up
                   </Link>
@@ -698,7 +701,10 @@ export default function Header() {
       </header>
 
       {showMobileMenu && (
-        <div className="fixed inset-0 z-[1600] bg-black/70 md:hidden">
+        <div
+          className="fixed inset-0 z-[1600] bg-black/70 md:hidden"
+          style={{ fontFamily: NAV_FONT_FAMILY }}
+        >
           <div
             ref={mobileMenuRef}
             className="absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col border-l border-white/10 bg-[#08080f]/95 text-white shadow-2xl"
