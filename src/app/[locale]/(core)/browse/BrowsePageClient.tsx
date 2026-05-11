@@ -2325,8 +2325,15 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     [requireAuthAction, router],
   );
-
   const handleLoginSuccess = useCallback(() => {
+    setIsLoginModalOpen(false);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("murika:auth-changed"));
+    }
+
+    queryClient.invalidateQueries({ queryKey: ["currentUserProfile"] });
+
     const pendingAction = pendingAfterLoginActionRef.current;
     pendingAfterLoginActionRef.current = null;
 
@@ -2336,8 +2343,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     }
 
     router.refresh();
-  }, [router]);
-
+  }, [queryClient, router]);
   const {
     data: livestreamData,
     isLoading: isLoadingLive,
@@ -3105,8 +3111,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
-        // onLoginSuccess={handleLoginSuccess}
-        onLoginSuccess={() => router.push("/en/browse")}
+        onLoginSuccess={handleLoginSuccess}
       />
     </main>
   );
