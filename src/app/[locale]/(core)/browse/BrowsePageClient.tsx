@@ -1949,35 +1949,37 @@ function ErrorDisplay({
   onRetry?: () => void;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
-        <svg
-          className="h-6 w-6 text-brand-red"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-          />
-        </svg>
+    <div className="px-4 sm:px-6 md:px-8">
+      <div className="mx-auto flex max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
+          <svg
+            className="h-6 w-6 text-brand-red"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
+            />
+          </svg>
+        </div>
+
+        <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
+        <p className="mb-4 text-sm text-white/70">{message}</p>
+
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
+          >
+            Try Again
+          </button>
+        )}
       </div>
-
-      <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
-      <p className="mb-4 text-sm text-white/70">{message}</p>
-
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
-        >
-          Try Again
-        </button>
-      )}
     </div>
   );
 }
@@ -2030,37 +2032,39 @@ function PromoBanner() {
   const t = useTranslations("browse");
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
-      <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
-      <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
+    <div className="mx-auto max-w-7xl">
+      <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
+        <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
+        <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
-        <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
-            {t("promo.label")}
-          </p>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
+              {t("promo.label")}
+            </p>
 
-          <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
-            {t("promo.title")}
-            <br />
-            {t("promo.titleLine2")}
-          </h3>
+            <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
+              {t("promo.title")}
+              <br />
+              {t("promo.titleLine2")}
+            </h3>
 
-          <p className="mt-2 text-sm text-white/78">{t("promo.description")}</p>
-        </div>
+            <p className="mt-2 text-sm text-white/78">{t("promo.description")}</p>
+          </div>
 
-        <div className="flex flex-col items-start gap-2">
-          <button
-            type="button"
-            className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
-          >
-            {t("promo.cta")}
-          </button>
+          <div className="flex flex-col items-start gap-2">
+            <button
+              type="button"
+              className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
+            >
+              {t("promo.cta")}
+            </button>
 
-          <p className="pl-1 text-[11px] text-white/72">
-            {t("promo.disclaimer")}
-          </p>
+            <p className="pl-1 text-[11px] text-white/72">
+              {t("promo.disclaimer")}
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -3020,7 +3024,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             seeAllHref={`/${locale}/browse/see-all/vod`}
             title="Videos on Demand"
             subtitle={safeT("top10.seeAll", "See all")}
-            limit={14}
+            limit={10}
           />
         </div>
 
@@ -3089,11 +3093,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             <ArrowRight className="h-4 w-4" />
           </button>
         </div> */}
-        <div className="px-4 py-8 sm:px-6 sm:py-10 md:px-8 lg:px-16 lg:py-12">
-          <div className="w-full">
-            <PromoBanner />
-          </div>
-        </div>
+        <PromoBanner />
       </div>
 
       <BrowseCartOverlay

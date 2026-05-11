@@ -2438,11 +2438,7 @@ function ProfilePage() {
                       <button
                         type="button"
                         onClick={() => {
-                          const button = document.querySelector(
-                            '[data-add-product-button="true"]'
-                          ) as HTMLButtonElement | null;
-
-                          button?.click();
+                          window.dispatchEvent(new Event('murika-open-product-modal'));
                         }}
                         className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90"
                       >
