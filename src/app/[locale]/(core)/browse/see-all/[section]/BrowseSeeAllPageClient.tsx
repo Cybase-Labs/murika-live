@@ -480,17 +480,18 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                 <div className="absolute inset-0 bg-black/70" />
                 <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.94)_0%,rgba(0,0,0,0.86)_22%,rgba(0,0,0,0.58)_48%,rgba(0,0,0,0.72)_100%)]" />
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_40%,rgba(247,24,73,0.18),transparent_36%)]" />
+                <div className="px-4 sm:px-6 md:px-8">
+                    <div className="relative z-10 mx-auto min-h-screen flex flex-col w-full max-w-7xl">
+                        <div className="mt-auto grid items-end gap-8 pb-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
+                            <div className="max-w-4xl">
+                                <h1 className="mt-5 text-5xl font-black uppercase leading-[0.88] tracking-wide text-white sm:text-6xl md:text-7xl lg:text-[5.5rem]">
+                                    {config.title}
+                                </h1>
 
-                <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 pb-10 pt-20 sm:px-6 md:px-8 md:pb-14 md:pt-28 lg:pt-32">
-                    <div className="mt-auto grid items-end gap-8 pb-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
-                        <div className="max-w-4xl">
-                            <h1 className="mt-5 text-5xl font-black uppercase leading-[0.88] tracking-wide text-white sm:text-6xl md:text-7xl lg:text-[5.5rem]">
-                                {config.title}
-                            </h1>
-
-                            <p className="mt-5 max-w-2xl text-base leading-8 text-white/65 md:text-lg">
-                                {config.description}
-                            </p>
+                                <p className="mt-5 max-w-2xl text-base leading-8 text-white/65 md:text-lg">
+                                    {config.description}
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
