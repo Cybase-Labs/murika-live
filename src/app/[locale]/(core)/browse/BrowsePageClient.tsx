@@ -97,6 +97,7 @@ type ShowCard = {
   playbackKind?: "live" | "upcoming" | "replay" | "event";
   title: string;
   artist: string;
+  category?: string;
   image: string;
   badge?: string;
   date?: string;
@@ -105,6 +106,11 @@ type ShowCard = {
   isFree?: boolean;
   playbackId?: string;
   viewerCount?: number;
+  interestedCount?: number;
+  scheduledAt?: string;
+  scheduledLabel?: string;
+  scheduledTimeLabel?: string;
+  scheduledMetaLabel?: string;
   viewCount?: number;
   streamedAt?: string;
 };
@@ -414,6 +420,158 @@ function extractViewerCount(source: any) {
   return undefined;
 }
 
+function extractInterestedCount(source: any) {
+  const readCount = (value: any): number | undefined => {
+    if (Array.isArray(value)) return value.length;
+
+    if (value && typeof value === "object") {
+      const nestedValues = [
+        value.count,
+        value.total,
+        value.value,
+        value.interested,
+        value.interestedCount,
+        value.interested_count,
+        value.registrations,
+        value.registrationsCount,
+        value.registrations_count,
+        value.attendees,
+        value.attendeesCount,
+        value.attendees_count,
+        value.going,
+        value.saved,
+        value.reminders,
+      ];
+
+      for (const nestedValue of nestedValues) {
+        const nestedCount = readCount(nestedValue);
+
+        if (typeof nestedCount === "number") return nestedCount;
+      }
+    }
+
+    const count = Number(value);
+
+    return Number.isFinite(count) && count >= 0 ? count : undefined;
+  };
+
+  const possibleValues = [
+    source?.interestedCount,
+    source?.interested_count,
+    source?.interestsCount,
+    source?.interests_count,
+    source?.interestedPeopleCount,
+    source?.interested_people_count,
+    source?.interestedUsersCount,
+    source?.interested_users_count,
+    source?.interested,
+    source?.interestedPeople,
+    source?.interested_people,
+    source?.interestedUsers,
+    source?.interested_users,
+    source?.registrationsCount,
+    source?.registrations_count,
+    source?.registrationCount,
+    source?.registration_count,
+    source?.registrations,
+    source?.eventRegistrations,
+    source?.event_registrations,
+    source?.attendeesCount,
+    source?.attendees_count,
+    source?.attendees,
+    source?.goingCount,
+    source?.going_count,
+    source?.going,
+    source?.savedCount,
+    source?.saved_count,
+    source?.saved,
+    source?.remindersCount,
+    source?.reminders_count,
+    source?.reminders,
+    source?.notifyMeCount,
+    source?.notify_me_count,
+    source?.notifyMe,
+    source?.notify_me,
+    source?.likesCount,
+    source?.likes_count,
+    source?.likes,
+    source?.stats?.interested,
+    source?.stats?.interestedCount,
+    source?.stats?.interested_count,
+    source?.stats?.registrations,
+    source?.stats?.registrationsCount,
+    source?.stats?.registrations_count,
+    source?.metrics?.interested,
+    source?.metrics?.interestedCount,
+    source?.metrics?.interested_count,
+    source?.metrics?.registrations,
+    source?.metrics?.registrationsCount,
+    source?.metrics?.registrations_count,
+    source?.counts?.interested,
+    source?.counts?.interestedCount,
+    source?.counts?.registrations,
+  ];
+
+  for (const value of possibleValues) {
+    const count = readCount(value);
+
+    if (typeof count === "number") {
+      return count;
+    }
+  }
+
+  return undefined;
+}
+
+function extractLiveCategory(source: any) {
+  const pickName = (value: any): string | undefined => {
+    if (!value) return undefined;
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const name = pickName(item);
+
+        if (name) return name;
+      }
+    }
+
+    return (
+      value.name ||
+      value.title ||
+      value.label ||
+      value.slug ||
+      value.type?.name ||
+      value.category?.name
+    );
+  };
+
+  const values = [
+    source?.category,
+    source?.categoryName,
+    source?.category_name,
+    source?.eventCategory,
+    source?.event_category,
+    source?.type,
+    source?.eventType,
+    source?.event_type,
+    source?.typeName,
+    source?.type_name,
+    source?.genres,
+    source?.genre,
+    source?.disciplines,
+    source?.discipline,
+    source?.tags,
+  ];
+
+  for (const value of values) {
+    const name = pickName(value);
+
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+
+  return undefined;
+}
+
 function formatViewerCount(count?: number) {
   if (typeof count !== "number" || !Number.isFinite(count)) return "";
 
@@ -424,12 +582,27 @@ function formatViewerCount(count?: number) {
   return `${count} watching`;
 }
 
+function formatInterestedCount(count?: number) {
+  if (typeof count !== "number" || !Number.isFinite(count)) return "";
+
+  const label = new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(count);
+
+  return `${label} interested`;
+}
+
 function getWatchingLabel(item: ShowCard) {
   if (typeof item.viewerCount !== "number" || !Number.isFinite(item.viewerCount)) {
     return "";
   }
 
   return formatViewerCount(item.viewerCount);
+}
+
+function getInterestedLabel(item: ShowCard) {
+  return formatInterestedCount(item.interestedCount ?? 0);
 }
 
 function getViewCount(source: any): number | undefined {
@@ -670,6 +843,83 @@ function formatRailDateLabel(date?: string) {
     month: "short",
     day: "numeric",
   }).format(parsedDate);
+}
+
+function formatScheduledLabel(date?: string) {
+  if (!date) return "";
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return "";
+
+  const today = new Date();
+  const startOfToday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const startOfTarget = new Date(
+    scheduledAt.getFullYear(),
+    scheduledAt.getMonth(),
+    scheduledAt.getDate(),
+  );
+  const diffDays = Math.round(
+    (startOfTarget.getTime() - startOfToday.getTime()) / 86400000,
+  );
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+  if (diffDays > 1 && diffDays <= 13) return `In ${diffDays} days`;
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(scheduledAt);
+}
+
+function formatScheduledTimeLabel(date?: string) {
+  if (!date) return "";
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(scheduledAt);
+}
+
+function formatScheduledMetaLabel(date?: string) {
+  if (!date) return "";
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return "";
+
+  const today = new Date();
+  const startOfToday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const startOfTarget = new Date(
+    scheduledAt.getFullYear(),
+    scheduledAt.getMonth(),
+    scheduledAt.getDate(),
+  );
+  const diffDays = Math.round(
+    (startOfTarget.getTime() - startOfToday.getTime()) / 86400000,
+  );
+  const dayLabel =
+    diffDays === 0
+      ? "Today"
+      : diffDays === 1
+        ? "Tomorrow"
+        : new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(scheduledAt);
+  const timeLabel = formatScheduledTimeLabel(date);
+
+  return timeLabel ? `${dayLabel}, ${timeLabel}` : dayLabel;
 }
 
 function RailDatePill({ label }: { label: string }) {
@@ -1559,7 +1809,7 @@ function ShowRailCard({
 
   const navigationLockRef = useRef(false);
 
-  const dateLabel = formatRailDateLabel(item.date);
+  const dateLabel = item.scheduledLabel || formatRailDateLabel(item.scheduledAt || item.date);
   const href = getShowHref(locale, item);
   const playerHref = getPlayerHref(locale, item);
   const playerOrDetailsHref = playerHref || href;
@@ -1578,14 +1828,21 @@ function ShowRailCard({
       : getShowPreviewUrl({ ...item, isLive: shouldShowLive });
 
   const typeLabel = isReplayCard ? "Replay" : shouldShowLive ? "Live" : "Event";
+  const subtitleLabel = variant === "event"
+    ? item.category || item.badge || "Live event"
+    : item.category || item.artist;
 
   const description = isReplayCard
     ? "Watch this replay on demand."
     : shouldShowLive
       ? "Watch this live event on Murika."
-      : item.date
-        ? `Starts on ${item.date}.`
+      : dateLabel
+        ? `Starts ${dateLabel.toLowerCase()}.`
         : "Discover this Murika event.";
+  const eventMetaParts = [
+    getInterestedLabel(item),
+  ].filter(Boolean);
+  const shouldShowEventMeta = variant === "event" && !item.isLive;
 
   const isInteractiveTarget = (target: EventTarget | null) => {
     const element = target as HTMLElement | null;
@@ -1713,8 +1970,12 @@ function ShowRailCard({
               {item.title}
             </p>
 
-            <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
-              {item.artist}
+            <p className={`mt-1 line-clamp-1 text-sm leading-5 ${
+              variant === "event"
+                ? "font-black uppercase tracking-wider text-primary"
+                : "font-medium text-white/55"
+            }`}>
+              {subtitleLabel}
             </p>
 
             {shouldShowLive && getWatchingLabel(item) && (
@@ -1729,22 +1990,38 @@ function ShowRailCard({
               </p>
             )}
 
-            {variant === "event" && !item.isLive && (
-              <button
-                type="button"
-                data-ignore-card-click="true"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onRequireAuthAction(() => {
-                    void enableBrowserNotificationForShow(item);
-                  });
-                }}
-                className="relative z-30 mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/18"
-              >
-                <Bell className="h-4 w-4" />
-                Notify me
-              </button>
+            {shouldShowEventMeta && (
+              <>
+                {(item.scheduledMetaLabel || eventMetaParts.length > 0) && (
+                  <div className="mt-1 flex min-w-0 items-center gap-3 text-sm font-medium leading-5 text-white/55">
+                    {item.scheduledMetaLabel && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                        <span className="truncate">{item.scheduledMetaLabel}</span>
+                      </span>
+                    )}
+                    {eventMetaParts.length > 0 && (
+                      <span className="truncate">{eventMetaParts.join(" • ")}</span>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  data-ignore-card-click="true"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onRequireAuthAction(() => {
+                      void enableBrowserNotificationForShow(item);
+                    });
+                  }}
+                  className="relative z-30 mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/18"
+                >
+                  <Bell className="h-4 w-4" />
+                  Notify me
+                </button>
+              </>
             )}
           </div>
 
@@ -1912,6 +2189,14 @@ function ShowRailCard({
                 {isReplayCard && (
                   <span>{getReplayMetaLabel(item)}</span>
                 )}
+
+                {shouldShowEventMeta && item.scheduledMetaLabel && (
+                  <span>{item.scheduledMetaLabel}</span>
+                )}
+
+                {shouldShowEventMeta && eventMetaParts.map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
               </div>
 
               <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
@@ -2313,6 +2598,10 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
 
   const playbackId = extractPlaybackId(ls);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+  const category =
+    extractLiveCategory(event) ||
+    extractLiveCategory(ls) ||
+    extractLiveCategory(ls?.owner);
 
   return {
     id: ls?.id || ls?.muxLiveStreamId || event.id || `stream-${title}`,
@@ -2340,6 +2629,7 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    category,
     image,
     badge: ls?.status === "active" ? "Live" : "Upcoming",
     isLive: ls?.status === "active",
@@ -2464,6 +2754,24 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
   ).toLowerCase();
   const isActuallyLive = ["active", "live", "streaming"].includes(streamStatus);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+  const category =
+    extractLiveCategory(event) ||
+    extractLiveCategory(ls) ||
+    extractLiveCategory(ls?.owner);
+  const interestedCount =
+    extractInterestedCount(ls) ??
+    extractInterestedCount(event) ??
+    extractInterestedCount(ls?.owner) ??
+    0;
+  const scheduledAt =
+    event.startAt ||
+    ls?.startAt ||
+    ls?.scheduledAt ||
+    ls?.scheduled_at ||
+    ls?.owner?.startAt;
+  const scheduledLabel = formatScheduledLabel(scheduledAt);
+  const scheduledTimeLabel = formatScheduledTimeLabel(scheduledAt);
+  const scheduledMetaLabel = formatScheduledMetaLabel(scheduledAt);
 
   return {
     id: ls?.id || ls?.muxLiveStreamId || event.id || `upcoming-${title}`,
@@ -2491,6 +2799,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    category,
     image,
     playbackKind: isActuallyLive ? "live" : "upcoming",
     badge: isActuallyLive ? "Live" : "Coming Soon",
@@ -2504,6 +2813,11 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     isLive: isActuallyLive,
     playbackId: extractPlaybackId(ls),
     viewerCount,
+    interestedCount,
+    scheduledAt,
+    scheduledLabel,
+    scheduledTimeLabel,
+    scheduledMetaLabel,
   };
 }
 
