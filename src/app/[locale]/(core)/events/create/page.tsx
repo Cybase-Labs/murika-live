@@ -63,6 +63,14 @@ function toIsoDateTime(value: string) {
   return date.toISOString();
 }
 
+function normalizeEventTypesResponse(response: any) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  return [];
+}
+
 function CreateEventPage() {
   const router = useRouter();
   const locale = useLocale();
@@ -96,10 +104,15 @@ function CreateEventPage() {
     streamPrice: "",
   });
 
-  const { data: eventTypes = [], isLoading: isLoadingEventTypes } = useQuery({
+  const { data: eventTypesResponse = [], isLoading: isLoadingEventTypes } = useQuery({
     queryKey: ["eventTypes"],
     queryFn: getAllEventTypes,
   });
+
+  const eventTypes = useMemo(
+    () => normalizeEventTypesResponse(eventTypesResponse),
+    [eventTypesResponse],
+  );
 
   const filteredEventTypes = useMemo(() => {
     const list = Array.isArray(eventTypes) ? eventTypes : [];
@@ -291,6 +304,16 @@ function CreateEventPage() {
 
   const buildPayload = (): CreateEventPayload & { playbackPolicy?: "signed"; livestreamPlaybackPolicy?: "signed"; playback_policy?: "signed" } => {
     const streamPrice = Number(formData.streamPrice || 0);
+    const selectedEventTypeDisciplines = selectedEventTypes
+      .map((type: any) => String(type?.name || "").trim())
+      .filter(Boolean);
+    const typedDisciplines = formData.disciplinesInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const disciplines = Array.from(
+      new Set([...selectedEventTypeDisciplines, ...typedDisciplines]),
+    );
 
     const regularTicketOptions: TicketOption[] =
       formData.ticketMode === "PAID"
@@ -330,10 +353,7 @@ function CreateEventPage() {
       ticketMode: formData.ticketMode,
       ticketOptions: regularTicketOptions,
       visibility: formData.visibility,
-      disciplines: formData.disciplinesInput
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean),
+      disciplines,
       speakers: [],
       agenda: [],
       streamPrice: formData.isLivestream ? streamPrice : undefined,
@@ -405,7 +425,7 @@ function CreateEventPage() {
               Basic information
             </p>
 
-            <h1 className="mt-2 text-4xl font-black uppercase tracking-tight text-[#3B424E]">
+            <h1 className="mt-2 text-4xl uppercase tracking-tight text-[#3B424E]">
               Create new event
             </h1>
 
@@ -501,7 +521,7 @@ function CreateEventPage() {
                 </div>
               </div>
 
-              {/* <div>
+              <div>
                 <span className="text-sm font-black text-[#3B424E]">
                   Event types
                 </span>
@@ -560,7 +580,7 @@ function CreateEventPage() {
                     ))}
                   </div>
                 )}
-              </div> */}
+              </div>
 
               <div className="flex justify-between gap-4">
                 {formData.format !== "VIRTUAL" && (
@@ -866,18 +886,6 @@ function CreateEventPage() {
                 <option value="PUBLIC">Public</option>
                 <option value="PRIVATE">Private</option>
               </select>
-            </label>
-
-            <label className="mt-4 block">
-              <span className="text-sm font-black">Disciplines</span>
-              <input
-                value={formData.disciplinesInput}
-                onChange={(event) =>
-                  updateField("disciplinesInput", event.target.value)
-                }
-                placeholder="Music, Film, Design"
-                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none"
-              />
             </label>
 
             <button
