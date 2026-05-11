@@ -15,6 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+
 import {
   MARKETPLACE_CATEGORIES,
   MarketplaceProduct,
@@ -23,7 +24,6 @@ import {
   saveStoredProducts,
   slugifyProductTitle,
 } from '@/lib/marketplace-data';
-
 type Props = {
   locale: string;
   profile?: any;
@@ -318,7 +318,7 @@ export default function MyProductsTab({ locale, profile }: Props) {
               className="mt-8 gap-2 items-center rounded-full flex bg-primary px-4 py-2 text-sm font-black text-white transition hover:bg-black"
             >
               <Plus className="h-4 w-4" />
-             <span className='truncate'>Add product</span>
+              <span className='truncate'>Add product</span>
             </button>
           </div>
         </div>
