@@ -1563,22 +1563,23 @@ function ShowRailCard({
     variant === "replay" ? "/images/landing1.png" : "/images/hero-image.png",
   );
 
-  const previewUrl = getShowPreviewUrl(item);
+  const isReplayCard =
+    variant === "replay" || item.playbackKind === "replay" || item.badge === "Replay";
+  const shouldShowLive = Boolean(item.isLive && !isReplayCard);
+  const previewUrl =
+    isReplayCard && item.playbackId
+      ? `https://stream.mux.com/${item.playbackId}.m3u8`
+      : getShowPreviewUrl({ ...item, isLive: shouldShowLive });
 
-  const typeLabel = item.isLive
-    ? "Live"
-    : variant === "replay"
-      ? "Replay"
-      : "Event";
+  const typeLabel = isReplayCard ? "Replay" : shouldShowLive ? "Live" : "Event";
 
-  const description =
-    variant === "replay"
-      ? "Watch this replay on demand."
-      : item.isLive
-        ? "Watch this live event on Murika."
-        : item.date
-          ? `Starts on ${item.date}.`
-          : "Discover this Murika event.";
+  const description = isReplayCard
+    ? "Watch this replay on demand."
+    : shouldShowLive
+      ? "Watch this live event on Murika."
+      : item.date
+        ? `Starts on ${item.date}.`
+        : "Discover this Murika event.";
 
   const isInteractiveTarget = (target: EventTarget | null) => {
     const element = target as HTMLElement | null;
@@ -1667,7 +1668,7 @@ function ShowRailCard({
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
-          {item.isLive ? (
+          {shouldShowLive ? (
             <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[0_10px_20px_rgba(0,0,0,0.22)] backdrop-blur-md">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
               Live Now
@@ -1710,13 +1711,13 @@ function ShowRailCard({
               {item.artist}
             </p>
 
-            {item.isLive && getWatchingLabel(item) && (
+            {shouldShowLive && getWatchingLabel(item) && (
               <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
                 {getWatchingLabel(item)}
               </p>
             )}
 
-            {variant === "replay" && (
+            {isReplayCard && (
               <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
                 {getReplayMetaLabel(item)}
               </p>
@@ -1794,7 +1795,7 @@ function ShowRailCard({
               <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
 
               <div className="absolute left-4 top-4">
-                {item.isLive ? (
+                {shouldShowLive ? (
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
                     Live Now
@@ -1820,9 +1821,9 @@ function ShowRailCard({
                     }}
                     className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
                     aria-label={
-                      item.isLive
+                      shouldShowLive
                         ? "Watch live"
-                        : variant === "replay"
+                        : isReplayCard
                           ? "Play replay"
                           : "Open event"
                     }
@@ -1898,11 +1899,11 @@ function ShowRailCard({
 
                 <span>{item.isFree ? "Free" : "Premium"}</span>
 
-                {item.isLive && getWatchingLabel(item) && (
+                {shouldShowLive && getWatchingLabel(item) && (
                   <span>{getWatchingLabel(item)}</span>
                 )}
 
-                {variant === "replay" && (
+                {isReplayCard && (
                   <span>{getReplayMetaLabel(item)}</span>
                 )}
               </div>
@@ -2414,7 +2415,10 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     "/images/hero-image.png";
 
   const startAt = event.startAt ? new Date(event.startAt) : null;
-  const isActuallyLive = !!startAt && startAt <= new Date();
+  const streamStatus = String(
+    ls?.status || ls?.streamStatus || ls?.stream_status || ls?.appStatus || "",
+  ).toLowerCase();
+  const isActuallyLive = ["active", "live", "streaming"].includes(streamStatus);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
 
   return {
@@ -2444,6 +2448,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     title,
     artist,
     image,
+    playbackKind: isActuallyLive ? "live" : "upcoming",
     badge: isActuallyLive ? "Live" : "Coming Soon",
     date: startAt
       ? startAt.toLocaleDateString("en-US", {

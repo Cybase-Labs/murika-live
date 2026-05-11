@@ -43,7 +43,7 @@ type HoverPosition = {
 };
 
 const HOVER_WIDTH = 350;
-const HOVER_IMAGE_HEIGHT = 250;
+const HOVER_IMAGE_HEIGHT = 205;
 const RAIL_ARROW_HOVER_EVENT = "murika:rail-arrow-hover";
 
 function clamp(value: number, min: number, max: number) {
@@ -65,6 +65,7 @@ function getVideoTitle(video: any) {
 
 function getVideoArtist(video: any) {
   return (
+    video?.artist ||
     video?.creative_names ||
     video?.creatorName ||
     video?.owner?.creative_names ||
@@ -101,6 +102,7 @@ function getPoster(video: any) {
   const playbackId = getPlaybackId(video);
 
   return (
+    video?.image ||
     video?.thumbnailUrl ||
     video?.coverImageUrl ||
     video?.imageUrl ||
@@ -705,7 +707,7 @@ function CardOverflowMenu({
           event.stopPropagation();
           setIsOpen((current) => !current);
         }}
-        className="relative z-[90] flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:bg-white/10 hover:text-white"
+        className="relative z-[90] flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
       >
         <MoreVertical className="h-5 w-5" />
       </button>
@@ -906,9 +908,6 @@ export default function VodVideoCard({
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
 
-          <span className="absolute left-2.5 top-2.5 rounded-full bg-murika-purple px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
-            Video
-          </span>
 
           {isPaid ? (
             <span className="absolute right-2.5 top-2.5 rounded-full bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
@@ -980,7 +979,7 @@ export default function VodVideoCard({
               navigateOnce(href);
             }}
           >
-            <div className="relative h-[250px] bg-black">
+            <div className="relative h-[205px] bg-black">
               {previewUrl ? (
                 <PreviewVideo previewUrl={previewUrl} poster={poster} />
               ) : (
@@ -993,11 +992,6 @@ export default function VodVideoCard({
 
               <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
 
-              <div className="absolute left-4 top-4">
-                <span className="inline-flex rounded-xl bg-murika-purple px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-murika-purple/25">
-                  Video
-                </span>
-              </div>
             </div>
 
             <div className="p-5">
@@ -1069,10 +1063,6 @@ export default function VodVideoCard({
               </div>
 
               <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-black text-white/75">
-                <span className="rounded-md border border-white/35 px-2.5 py-1 uppercase">
-                  Video
-                </span>
-
                 <span className="rounded-md border border-white/25 px-2.5 py-1 text-xs uppercase">
                   HD
                 </span>
