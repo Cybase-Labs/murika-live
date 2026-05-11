@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
   ChevronRight,
@@ -43,6 +43,123 @@ function normalizeArray(response: any) {
   if (Array.isArray(response?.results)) return response.results;
   if (Array.isArray(response?.data?.results)) return response.data.results;
   return [];
+}
+
+function readNumber(...values: any[]) {
+  for (const value of values) {
+    const number = Number(value);
+    if (Number.isFinite(number) && number > 0) return number;
+  }
+
+  return undefined;
+}
+
+function getPaginationMeta(response: any) {
+  return (
+    response?.meta ||
+    response?.pagination ||
+    response?.data?.meta ||
+    response?.data?.pagination ||
+    response?.data?.data?.meta ||
+    response?.data?.data?.pagination ||
+    {}
+  );
+}
+
+function getStableVodId(source: any) {
+  return String(
+    source?.id ||
+    source?.videoId ||
+    source?.video_id ||
+    source?.muxAssetId ||
+    source?.mux_asset_id ||
+    source?.title ||
+    JSON.stringify(source),
+  );
+}
+
+function getNextVodPageParam(
+  lastPage: any,
+  allPages: any[],
+  currentPageFallback: number,
+  pageSize: number,
+) {
+  const list = normalizeArray(lastPage);
+  const meta = getPaginationMeta(lastPage);
+
+  const currentPage =
+    readNumber(
+      meta?.currentPage,
+      meta?.current_page,
+      meta?.page,
+      lastPage?.page,
+      lastPage?.data?.page,
+    ) || currentPageFallback;
+
+  const totalPages = readNumber(
+    meta?.totalPages,
+    meta?.total_pages,
+    meta?.pages,
+    meta?.lastPage,
+    meta?.last_page,
+    lastPage?.totalPages,
+    lastPage?.data?.totalPages,
+  );
+
+  const totalItems = readNumber(
+    meta?.total,
+    meta?.totalItems,
+    meta?.total_items,
+    meta?.count,
+    lastPage?.total,
+    lastPage?.data?.total,
+  );
+
+  const limit =
+    readNumber(
+      meta?.limit,
+      meta?.pageSize,
+      meta?.page_size,
+      lastPage?.limit,
+      lastPage?.data?.limit,
+    ) || pageSize;
+
+  const hasNext =
+    meta?.hasNextPage ??
+    meta?.has_next_page ??
+    meta?.hasNext ??
+    meta?.has_next ??
+    lastPage?.hasNextPage ??
+    lastPage?.data?.hasNextPage;
+
+  if (typeof hasNext === "boolean") {
+    return hasNext ? currentPage + 1 : undefined;
+  }
+
+  if (totalPages) {
+    return currentPage < totalPages ? currentPage + 1 : undefined;
+  }
+
+  if (totalItems) {
+    return currentPage * limit < totalItems ? currentPage + 1 : undefined;
+  }
+
+  const previousIds = new Set(
+    allPages
+      .slice(0, -1)
+      .flatMap((page) => normalizeArray(page))
+      .map((item) => getStableVodId(item)),
+  );
+
+  const lastIds = list.map((item: any) => getStableVodId(item));
+  const samePageReturned =
+    lastIds.length > 0 && lastIds.every((id: any) => previousIds.has(id));
+
+  if (samePageReturned) return undefined;
+
+  if (list.length !== limit) return undefined;
+
+  return currentPage + 1;
 }
 
 function extractPlaybackId(source: any) {
@@ -109,7 +226,7 @@ function getImageFromSource(source: any) {
     return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
   }
 
-  return "/images/hero-image.png";
+  return "/images/auth/122879.jpg.jpeg";
 }
 
 function getArtistName(source: any) {
@@ -181,7 +298,11 @@ function mapVodToCard(source: any): VodCard {
     artist: getArtistName(source),
     description: source?.description || source?.summary || "",
     image: getImageFromSource(source),
-    date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
+    date:
+      source?.createdAt ||
+      source?.created_at ||
+      source?.updatedAt ||
+      source?.updated_at,
     viewCount: extractViewCount(source),
     playbackId,
   };
@@ -216,25 +337,41 @@ export default function VideosOnDemandSection({
     isLoading,
     isError,
     refetch,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ["vod-videos", "browse", pageSize],
-    queryFn: () => (listVodVideos as any)({ page: 1, limit: pageSize }),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (listVodVideos as any)({
+        page,
+        limit: pageSize,
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextVodPageParam(lastPage, allPages, allPages.length, pageSize),
     staleTime: 60_000,
     retry: 1,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const items = useMemo(() => {
     const unique = new Map<string, VodCard>();
 
-    normalizeArray(data)
+    data?.pages
+      .flatMap((page) => normalizeArray(page))
       .map((item: any) => mapVodToCard(item))
       .filter((item: VodCard) => Boolean(item.id && item.title))
       .forEach((item: VodCard) => {
         if (!unique.has(item.id)) unique.set(item.id, item);
       });
 
-    return Array.from(unique.values()).slice(0, pageSize);
-  }, [data, pageSize]);
+    return Array.from(unique.values());
+  }, [data]);
 
   const updateScrollState = () => {
     const rail = railRef.current;
@@ -246,13 +383,27 @@ export default function VideosOnDemandSection({
     setCanScrollRight(rail.scrollLeft < maxScrollLeft - 8);
   };
 
+  const fetchMoreIfNeeded = () => {
+    const rail = railRef.current;
+    if (!rail || !hasNextPage || isFetchingNextPage) return;
+
+    const remainingScroll = rail.scrollWidth - rail.scrollLeft - rail.clientWidth;
+
+    if (remainingScroll <= 520) {
+      void fetchNextPage();
+    }
+  };
+
   useEffect(() => {
     updateScrollState();
 
     const rail = railRef.current;
     if (!rail) return;
 
-    const handleScroll = () => updateScrollState();
+    const handleScroll = () => {
+      updateScrollState();
+      fetchMoreIfNeeded();
+    };
 
     rail.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("resize", handleScroll);
@@ -261,7 +412,7 @@ export default function VideosOnDemandSection({
       rail.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleScroll);
     };
-  }, [items.length]);
+  }, [items.length, hasNextPage, isFetchingNextPage]);
 
   const scrollRail = (direction: "left" | "right") => {
     const rail = railRef.current;
@@ -272,7 +423,10 @@ export default function VideosOnDemandSection({
       behavior: "smooth",
     });
 
-    window.setTimeout(updateScrollState, 260);
+    window.setTimeout(() => {
+      updateScrollState();
+      fetchMoreIfNeeded();
+    }, 640);
   };
 
   return (
@@ -305,7 +459,7 @@ export default function VideosOnDemandSection({
           <button
             type="button"
             onClick={() => scrollRail("right")}
-            disabled={!canScrollRight}
+            disabled={!canScrollRight && !hasNextPage}
             className="hidden h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35 md:flex"
             aria-label="Scroll videos right"
           >
@@ -361,7 +515,7 @@ export default function VideosOnDemandSection({
               >
                 <div className="relative h-[190px] overflow-hidden rounded-xl border border-white/10 bg-[#111] transition-shadow duration-300 group-hover:shadow-[0_20px_45px_rgba(0,0,0,0.75)] md:h-[226px]">
                   <img
-                    src={item.image || "/images/hero-image.png"}
+                    src={item.image || "/images/auth/122879.jpg.jpeg"}
                     alt={item.title}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
@@ -393,6 +547,12 @@ export default function VideosOnDemandSection({
               </Link>
             );
           })}
+
+          {isFetchingNextPage && (
+            <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            </div>
+          )}
         </div>
       )}
     </section>
