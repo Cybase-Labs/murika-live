@@ -1383,7 +1383,7 @@ const GIFT_AMOUNTS = GIFT_STAR_OPTIONS.map((option) => option.amount);
 
 function getStarsForGiftAmount(amount: number) {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
-  if (amount > 10000) return 25;
+
   if (amount >= 10000) return 25;
   if (amount >= 5000) return 10;
   if (amount >= 2500) return 5;
@@ -1398,6 +1398,228 @@ function formatStarsLabel(stars: number) {
   return `${stars} ${stars === 1 ? "star" : "stars"}`;
 }
 
+function getGiftItemStars(item: any) {
+  const explicitStars = Number(item?.stars || item?.totalStars || item?.total_stars || 0);
+
+  if (Number.isFinite(explicitStars) && explicitStars > 0) {
+    return explicitStars;
+  }
+
+  return getStarsForGiftAmount(Number(item?.totalAmount || item?.amount || 0));
+}
+
+function getGiftItemTimeLabel(value?: string) {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function StreamGiftsSidebar({
+  isOpen,
+  onClose,
+  stats,
+  currency,
+  isLoading,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  stats: ReturnType<typeof normalizeGiftStats>;
+  currency: string;
+  isLoading?: boolean;
+}) {
+  const recentGiftItems = useMemo(() => {
+    const recent = stats.recentGifts
+      .filter((gift: any) => {
+        const status = String(gift?.status || "").toUpperCase();
+
+        return (
+          !status ||
+          ["SUCCESS", "SUCCESSFUL", "PAID", "COMPLETED", "CONFIRMED"].includes(
+            status,
+          )
+        );
+      })
+      .map((gift: any) => ({
+        id:
+          gift.id ||
+          `${gift.phoneNumber || gift.phone || "supporter"}-${gift.createdAt || Math.random()}`,
+        name: maskGiftPhone(gift.phoneNumber || gift.phone),
+        amount: Number(gift.amount || 0),
+        stars: getGiftItemStars(gift),
+        message: gift.message || "Sent a gift",
+        createdAt: gift.createdAt,
+      }));
+
+    if (recent.length) return recent;
+
+    return stats.topSenders.map((sender: any, index: number) => ({
+      id: sender.userId || sender.phoneNumber || sender.phone || String(index),
+      name: maskGiftPhone(sender.phoneNumber || sender.phone),
+      amount: Number(sender.totalAmount || sender.amount || 0),
+      stars: getGiftItemStars(sender),
+      message:
+        Number(sender.giftCount || 0) > 1
+          ? `Sent ${sender.giftCount} gifts`
+          : "Sent a gift",
+      createdAt: sender.createdAt,
+    }));
+  }, [stats.recentGifts, stats.topSenders]);
+
+  return (
+    <div
+      className={[
+        "pointer-events-none absolute inset-0 z-40 overflow-hidden transition",
+        isOpen ? "bg-black/45" : "bg-transparent",
+      ].join(" ")}
+      aria-hidden={!isOpen}
+    >
+      <button
+        type="button"
+        aria-label="Close gifts list"
+        onClick={onClose}
+        className={[
+          "absolute inset-0 h-full w-full transition-opacity",
+          isOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+        ].join(" ")}
+      />
+
+      <aside
+        className={[
+          "pointer-events-auto absolute right-0 top-0 flex h-full w-full max-w-[390px] flex-col border-l border-white/10 bg-[#101015]/96 text-white shadow-[0_30px_100px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-transform duration-300 ease-out sm:max-w-[420px]",
+          isOpen ? "translate-x-0" : "translate-x-full",
+        ].join(" ")}
+      >
+        <div className="shrink-0 border-b border-white/10 px-5 py-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f71849] shadow-[0_10px_30px_rgba(247,24,73,0.28)]">
+                <Gift className="h-5 w-5 text-white" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="truncate text-base font-black">Gifts list</p>
+                <p className="truncate text-xs font-semibold text-white/45">
+                  Recent livestream support
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/15"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid shrink-0 grid-cols-2 gap-3 border-b border-white/10 px-5 py-4">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
+              Total gifts
+            </p>
+
+            <p className="mt-2 text-2xl font-black text-white">
+              {stats.totalGifts}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
+              Total stars
+            </p>
+
+            <p className="mt-2 text-lg font-black text-white">
+              ⭐ {formatStarsLabel(stats.totalStars)}
+            </p>
+
+            <p className="mt-1 text-xs font-bold text-white/40">
+              {formatMoney(stats.totalAmount, currency)}
+            </p>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-white/40">
+              Recent gifts
+            </p>
+
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-white/40" />
+            ) : null}
+          </div>
+
+          {recentGiftItems.length > 0 ? (
+            <div className="space-y-3">
+              {recentGiftItems.map((gift) => (
+                <div
+                  key={gift.id}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f71849]/20 text-[#f71849]">
+                      <Heart className="h-5 w-5 fill-[#f71849]" />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-black text-white">
+                            {gift.name}
+                          </p>
+
+                          {gift.createdAt ? (
+                            <p className="mt-0.5 text-[11px] font-semibold text-white/35">
+                              {getGiftItemTimeLabel(gift.createdAt)}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <div className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-black text-white">
+                          ⭐ {formatStarsLabel(gift.stars)}
+                        </div>
+                      </div>
+
+                      <p className="mt-2 line-clamp-2 text-xs font-semibold leading-5 text-white/55">
+                        {gift.message}
+                      </p>
+
+                      <p className="mt-3 text-xs font-black text-white">
+                        {formatMoney(gift.amount, currency)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-h-[260px] flex-col items-center justify-center rounded-3xl border border-dashed border-white/10 bg-white/[0.03] px-6 text-center">
+              <Gift className="h-12 w-12 text-white/25" />
+              <p className="mt-4 text-sm font-black text-white">
+                No gifts yet
+              </p>
+              <p className="mt-2 text-xs font-semibold leading-5 text-white/45">
+                Gifts sent during this livestream will appear here.
+              </p>
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
 function StreamGiftButton({
   streamId,
   currency,
@@ -1409,6 +1631,7 @@ function StreamGiftButton({
   const giftPollTimerRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isGiftsSidebarOpen, setIsGiftsSidebarOpen] = useState(false);
   const [amount, setAmount] = useState(GIFT_AMOUNTS[1]);
   const [customAmount, setCustomAmount] = useState("");
   const [phone, setPhone] = useState("");
@@ -1501,6 +1724,7 @@ function StreamGiftButton({
               queryKey: ["stream-gift-stats", streamId],
             });
 
+            statsQuery.refetch();
             resetFormAfterSuccess();
             return;
           }
@@ -1532,6 +1756,7 @@ function StreamGiftButton({
       clearGiftPollTimer,
       queryClient,
       resetFormAfterSuccess,
+      statsQuery,
       stopGiftVerification,
       streamId,
     ],
@@ -1581,6 +1806,7 @@ function StreamGiftButton({
 
       if (isGiftSuccess(response)) {
         toast.success("Gift sent. Thank you for supporting the stream.");
+        statsQuery.refetch();
         resetFormAfterSuccess();
         return;
       }
@@ -1644,6 +1870,23 @@ function StreamGiftButton({
 
       <button
         type="button"
+        onClick={() => {
+          statsQuery.refetch();
+          setIsGiftsSidebarOpen(true);
+        }}
+        className="absolute top-20 right-4 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-4 py-3 text-xs font-black text-white shadow-[0_18px_55px_rgba(0,0,0,0.55)] backdrop-blur-xl transition hover:scale-[1.02] hover:bg-black/75 active:scale-[0.98] sm:top-20 sm:right-7 sm:px-5 sm:text-sm"
+      >
+        <Gift className="h-5 w-5 text-[#f71849]" />
+        Gifts
+        {stats.totalGifts > 0 ? (
+          <span className="ml-0.5 rounded-full bg-[#f71849] px-2 py-0.5 text-[10px] font-black leading-none text-white">
+            {stats.totalGifts}
+          </span>
+        ) : null}
+      </button>
+
+      <button
+        type="button"
         disabled={isBusy}
         onClick={() => {
           resetStatus();
@@ -1658,6 +1901,14 @@ function StreamGiftButton({
         )}
         {floatingButtonLabel}
       </button>
+
+      <StreamGiftsSidebar
+        isOpen={isGiftsSidebarOpen}
+        onClose={() => setIsGiftsSidebarOpen(false)}
+        stats={stats}
+        currency={currency}
+        isLoading={statsQuery.isFetching}
+      />
 
       {isOpen && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 px-3 py-6 sm:px-5 sm:py-8">
