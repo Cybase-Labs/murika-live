@@ -127,6 +127,105 @@ function getInitialProfileTab(): TabType {
   return isProfileTab(urlTab) ? urlTab : "posts";
 }
 
+type TabTransitionPhase = "idle" | "exiting" | "entering";
+
+const TAB_FADE_OUT_MS = 110;
+const TAB_FADE_IN_MS = 190;
+
+function useSmoothProfileTabTransition<T extends string>(activeTab: T) {
+  const tabContentRef = useRef<HTMLDivElement | null>(null);
+  const timeoutRefs = useRef<number[]>([]);
+
+  const [renderedTab, setRenderedTab] = useState<T>(activeTab);
+  const [phase, setPhase] = useState<TabTransitionPhase>("idle");
+  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
+
+  const clearTimers = useCallback(() => {
+    timeoutRefs.current.forEach((timeout) => window.clearTimeout(timeout));
+    timeoutRefs.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => clearTimers();
+  }, [clearTimers]);
+
+  useEffect(() => {
+    if (activeTab === renderedTab) return;
+
+    if (typeof window === "undefined") {
+      setRenderedTab(activeTab);
+      return;
+    }
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    clearTimers();
+
+    if (prefersReducedMotion) {
+      setRenderedTab(activeTab);
+      setPhase("idle");
+      setLockedHeight(null);
+      return;
+    }
+
+    const currentHeight = tabContentRef.current?.offsetHeight || 0;
+
+    if (currentHeight > 0) {
+      setLockedHeight(currentHeight);
+    }
+
+    setPhase("exiting");
+
+    const exitTimer = window.setTimeout(() => {
+      setRenderedTab(activeTab);
+
+      window.requestAnimationFrame(() => {
+        const nextHeight = tabContentRef.current?.scrollHeight || currentHeight;
+
+        if (nextHeight > 0) {
+          setLockedHeight(nextHeight);
+        }
+
+        setPhase("entering");
+
+        const enterTimer = window.setTimeout(() => {
+          setPhase("idle");
+          setLockedHeight(null);
+        }, TAB_FADE_IN_MS);
+
+        timeoutRefs.current.push(enterTimer);
+      });
+    }, TAB_FADE_OUT_MS);
+
+    timeoutRefs.current.push(exitTimer);
+  }, [activeTab, renderedTab, clearTimers]);
+
+  const tabContentStyle = useMemo(
+    () =>
+      lockedHeight
+        ? ({ minHeight: `${lockedHeight}px` } as React.CSSProperties)
+        : undefined,
+    [lockedHeight],
+  );
+
+  const tabContentClassName = [
+    "transform-gpu transition-all duration-200 ease-out will-change-[opacity,transform]",
+    phase === "exiting"
+      ? "translate-y-2 scale-[0.995] opacity-0"
+      : "translate-y-0 scale-100 opacity-100",
+  ].join(" ");
+
+  return {
+    renderedTab,
+    tabContentRef,
+    tabContentStyle,
+    tabContentClassName,
+    isTabTransitioning: phase !== "idle",
+  };
+}
+
 function ProfileTabsNavigation({
   tabs,
   activeTab,
@@ -261,7 +360,7 @@ function ProfileTabsNavigation({
       </div>
 
       <div className="hidden md:block">
-        <div className="flex flex-nowrap items-center gap-2 overflow-visible">
+        <div className="flex justify-between items-center gap-2 overflow-visible">
           {desktopMainTabs.map((tab) => renderTabButton(tab))}
           {desktopMoreTabs.length > 0 ? (
             <div ref={moreRef} className="relative shrink-0">
@@ -305,6 +404,13 @@ function ProfilePage() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabType>(getInitialProfileTab);
+  const {
+    renderedTab,
+    tabContentRef,
+    tabContentStyle,
+    tabContentClassName,
+    isTabTransitioning,
+  } = useSmoothProfileTabTransition(activeTab);
   const [expandedCertificates, setExpandedCertificates] = useState(true);
   const [expandedEducation, setExpandedEducation] = useState(true);
   const [expandedSkills, setExpandedSkills] = useState(true);
@@ -1230,6 +1336,7 @@ function ProfilePage() {
   const handleProfileTabChange = useCallback(
     (tab: TabType, shouldScroll = false) => {
       if (!availableTabIds.has(tab)) return;
+      if (tab === activeTab) return;
 
       setActiveTab(tab);
       updateTabUrl(tab);
@@ -1243,7 +1350,7 @@ function ProfilePage() {
         }, 80);
       }
     },
-    [availableTabIds, updateTabUrl],
+    [activeTab, availableTabIds, updateTabUrl],
   );
 
   const openProfileTabFromCard = useCallback(
@@ -1337,6 +1444,7 @@ function ProfilePage() {
       message.toLowerCase().includes("profile not found") ||
       message.toLowerCase().includes("unauthorized")
     ) {
+
       return (
         <div className="min-h-screen bg-gray-100">
           <Loading
@@ -1741,7 +1849,248 @@ function ProfilePage() {
     );
     setShowAddWorkExperienceModal(true);
   };
+  const renderTabManagerBar = (tab: TabType) => {
+    const shouldShowManagerBar =
+      (tab === "posts" && canManageCreativeContent) ||
+      (tab === "services" && canManageCreativeContent) ||
+      (tab === "products" && profileId) ||
+      (tab === "featured-jobs" && profileId && canPostJobs);
 
+    if (!shouldShowManagerBar) return null;
+
+    const title =
+      tab === "posts"
+        ? "Manage your projects"
+        : tab === "services"
+          ? "Manage your services"
+          : tab === "products"
+            ? "Manage your products"
+            : "Manage your featured jobs";
+
+    return (
+      <div className="mt-5 flex flex-col gap-4 border-t border-[#EAECF0] pt-5 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[#3B424E] md:text-base">
+            {title}
+          </p>
+
+          <p className="mt-1 text-xs font-medium text-slate-400 md:text-sm">
+            Add new content directly from this profile section.
+          </p>
+        </div>
+
+        {tab === "posts" && canManageCreativeContent && (
+          <button
+            type="button"
+            onClick={() => portfolioSectionRef.current?.openAddModal()}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("add-item") || "Add Item"}
+          </button>
+        )}
+
+        {tab === "services" && canManageCreativeContent && (
+          <button
+            type="button"
+            onClick={() => servicesSectionRef.current?.openAddModal()}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("addService") || "Add Service"}
+          </button>
+        )}
+
+        {tab === "products" && profileId && (
+          <button
+            type="button"
+            onClick={() => {
+              const button = document.querySelector(
+                '[data-add-product-button="true"]',
+              ) as HTMLButtonElement | null;
+
+              button?.click();
+            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Product
+          </button>
+        )}
+
+        {tab === "featured-jobs" && profileId && canPostJobs && (
+          <Link
+            href={`/${locale}/post-job`}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("postJobs") || "Add Job"}
+          </Link>
+        )}
+      </div>
+    );
+  };
+
+  const renderTabContent = (tab: TabType) => {
+    if (
+      tab === "services" &&
+      (userType === "CREATIVE_ARTIST" || profileType === "creative-artist") &&
+      profileId
+    ) {
+      return (
+        <ServicesSection
+          ref={servicesSectionRef}
+          profileId={profileId}
+          displayName={displayName}
+          profileImageSrc={
+            (profileImageFileId
+              ? getStreamUrl(profileImageFileId)
+              : profileImageUrl) || "/images/profile.png"
+          }
+          isLoggedIn={!!authSnapshot.token}
+          onRequireAuth={() => router.push(`/${locale}/signin`)}
+        />
+      );
+    }
+
+    if (tab === "favorites" && profileId) {
+      if (isLoadingFavorites) {
+        return (
+          <div className="flex items-center justify-center py-16">
+            <Loading message={t("loadingFavorites") || "Loading favorites..."} />
+          </div>
+        );
+      }
+
+      if (favoriteItems.length === 0) {
+        return (
+          <div className="flex flex-col items-center justify-center px-4 py-16">
+            <div className="max-w-md text-center">
+              <Bookmark className="mx-auto mb-4 h-16 w-16 text-gray-400" />
+              <p className="mb-2 text-lg text-gray-500">{t("noFavorites")}</p>
+              <p className="text-sm text-gray-400">
+                {t("noFavoritesDescription")}
+              </p>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="grid grid-cols-1 gap-4 overflow-visible auto-rows-[220px] sm:grid-cols-2 sm:auto-rows-[260px] lg:grid-cols-3 lg:auto-rows-[300px]">
+          {favoriteItems.map((item: PortfolioItem) => (
+            <div
+              key={item.id}
+              className="group relative cursor-pointer overflow-hidden rounded-2xl bg-gray-100"
+              onClick={() => setSelectedFavoriteItemId(item.id)}
+            >
+              <Image
+                src={getFavoriteThumbnail(item)}
+                alt={item.title || "Favorite item"}
+                fill
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+                unoptimized={true}
+              />
+
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+
+              <div className="absolute bottom-0 left-0 right-0 p-4">
+                <p className="line-clamp-2 text-sm font-semibold text-white">
+                  {item.title || "Untitled"}
+                </p>
+
+                <span className="mt-2 inline-flex items-center rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-medium capitalize text-white/90">
+                  {item.item_type.toLowerCase().replace("_", " ")}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (tab === "featured-jobs" && canViewJobTabs) {
+      return (
+        <FeaturedJobsTab
+          userType={userType}
+          profileType={profileType || ""}
+          activeTab={tab}
+          computedSkills={computedSkills}
+        />
+      );
+    }
+
+    if (tab === "applications" && !canPostJobs) {
+      return <ApplicationsTab />;
+    }
+
+    if (tab === "my-events" && profileId) {
+      return <MyEventsTab profileId={profileId} locale={locale} />;
+    }
+
+    if (tab === "products" && profileId) {
+      return <MyProductsTab locale={locale} profile={profileToDisplay} />;
+    }
+
+    if (
+      (userType === "CREATIVE_ARTIST" || profileType === "creative-artist") &&
+      tab === "posts" &&
+      profileId
+    ) {
+      return (
+        <PortfolioSection
+          ref={portfolioSectionRef}
+          profileId={profileId}
+          isPublicProfile={false}
+          userType={userType}
+          displayName={displayName}
+          profileImageFileId={profileImageFileId}
+          categoryName={computedPrimaryCategory?.name}
+          userName={profileData.username || ""}
+        />
+      );
+    }
+
+    return (
+      <div className="flex flex-col items-center justify-center px-4 py-16">
+        <div className="max-w-md text-center">
+          <svg
+            className="mx-auto mb-4 h-16 w-16 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+          </svg>
+
+          <p className="mb-2 text-lg font-semibold text-gray-900">
+            {tab === "posts"
+              ? t("noPortfolioItems")
+              : tab === "featured-jobs"
+                ? t("noFeaturedJobsYet")
+                : tab === "products"
+                  ? "No products yet"
+                  : t("noProjectsYet")}
+          </p>
+
+          <p className="text-sm text-gray-600">
+            {tab === "posts"
+              ? t("noPortfolioItemsDescription")
+              : tab === "featured-jobs"
+                ? t("featuredJobsWillAppear")
+                : tab === "products"
+                  ? "Products you add will appear here and on the marketplace."
+                  : t("projectsWillAppear")}
+          </p>
+        </div>
+      </div>
+    );
+  };
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Main Content */}
@@ -1980,14 +2329,14 @@ function ProfilePage() {
                         <Link
                           target="__blank"
                           href={`${userType === "CREATIVE_ARTIST"
-                              ? `/creative/${profile?.username}`
-                              : userType === "CREATIVE_SUPPORTER"
-                                ? `/creative-supporter/${profile?.username}`
-                                : userType === "CLIENT"
-                                  ? `/client/${profile?.username}`
-                                  : userType === "CREATIVE_HUB"
-                                    ? `/hub/${profile?.username}`
-                                    : `/creative/${profile?.username}`
+                            ? `/creative/${profile?.username}`
+                            : userType === "CREATIVE_SUPPORTER"
+                              ? `/creative-supporter/${profile?.username}`
+                              : userType === "CLIENT"
+                                ? `/client/${profile?.username}`
+                                : userType === "CREATIVE_HUB"
+                                  ? `/hub/${profile?.username}`
+                                  : `/creative/${profile?.username}`
                             } `}
                         >
                           @{profile?.username}
@@ -3765,7 +4114,7 @@ function ProfilePage() {
 
             <div
               ref={profileTabsSectionRef}
-              className="rounded-[28px] border border-[#EAECF0] bg-white p-4 shadow-sm md:p-5 scroll-mt-24"
+              className="scroll-mt-24 rounded-[28px] border border-[#EAECF0] bg-white p-4 shadow-sm md:p-5"
             >
               <div className="mb-6 rounded-[28px] border border-[#EAECF0] bg-[#F9FAFB] p-3 shadow-sm md:p-4">
                 <ProfileTabsNavigation
@@ -3774,212 +4123,22 @@ function ProfilePage() {
                   onChange={handleProfileTabChange}
                 />
 
-                {(activeTab === "posts" && canManageCreativeContent) ||
-                  (activeTab === "services" && canManageCreativeContent) ||
-                  (activeTab === "products" && profileId) ||
-                  (activeTab === "featured-jobs" && profileId && canPostJobs) ? (
-                  <div className="mt-5 flex flex-col gap-4 border-t border-[#EAECF0] pt-5 md:flex-row md:items-center md:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#3B424E] md:text-base">
-                        {activeTab === "posts"
-                          ? "Manage your projects"
-                          : activeTab === "services"
-                            ? "Manage your services"
-                            : activeTab === "products"
-                              ? "Manage your products"
-                              : "Manage your featured jobs"}
-                      </p>
-
-                      <p className="mt-1 text-xs font-medium text-slate-400 md:text-sm">
-                        Add new content directly from this profile section.
-                      </p>
-                    </div>
-
-                    {activeTab === "posts" && canManageCreativeContent && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          portfolioSectionRef.current?.openAddModal()
-                        }
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        {t("add-item") || "Add Item"}
-                      </button>
-                    )}
-
-                    {activeTab === "services" && canManageCreativeContent && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          servicesSectionRef.current?.openAddModal()
-                        }
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        {t("addService") || "Add Service"}
-                      </button>
-                    )}
-
-                    {activeTab === "products" && profileId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const button = document.querySelector(
-                            '[data-add-product-button="true"]',
-                          ) as HTMLButtonElement | null;
-
-                          button?.click();
-                        }}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add Product
-                      </button>
-                    )}
-
-                    {activeTab === "featured-jobs" &&
-                      profileId &&
-                      canPostJobs && (
-                        <Link
-                          href={`/${locale}/post-job`}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          {t("postJobs") || "Add Job"}
-                        </Link>
-                      )}
-                  </div>
-                ) : null}
+                {renderTabManagerBar(renderedTab)}
               </div>
 
-              {activeTab === "services" &&
-                (userType === "CREATIVE_ARTIST" ||
-                  profileType === "creative-artist") &&
-                profileId ? (
-                <ServicesSection
-                  ref={servicesSectionRef}
-                  profileId={profileId}
-                  displayName={displayName}
-                  profileImageSrc={
-                    (profileImageFileId
-                      ? getStreamUrl(profileImageFileId)
-                      : profileImageUrl) || "/images/profile.png"
-                  }
-                  isLoggedIn={!!authSnapshot.token}
-                  onRequireAuth={() => router.push(`/${locale}/signin`)}
-                />
-              ) : activeTab === "favorites" && profileId ? (
-                isLoadingFavorites ? (
-                  <div className="flex items-center justify-center py-16">
-                    <Loading
-                      message={t("loadingFavorites") || "Loading favorites..."}
-                    />
-                  </div>
-                ) : favoriteItems.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 px-4">
-                    <div className="text-center max-w-md">
-                      <Bookmark className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-                      <p className="text-gray-500 text-lg mb-2">
-                        {t("noFavorites")}
-                      </p>
-                      <p className="text-gray-400 text-sm">
-                        {t("noFavoritesDescription")}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-[220px] sm:auto-rows-[260px] lg:auto-rows-[300px] overflow-visible">
-                    {favoriteItems.map((item: PortfolioItem) => (
-                      <div
-                        key={item.id}
-                        className="group relative rounded-2xl overflow-hidden bg-gray-100 cursor-pointer"
-                        onClick={() => setSelectedFavoriteItemId(item.id)}
-                      >
-                        <Image
-                          src={getFavoriteThumbnail(item)}
-                          alt={item.title || "Favorite item"}
-                          fill
-                          className="object-cover transition-transform duration-300 group-hover:scale-105"
-                          unoptimized={true}
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-                        <div className="absolute bottom-0 left-0 right-0 p-4">
-                          <p className="text-white text-sm font-semibold line-clamp-2">
-                            {item.title || "Untitled"}
-                          </p>
-                          <span className="mt-2 inline-flex items-center px-2 py-0.5 text-[11px] font-medium text-white/90 bg-white/20 rounded-full capitalize">
-                            {item.item_type.toLowerCase().replace("_", " ")}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )
-              ) : activeTab === "featured-jobs" && canViewJobTabs ? (
-                <FeaturedJobsTab
-                  userType={userType}
-                  profileType={profileType || ""}
-                  activeTab={activeTab}
-                  computedSkills={computedSkills}
-                />
-              ) : activeTab === "applications" && !canPostJobs ? (
-                <ApplicationsTab />
-              ) : activeTab === "my-events" && profileId ? (
-                <MyEventsTab profileId={profileId} locale={locale} />
-              ) : activeTab === "products" && profileId ? (
-                <MyProductsTab locale={locale} profile={profileToDisplay} />
-              ) : (userType === "CREATIVE_ARTIST" ||
-                profileType === "creative-artist") &&
-                activeTab === "posts" &&
-                profileId ? (
-                <PortfolioSection
-                  ref={portfolioSectionRef}
-                  profileId={profileId}
-                  isPublicProfile={false}
-                  userType={userType}
-                  displayName={displayName}
-                  profileImageFileId={profileImageFileId}
-                  categoryName={computedPrimaryCategory?.name}
-                  userName={profileData.username || ""}
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center py-16 px-4">
-                  <div className="text-center max-w-md">
-                    <svg
-                      className="w-16 h-16 text-gray-400 mx-auto mb-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                      />
-                    </svg>
-                    <p className="text-lg font-semibold text-gray-900 mb-2">
-                      {activeTab === "posts"
-                        ? t("noPortfolioItems")
-                        : activeTab === "featured-jobs"
-                          ? t("noFeaturedJobsYet")
-                          : activeTab === "products"
-                            ? "No products yet"
-                            : t("noProjectsYet")}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      {activeTab === "posts"
-                        ? t("noPortfolioItemsDescription")
-                        : activeTab === "featured-jobs"
-                          ? t("featuredJobsWillAppear")
-                          : activeTab === "products"
-                            ? "Products you add will appear here and on the marketplace."
-                            : t("projectsWillAppear")}
-                    </p>
-                  </div>
+              <div
+                ref={tabContentRef}
+                style={tabContentStyle}
+                aria-busy={isTabTransitioning}
+                className={[
+                  "relative overflow-hidden transition-[min-height] duration-300 ease-out",
+                  isTabTransitioning ? "pointer-events-none" : "",
+                ].join(" ")}
+              >
+                <div key={renderedTab} className={tabContentClassName}>
+                  {renderTabContent(renderedTab)}
                 </div>
-              )}
+              </div>
             </div>
           </main>
         </div>

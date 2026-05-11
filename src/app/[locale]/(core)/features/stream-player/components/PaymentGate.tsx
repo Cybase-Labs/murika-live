@@ -191,7 +191,7 @@ export default function PaymentGate({
             <div className="absolute inset-0 bg-black/80" />
             <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-            <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 py-28 md:px-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
+            <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 md:px-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
                 <div>
                     <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
                         <Lock className="h-4 w-4" />
@@ -199,7 +199,7 @@ export default function PaymentGate({
                     </div>
 
                     <h1
-                        className="mt-6 max-w-5xl text-4xl font-bold uppercase leading-[0.86] tracking-tight text-white md:text-6xl lg:text-7xl"
+                        className="mt-6 max-w-5xl text-2xl font-bold uppercase leading-[0.86] tracking-wide text-white md:text-4xl lg:text-5xl"
                         style={{ fontFamily: "Glancyr" }}
                     >
                         {event.title || "Livestream"}
