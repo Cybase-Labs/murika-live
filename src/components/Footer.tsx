@@ -20,27 +20,59 @@ import Logo from './common/logo';
 
 const SOCIAL_LINKS = [
   {
+    key: 'instagram',
     label: 'Instagram',
     handle: '@murika.rw',
     href: 'https://www.instagram.com/murika.rw',
     action: 'Follow',
-    icon: Instagram,
   },
   {
+    key: 'tiktok',
     label: 'TikTok',
     handle: '@murika.rw',
     href: 'https://www.tiktok.com/@murika.rw',
     action: 'Follow',
-    icon: Play,
   },
   {
+    key: 'youtube',
     label: 'YouTube',
     handle: 'Murika Official',
     href: 'https://www.youtube.com/@murika',
     action: 'Subscribe',
-    icon: Youtube,
   },
 ];
+
+function ExploreIcon({ name }: { name: string }) {
+  const className = "h-4 w-4 text-gray-400 transition group-hover:text-[#f71849]";
+
+  switch (name) {
+    case 'live':
+      return <Play className={className} />;
+    case 'upcoming':
+      return <CalendarClock className={className} />;
+    case 'replays':
+      return <Clapperboard className={className} />;
+    case 'creator':
+      return <Radio className={className} />;
+    case 'category':
+      return <Tags className={className} />;
+    default:
+      return <CircleHelp className={className} />;
+  }
+}
+
+function SocialIcon({ name }: { name: string }) {
+  const className = "h-4 w-4";
+
+  switch (name) {
+    case 'instagram':
+      return <Instagram className={className} />;
+    case 'youtube':
+      return <Youtube className={className} />;
+    default:
+      return <Play className={className} />;
+  }
+}
 
 export default function Footer() {
   const locale = useLocale();
@@ -51,12 +83,12 @@ export default function Footer() {
   const buildPath = (path: string) => `/${locale}${path}`;
 
   const exploreLinks = [
-    { label: 'Watch live now', href: buildPath('/browse/see-all/live'), icon: Play },
-    { label: 'Upcoming events', href: buildPath('/browse/see-all/upcoming'), icon: CalendarClock },
-    { label: 'Watch replays', href: buildPath('/browse/see-all/replays'), icon: Clapperboard },
-    { label: 'Go live as a creator', href: buildPath('/streamer/studio'), icon: Radio },
-    { label: 'Browse by category', href: buildPath('/browse'), icon: Tags },
-    { label: 'How live works', href: buildPath('/faq'), icon: CircleHelp },
+    { label: 'Watch live now', href: buildPath('/browse/see-all/live'), icon: 'live' },
+    { label: 'Upcoming events', href: buildPath('/browse/see-all/upcoming'), icon: 'upcoming' },
+    { label: 'Watch replays', href: buildPath('/browse/see-all/replays'), icon: 'replays' },
+    { label: 'Go live as a creator', href: buildPath('/streamer/studio'), icon: 'creator' },
+    { label: 'Browse by category', href: buildPath('/browse'), icon: 'category' },
+    { label: 'How live works', href: buildPath('/faq'), icon: 'help' },
   ];
 
   if (isCommunityRoute || isStandalonePostRoute) return null;
@@ -125,14 +157,14 @@ export default function Footer() {
               Explore
             </h2>
             <ul className="grid gap-1">
-              {exploreLinks.map(({ label, href, icon: Icon }) => (
+              {exploreLinks.map(({ label, href, icon }) => (
                 <li key={label}>
                   <Link
                     href={href}
                     className="group flex items-center justify-between rounded-md py-2 text-sm font-medium text-black transition hover:text-[#f71849]"
                   >
                     <span className="inline-flex items-center gap-3">
-                      <Icon className="h-4 w-4 text-gray-400 transition group-hover:text-[#f71849]" />
+                      <ExploreIcon name={icon} />
                       {label}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:translate-x-0.5 group-hover:text-[#f71849] group-hover:opacity-100" />
@@ -168,7 +200,7 @@ export default function Footer() {
             </div>
 
             <div className="mt-5 grid gap-2">
-              {SOCIAL_LINKS.map(({ label, handle, href, action, icon: Icon }) => (
+              {SOCIAL_LINKS.map(({ key, label, handle, href, action }) => (
                 <Link
                   key={label}
                   href={href}
@@ -179,7 +211,7 @@ export default function Footer() {
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition group-hover:bg-primary/10 group-hover:text-primary">
-                      <Icon className="h-4 w-4" />
+                      <SocialIcon name={key} />
                     </span>
                     <span className="min-w-0">
                       <span className="block font-black text-[#171717]">{label}</span>

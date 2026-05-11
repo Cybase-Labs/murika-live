@@ -3437,7 +3437,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No featured artists are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Featured artists will appear here as soon as new profiles are ready to spotlight."
+              icon={Users}
+            />
           )}
         </InlineRail>
         {/* <div className="px-[var(--page-gutter)]">
