@@ -131,7 +131,10 @@ const DEFAULT_HERO_ARTIST = "Murika Creatives";
 
 const HOVER_WIDTH = 350;
 const HOVER_IMAGE_HEIGHT = 250;
+const LIVE_PAGE_SIZE = 10;
+const UPCOMING_PAGE_SIZE = 10;
 const REPLAY_PAGE_SIZE = 10;
+const ARTISTS_PAGE_SIZE = 10;
 
 function normalizeArray(response: any) {
   if (Array.isArray(response)) return response;
@@ -2522,15 +2525,32 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     router.refresh();
   }, [queryClient, router]);
   const {
-    data: livestreamData,
+    data: livestreamPages,
     isLoading: isLoadingLive,
     error: livestreamError,
-  } = useSafeQuery({
-    queryKey: ["livestreams", "active"],
-    queryFn: () => getLivestreams({ page: 1, limit: 12, status: "active" }),
+    fetchNextPage: fetchNextLivePage,
+    hasNextPage: hasNextLivePage,
+    isFetchingNextPage: isFetchingNextLivePage,
+  } = useInfiniteQuery({
+    queryKey: ["livestreams", "active", LIVE_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: LIVE_PAGE_SIZE,
+        status: "active",
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 300000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchInterval: 300000,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const {
@@ -2562,29 +2582,61 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   });
 
   const {
-    data: upcomingEvents,
+    data: upcomingPages,
     isLoading: isLoadingUpcoming,
     error: upcomingError,
-  } = useSafeQuery({
-    queryKey: ["upcomingEvents", "scheduled"],
-    queryFn: () =>
-      getLivestreams({ page: 1, limit: 12, appStatus: "scheduled" }),
+    fetchNextPage: fetchNextUpcomingPage,
+    hasNextPage: hasNextUpcomingPage,
+    isFetchingNextPage: isFetchingNextUpcomingPage,
+  } = useInfiniteQuery({
+    queryKey: ["upcomingEvents", "scheduled", UPCOMING_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: UPCOMING_PAGE_SIZE,
+        appStatus: "scheduled",
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 600000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  const { data: featuredEvents } = useSafeQuery({
-    queryKey: ["featuredArtists"],
-    queryFn: () => getFeaturedArtistLivestreams(),
+  const {
+    data: featuredArtistPages,
+    fetchNextPage: fetchNextArtistPage,
+    hasNextPage: hasNextArtistPage,
+    isFetchingNextPage: isFetchingNextArtistPage,
+  } = useInfiniteQuery({
+    queryKey: ["featuredArtists", ARTISTS_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getFeaturedArtistLivestreams as any)({
+        page,
+        limit: ARTISTS_PAGE_SIZE,
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 900000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  const livestreamList = Array.isArray((livestreamData as any)?.data)
-    ? (livestreamData as any).data
-    : Array.isArray(livestreamData)
-      ? livestreamData
-      : [];
+  const livestreamList = useMemo(() => {
+    return livestreamPages?.pages.flatMap((page) => normalizeArray(page)) || [];
+  }, [livestreamPages]);
 
   const recordedAssetList = useMemo(() => {
     return (
@@ -2592,11 +2644,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     );
   }, [recordedAssetsPages]);
 
-  const upcomingList = Array.isArray((upcomingEvents as any)?.data)
-    ? (upcomingEvents as any).data
-    : Array.isArray(upcomingEvents)
-      ? upcomingEvents
-      : [];
+  const upcomingList = useMemo(() => {
+    return upcomingPages?.pages.flatMap((page) => normalizeArray(page)) || [];
+  }, [upcomingPages]);
 
   const mappedLivestreams: ShowCard[] = useMemo(() => {
     return livestreamList.map(mapLivestreamToShowCard).filter(Boolean);
@@ -2657,11 +2707,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, [mappedUpcoming, viewerCounts]);
 
   const featuredArtists = useMemo(() => {
-    const events = Array.isArray(featuredEvents)
-      ? featuredEvents
-      : Array.isArray((featuredEvents as any)?.data)
-        ? (featuredEvents as any).data
-        : [];
+    const events =
+      featuredArtistPages?.pages.flatMap((page) => normalizeArray(page)) || [];
 
     const map = new Map<string, any>();
 
@@ -2688,7 +2735,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     });
 
     return Array.from(map.values());
-  }, [featuredEvents]);
+  }, [featuredArtistPages]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3129,7 +3176,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           title="Live on Murika"
           ctaLabel={safeT("top10.seeAll", "See all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
-          resetKey={mappedLivestreamsWithViewerCounts.length}
+          resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextLivePage)}
+          isLoadingMore={isFetchingNextLivePage}
+          onReachEnd={() => {
+            if (hasNextLivePage && !isFetchingNextLivePage) {
+              void fetchNextLivePage();
+            }
+          }}
         >
           {isLoadingLive ? (
             renderRailSkeletons()
@@ -3143,27 +3197,35 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               }
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["livestreams", "active"],
+                  queryKey: ["livestreams", "active", LIVE_PAGE_SIZE],
                 })
               }
             />
           ) : mappedLivestreamsWithViewerCounts.length > 0 ? (
-            mappedLivestreamsWithViewerCounts.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                showRank
-                variant="live"
-              />
-            ))
+            <>
+              {mappedLivestreamsWithViewerCounts.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  showRank
+                  variant="live"
+                />
+              ))}
+
+              {isFetchingNextLivePage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
             <EmptyRailMessage message="No live streams are available right now." />
           )}
@@ -3173,7 +3235,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           title="Live Soon"
           ctaLabel={safeT("top10.seeAll", "See all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
-          resetKey={mappedUpcomingWithViewerCounts.length}
+          resetKey={`${mappedUpcomingWithViewerCounts.length}-${hasNextUpcomingPage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextUpcomingPage)}
+          isLoadingMore={isFetchingNextUpcomingPage}
+          onReachEnd={() => {
+            if (hasNextUpcomingPage && !isFetchingNextUpcomingPage) {
+              void fetchNextUpcomingPage();
+            }
+          }}
         >
           {isLoadingUpcoming ? (
             renderRailSkeletons()
@@ -3187,26 +3256,34 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               }
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["upcomingEvents", "scheduled"],
+                  queryKey: ["upcomingEvents", "scheduled", UPCOMING_PAGE_SIZE],
                 })
               }
             />
           ) : mappedUpcomingWithViewerCounts.length > 0 ? (
-            mappedUpcomingWithViewerCounts.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                variant="event"
-              />
-            ))
+            <>
+              {mappedUpcomingWithViewerCounts.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  variant="event"
+                />
+              ))}
+
+              {isFetchingNextUpcomingPage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
             <EmptyRailMessage message="No upcoming livestreams are available right now." />
           )}
@@ -3285,13 +3362,35 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           items={VENUES}
           renderItem={(venue) => <FeaturedVenueCard key={venue.id} venue={venue} />}
         /> */}
-        <CircleInlineRail
+        <InlineRail
           title="Featured Artists"
-          items={featuredArtists}
-          renderItem={(artist) => (
-            <FeaturedArtistCard key={artist.id} artist={artist} />
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/artists`)}
+          ctaLabel={safeT("top10.seeAll", "See all")}
+          resetKey={`${featuredArtists.length}-${hasNextArtistPage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextArtistPage)}
+          isLoadingMore={isFetchingNextArtistPage}
+          onReachEnd={() => {
+            if (hasNextArtistPage && !isFetchingNextArtistPage) {
+              void fetchNextArtistPage();
+            }
+          }}
+        >
+          {featuredArtists.length > 0 ? (
+            <>
+              {featuredArtists.map((artist) => (
+                <FeaturedArtistCard key={artist.id} artist={artist} />
+              ))}
+
+              {isFetchingNextArtistPage && (
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] md:h-32 md:w-32">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyRailMessage message="No featured artists are available right now." />
           )}
-        />
+        </InlineRail>
         {/* <div className="px-[var(--page-gutter)]">
           <button
             type="button"
