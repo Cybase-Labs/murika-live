@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type DependencyList,
+  type ComponentType,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
@@ -15,13 +16,16 @@ import {
 } from "react";
 import { useTranslations } from "next-intl";
 import {
+  AlertCircle,
   ArrowRight,
   Bookmark,
   Bell,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Code2,
   Copy,
   Flag,
@@ -31,6 +35,8 @@ import {
   MoreVertical,
   Play,
   Plus,
+  Radio,
+  RefreshCw,
   Share2,
   ThumbsUp,
   Users,
@@ -2126,34 +2132,62 @@ function ErrorDisplay({
   onRetry?: () => void;
 }) {
   return (
-    <div className="px-4 sm:px-6 md:px-8">
-      <div className="mx-auto flex max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
-          <svg
-            className="h-6 w-6 text-brand-red"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-            />
-          </svg>
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={AlertCircle}
+      actionLabel="Try again"
+      onAction={onRetry}
+      tone="error"
+    />
+  );
+}
+
+function RailUnavailableState({
+  title,
+  message,
+  icon: Icon,
+  actionLabel,
+  onAction,
+  tone = "empty",
+}: {
+  title: string;
+  message: string;
+  icon: ComponentType<{ className?: string }>;
+  actionLabel?: string;
+  onAction?: () => void;
+  tone?: "empty" | "error";
+}) {
+  return (
+    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-6 py-8 shadow-[0_18px_48px_rgba(0,0,0,0.2)] backdrop-blur sm:px-8 md:py-10">
+      <div className="flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center">
+        <div
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border ${
+            tone === "error"
+              ? "border-primary/35 bg-primary/15 text-primary"
+              : "border-white/15 bg-white/10 text-white"
+          }`}
+        >
+          <Icon className="h-6 w-6" />
         </div>
 
-        <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
-        <p className="mb-4 text-sm text-white/70">{message}</p>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xl font-semibold uppercase tracking-wider text-white md:text-2xl">
+            {title}
+          </h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65 md:text-base">
+            {message}
+          </p>
+        </div>
 
-        {onRetry && (
+        {onAction && actionLabel && (
           <button
             type="button"
-            onClick={onRetry}
-            className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
+            onClick={onAction}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90"
           >
-            Try Again
+            <RefreshCw className="h-4 w-4" />
+            {actionLabel}
           </button>
         )}
       </div>
@@ -2161,11 +2195,21 @@ function ErrorDisplay({
   );
 }
 
-function EmptyRailMessage({ message }: { message: string }) {
+function EmptyRailMessage({
+  title,
+  message,
+  icon,
+}: {
+  title: string;
+  message: string;
+  icon: ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className="w-full rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-white/70">
-      {message}
-    </div>
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={icon}
+    />
   );
 }
 
@@ -3005,7 +3049,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
+    <main className="landing-page relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
       <style jsx global>{`
         [data-rail-interacting="true"] .murika-rail-card-media {
           transform: none !important;
@@ -3179,7 +3223,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       <div className="relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <InlineRail
           title="Live on Murika"
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT("top10.seeAll", "View all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
           resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? "more" : "done"}`}
           hasMore={Boolean(hasNextLivePage)}
@@ -3194,12 +3238,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             renderRailSkeletons()
           ) : livestreamError ? (
             <ErrorDisplay
-              title="Failed to load live streams"
-              message={
-                livestreamError instanceof Error
-                  ? livestreamError.message
-                  : "Unable to fetch live streams. Please check your connection and try again."
-              }
+              title="No one is live right now"
+              message="Check back soon or browse upcoming events below."
               onRetry={() =>
                 queryClient.invalidateQueries({
                   queryKey: ["livestreams", "active", LIVE_PAGE_SIZE],
@@ -3232,13 +3272,17 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No live streams are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="No streams are live right now. New broadcasts will appear here as soon as they start."
+              icon={Radio}
+            />
           )}
         </InlineRail>
 
         <InlineRail
           title="Live Soon"
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT("top10.seeAll", "View all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
           resetKey={`${mappedUpcomingWithViewerCounts.length}-${hasNextUpcomingPage ? "more" : "done"}`}
           hasMore={Boolean(hasNextUpcomingPage)}
@@ -3253,12 +3297,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             renderRailSkeletons()
           ) : upcomingError ? (
             <ErrorDisplay
-              title="Failed to load upcoming events"
-              message={
-                upcomingError instanceof Error
-                  ? upcomingError.message
-                  : "Unable to fetch upcoming events. Please try again."
-              }
+              title="Upcoming events are unavailable"
+              message="We could not refresh the schedule right now. Try again in a moment."
               onRetry={() =>
                 queryClient.invalidateQueries({
                   queryKey: ["upcomingEvents", "scheduled", UPCOMING_PAGE_SIZE],
@@ -3290,7 +3330,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No upcoming livestreams are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="No upcoming streams are scheduled yet. New announcements will appear here as soon as they are ready."
+              icon={CalendarClock}
+            />
           )}
         </InlineRail>
 
@@ -3299,7 +3343,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             locale={locale}
             seeAllHref={`/${locale}/browse/see-all/vod`}
             title="Videos on Demand"
-            subtitle={safeT("top10.seeAll", "See all")}
+            subtitle={safeT("top10.seeAll", "View all")}
             limit={10}
           />
         </div>
@@ -3307,7 +3351,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         <InlineRail
           title="Recent Replays"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/replays`)}
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT("top10.seeAll", "View all")}
           resetKey={`${mappedAssets.length}-${hasNextReplayPage ? "more" : "done"}`}
           hasMore={Boolean(hasNextReplayPage)}
           isLoadingMore={isFetchingNextReplayPage}
@@ -3321,12 +3365,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             renderRailSkeletons()
           ) : assetsError ? (
             <ErrorDisplay
-              title="Failed to load replays"
-              message={
-                assetsError instanceof Error
-                  ? assetsError.message
-                  : "Unable to fetch recorded content. Please check your connection and try again."
-              }
+              title="Replays are unavailable"
+              message="We could not refresh recorded content right now. Try again in a moment."
               onRetry={() =>
                 queryClient.invalidateQueries({
                   queryKey: ["recordedAssets", "ready", REPLAY_PAGE_SIZE],
@@ -3358,7 +3398,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No replays are available yet." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Replays will appear here after shows are processed and ready to watch."
+              icon={Clapperboard}
+            />
           )}
         </InlineRail>
 
@@ -3402,7 +3446,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             onClick={() => router.push(`/${locale}/browse/see-all/artists`)}
             className="-mt-6 mb-10 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition hover:bg-primary/90"
           >
-            See all
+            View all
             <ArrowRight className="h-4 w-4" />
           </button>
         </div> */}
