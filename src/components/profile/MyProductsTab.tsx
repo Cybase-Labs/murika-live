@@ -136,6 +136,18 @@ export default function MyProductsTab({ locale, profile }: Props) {
     resetForm();
     setIsModalOpen(true);
   };
+  useEffect(() => {
+    const handleOpenProductModal = () => {
+      resetForm();
+      setIsModalOpen(true);
+    };
+
+    window.addEventListener('murika-open-product-modal', handleOpenProductModal);
+
+    return () => {
+      window.removeEventListener('murika-open-product-modal', handleOpenProductModal);
+    };
+  }, [sellerName]);
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -315,6 +327,7 @@ export default function MyProductsTab({ locale, profile }: Props) {
             <button
               type="button"
               onClick={openCreateModal}
+              data-add-product-button="true"
               className="mt-8 gap-2 items-center rounded-full flex bg-primary px-4 py-2 text-sm font-black text-white transition hover:bg-black"
             >
               <Plus className="h-4 w-4" />
