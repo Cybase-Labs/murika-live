@@ -46,6 +46,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { createPortal } from "react-dom";
+import toast from "react-hot-toast";
 import {
   useInfiniteQuery,
   useQuery,
@@ -685,24 +686,91 @@ function saveCardIdToList(storageKey: string, itemId: string) {
   }
 }
 
+function saveStreamReminderForShow(item: ShowCard) {
+  if (typeof window === "undefined") return;
+
+  try {
+    const rawReminders = window.localStorage.getItem("murikaStreamReminders");
+    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+    const reminderList = Array.isArray(reminders) ? reminders : [];
+
+    const filteredReminders = reminderList.filter((reminder: any) =>
+      typeof reminder === "string"
+        ? reminder !== item.id
+        : reminder?.id !== item.id,
+    );
+
+    window.localStorage.setItem(
+      "murikaStreamReminders",
+      JSON.stringify([
+        ...filteredReminders,
+        {
+          id: item.id,
+          title: item.title || "Livestream",
+          startAt: item.scheduledAt || null,
+          savedAt: new Date().toISOString(),
+        },
+      ]),
+    );
+  } catch {
+    // Non-critical client reminder preference.
+  }
+}
+
+function isStreamReminderSavedForShow(itemId: string) {
+  if (typeof window === "undefined") return false;
+
+  try {
+    const rawReminders = window.localStorage.getItem("murikaStreamReminders");
+    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+    const reminderList = Array.isArray(reminders) ? reminders : [];
+
+    if (
+      reminderList.some((reminder: any) =>
+        typeof reminder === "string"
+          ? reminder === itemId
+          : reminder?.id === itemId,
+      )
+    ) {
+      return true;
+    }
+
+    const rawNotifyShows = window.localStorage.getItem("murikaNotifyMeShows");
+    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
+
+    return Array.isArray(notifyShows) && notifyShows.includes(itemId);
+  } catch {
+    return false;
+  }
+}
+
 async function enableBrowserNotificationForShow(item: ShowCard) {
-  if (typeof window === "undefined" || !("Notification" in window)) return;
-
-  const permission =
-    Notification.permission === "default"
-      ? await Notification.requestPermission()
-      : Notification.permission;
-
-  if (permission !== "granted") return;
+  if (typeof window === "undefined") return;
 
   saveCardIdToList("murikaNotifyMeShows", item.id);
+  saveStreamReminderForShow(item);
 
-  const title = item.date ? `${item.title} starts ${item.date}` : item.title;
+  try {
+    let permission: NotificationPermission | "unsupported" = "unsupported";
 
-  new Notification("Notification enabled", {
-    body: `We'll notify you about ${title}.`,
-    icon: item.image || DEFAULT_HERO_IMAGE,
-  });
+    if ("Notification" in window) {
+      permission =
+        Notification.permission === "default"
+          ? await Notification.requestPermission()
+          : Notification.permission;
+    }
+
+    if (permission === "granted") {
+      new Notification("Reminder enabled", {
+        body: `${item.title || "This livestream"} is saved in your reminders.`,
+        icon: item.image || DEFAULT_HERO_IMAGE,
+      });
+    }
+
+    toast.success("We will remind you when this stream is ready.");
+  } catch {
+    toast.success("Reminder saved.");
+  }
 }
 
 function getClientShareUrl(item: ShowCard) {
@@ -1808,6 +1876,8 @@ function ShowRailCard({
   } = useHoverPreview();
 
   const navigationLockRef = useRef(false);
+  const [isReminderSaved, setIsReminderSaved] = useState(false);
+  const [isReminderSaving, setIsReminderSaving] = useState(false);
 
   const dateLabel = item.scheduledLabel || formatRailDateLabel(item.scheduledAt || item.date);
   const href = getShowHref(locale, item);
@@ -1843,6 +1913,10 @@ function ShowRailCard({
     getInterestedLabel(item),
   ].filter(Boolean);
   const shouldShowEventMeta = variant === "event" && !item.isLive;
+
+  useEffect(() => {
+    setIsReminderSaved(isStreamReminderSavedForShow(item.id));
+  }, [item.id]);
 
   const isInteractiveTarget = (target: EventTarget | null) => {
     const element = target as HTMLElement | null;
@@ -1898,6 +1972,25 @@ function ShowRailCard({
     event.stopPropagation();
 
     navigateOnce(playerOrDetailsHref);
+  };
+
+  const handleNotifyMeClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (isReminderSaved || isReminderSaving) return;
+
+    onRequireAuthAction(() => {
+      setIsReminderSaving(true);
+
+      void enableBrowserNotificationForShow(item)
+        .then(() => {
+          setIsReminderSaved(true);
+        })
+        .finally(() => {
+          setIsReminderSaving(false);
+        });
+    });
   };
 
   return (
@@ -2009,17 +2102,31 @@ function ShowRailCard({
                 <button
                   type="button"
                   data-ignore-card-click="true"
-                  onClick={(event) => {
-                    event.preventDefault();
+                  aria-pressed={isReminderSaved}
+                  disabled={isReminderSaving || isReminderSaved}
+                  onPointerDown={(event) => {
                     event.stopPropagation();
-                    onRequireAuthAction(() => {
-                      void enableBrowserNotificationForShow(item);
-                    });
                   }}
-                  className="relative z-30 mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/18"
+                  onMouseDown={(event) => {
+                    event.stopPropagation();
+                  }}
+                  onClick={handleNotifyMeClick}
+                  className={`relative z-30 mt-3 inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+                    isReminderSaved
+                      ? "cursor-default bg-[#aee50b] text-black"
+                      : "cursor-pointer bg-white/10 text-white hover:bg-white/18"
+                  } disabled:opacity-95`}
                 >
-                  <Bell className="h-4 w-4" />
-                  Notify me
+                  {isReminderSaved ? (
+                    <Check className="h-4 w-4" />
+                  ) : (
+                    <Bell className="h-4 w-4" />
+                  )}
+                  {isReminderSaving
+                    ? "Saving..."
+                    : isReminderSaved
+                      ? "Reminded"
+                      : "Notify me"}
                 </button>
               </>
             )}
