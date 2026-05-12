@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
   Menu,
   X,
@@ -15,15 +15,15 @@ import {
   RotateCcw,
   ExternalLink,
   Grid,
-} from "lucide-react";
-import Link from "next/link";
-import { useLocale } from "next-intl";
-import { usePathname } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+} from 'lucide-react';
+import Link from 'next/link';
+import { useLocale } from 'next-intl';
+import { usePathname } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import AccountModal from "../AccountModal";
-import AdaptiveImage from "../ui/image";
-import Logo from "./logo";
+import AccountModal from '../AccountModal';
+import AdaptiveImage from '../ui/image';
+import Logo from './logo';
 
 import {
   clearAllAuthData,
@@ -36,16 +36,12 @@ import {
   logoutUser,
   refreshAccessToken,
   setLoggingOut,
-} from "@/services/auth";
-import {
-  getCurrentUserProfile,
-  getProfileCompleteness,
-} from "@/services/profile";
-import { getStreamUrl } from "@/utils/fileStreaming";
-import { isTokenExpired } from "@/utils/tokenUtils";
+} from '@/services/auth';
+import { getCurrentUserProfile, getProfileCompleteness } from '@/services/profile';
+import { getStreamUrl } from '@/utils/fileStreaming';
+import { isTokenExpired } from '@/utils/tokenUtils';
 
-const MURIKA_MAIN_URL =
-  process.env.NEXT_PUBLIC_MURIKA_MAIN_URL || "https://murika.rw";
+const MURIKA_MAIN_URL = process.env.NEXT_PUBLIC_MURIKA_MAIN_URL || 'https://murika.rw';
 
 const NAV_FONT_FAMILY =
   'var(--font-body), "Glancyr", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif';
@@ -82,8 +78,8 @@ export default function Header() {
   const [profileImageLoaded, setProfileImageLoaded] = useState(false);
 
   const userRole = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem("userRole");
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem('userRole');
   }, []);
 
   const buildPath = useCallback(
@@ -91,7 +87,7 @@ export default function Header() {
       if (!path) return `/${locale}`;
       return `/${locale}${path}`;
     },
-    [locale],
+    [locale]
   );
 
   const isActive = useCallback(
@@ -99,51 +95,57 @@ export default function Header() {
       const fullPath = buildPath(path);
       return pathname === fullPath || pathname?.startsWith(`${fullPath}/`);
     },
-    [pathname, buildPath],
+    [pathname, buildPath]
   );
 
   const browseNavItems = useMemo(
     () => [
       {
-        key: "browse",
-        label: "Browse All",
-        path: "/",
-        icon: Grid,
-      },
-      {
-        key: "live",
-        label: "Live now",
-        path: "/browse/see-all/live",
+        key: 'live',
+        label: 'Live Now',
+        path: '/browse/see-all/live',
         icon: Radio,
       },
       {
-        key: "liveSoon",
-        label: "Live soon",
-        path: "/browse/see-all/upcoming",
+        key: 'liveSoon',
+        label: 'Live Soon',
+        path: '/browse/see-all/upcoming',
         icon: Clock3,
       },
       {
-        key: "vod",
-        label: "Videos on demand",
-        path: "/browse/see-all/vod",
+        key: 'paidWatched',
+        label: 'Paid & Watched',
+        path: '/watch-history',
+        icon: Grid,
+      },
+      {
+        key: 'recentLive',
+        label: 'Recent Live Streams',
+        path: '/browse/see-all/recent-live',
+        icon: Radio,
+      },
+      {
+        key: 'vod',
+        label: 'Videos on Demand',
+        path: '/browse/see-all/vod',
         icon: Film,
       },
       {
-        key: "replays",
-        label: "Recent replays",
-        path: "/browse/see-all/replays",
+        key: 'replays',
+        label: 'Recent Replays',
+        path: '/browse/see-all/replays',
         icon: RotateCcw,
       },
     ],
-    [],
+    []
   );
 
   const isHomePage = pathname === `/${locale}` || pathname === `/${locale}/`;
-  const isBrowseExperienceRoute = /^\/[^/]+\/browse(\/|$)/.test(pathname || "");
+  const isBrowseExperienceRoute = /^\/[^/]+\/browse(\/|$)/.test(pathname || '');
 
   const isPlayerRoute =
-    /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || "") ||
-    /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(pathname || "");
+    /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || '') ||
+    /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(pathname || '');
 
   const useTransparentHeader = isHomePage || isBrowseExperienceRoute;
   const shouldHideSiteChrome = isPlayerRoute;
@@ -159,10 +161,10 @@ export default function Header() {
       setProfileImageLoaded(true);
 
       try {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("userEmail");
-          localStorage.removeItem("signupEmail");
-          localStorage.removeItem("fullProfile");
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('userEmail');
+          localStorage.removeItem('signupEmail');
+          localStorage.removeItem('fullProfile');
         }
       } catch {
         // Ignore localStorage errors.
@@ -195,7 +197,7 @@ export default function Header() {
 
         setIsAuthenticated(true);
         setIsAuthChecking(false);
-        queryClient.invalidateQueries({ queryKey: ["currentUserProfile"] });
+        queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
       } catch {
         clearAllAuthData();
         clearRefreshToken();
@@ -212,7 +214,7 @@ export default function Header() {
     if (!hasValidatedSessionRef.current) {
       const role = getUserRole();
 
-      if (role === "ADMIN") {
+      if (role === 'ADMIN') {
         hasValidatedSessionRef.current = true;
         return;
       }
@@ -235,29 +237,29 @@ export default function Header() {
 
     const handleStorageChange = () => {
       checkAuth();
-      queryClient.invalidateQueries({ queryKey: ["currentUserProfile"] });
+      queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
     };
 
     const handleAuthChanged = () => {
       checkAuth();
-      queryClient.invalidateQueries({ queryKey: ["currentUserProfile"] });
+      queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
     };
 
-    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener('storage', handleStorageChange);
 
     const interval = window.setInterval(checkAuth, 30000);
 
     return () => {
       window.clearTimeout(timeout);
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("murika:auth-changed", handleAuthChanged);
-      window.removeEventListener("focus", handleAuthChanged);
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('murika:auth-changed', handleAuthChanged);
+      window.removeEventListener('focus', handleAuthChanged);
       window.clearInterval(interval);
     };
   }, [checkAuth, queryClient]);
 
   const { data: profile } = useQuery({
-    queryKey: ["currentUserProfile"],
+    queryKey: ['currentUserProfile'],
     queryFn: async () => {
       try {
         const response = await getCurrentUserProfile();
@@ -266,7 +268,7 @@ export default function Header() {
         return null;
       }
     },
-    enabled: isAuthenticated && userRole !== "ADMIN",
+    enabled: isAuthenticated && userRole !== 'ADMIN',
     staleTime: 1000 * 60 * 2,
     retry: false,
     refetchOnWindowFocus: true,
@@ -274,7 +276,7 @@ export default function Header() {
   });
 
   const { data: completenessScore } = useQuery({
-    queryKey: ["profileCompleteness", profile?.id],
+    queryKey: ['profileCompleteness', profile?.id],
     queryFn: async () => {
       try {
         const response = await getProfileCompleteness(profile!.id);
@@ -289,10 +291,10 @@ export default function Header() {
   });
 
   const isNormalUserAccount = useMemo(() => {
-    if (!isAuthenticated || userRole !== "USER") return false;
+    if (!isAuthenticated || userRole !== 'USER') return false;
     if (profile === undefined) return false;
 
-    if (typeof window === "undefined") return !profile?.user_type;
+    if (typeof window === 'undefined') return !profile?.user_type;
 
     const cachedProfile = getProfileData();
     const cachedUserType =
@@ -302,14 +304,13 @@ export default function Header() {
       profile?.userType;
 
     const storedProfileType =
-      localStorage.getItem("selectedProfileType") ||
-      sessionStorage.getItem("selectedProfileType") ||
-      localStorage.getItem("profileType") ||
-      sessionStorage.getItem("profileType");
+      localStorage.getItem('selectedProfileType') ||
+      sessionStorage.getItem('selectedProfileType') ||
+      localStorage.getItem('profileType') ||
+      sessionStorage.getItem('profileType');
 
     const hasFullProfileType =
-      Boolean(cachedUserType) ||
-      Boolean(storedProfileType && storedProfileType !== "GUEST_USER");
+      Boolean(cachedUserType) || Boolean(storedProfileType && storedProfileType !== 'GUEST_USER');
 
     return !hasFullProfileType;
   }, [isAuthenticated, userRole, profile]);
@@ -364,7 +365,7 @@ export default function Header() {
 
   const avatarSrc = useMemo(() => {
     if (profileImageFilename) {
-      return getStreamUrl(profileImageFilename) || "";
+      return getStreamUrl(profileImageFilename) || '';
     }
 
     if (profileImageUrl) return profileImageUrl;
@@ -373,17 +374,14 @@ export default function Header() {
   }, [profileImageFilename, profileImageUrl]);
 
   const dashboardPath = useMemo(() => {
-    if (userRole === "ADMIN") return "/admin/dashboard";
+    if (userRole === 'ADMIN') return '/admin/dashboard';
 
-    if (isNormalUserAccount) return "";
+    if (isNormalUserAccount) return '';
 
-    let path = "/complete-profile";
+    let path = '/complete-profile';
 
     if (profile && completenessScore !== undefined && completenessScore >= 100) {
-      path =
-        profile.user_type === "CREATIVE_HUB"
-          ? "/profile/creative-hub"
-          : "/profile";
+      path = profile.user_type === 'CREATIVE_HUB' ? '/profile/creative-hub' : '/profile';
     }
 
     return path;
@@ -395,12 +393,12 @@ export default function Header() {
   }, [profile]);
 
   const accountMenuItems = useMemo<AccountMenuItem[]>(() => {
-    if (userRole === "ADMIN") {
+    if (userRole === 'ADMIN') {
       return [
         {
-          path: "/admin/dashboard",
-          key: "adminDashboard",
-          label: "Admin Dashboard",
+          path: '/admin/dashboard',
+          key: 'adminDashboard',
+          label: 'Admin Dashboard',
           icon: LayoutGrid,
         },
       ];
@@ -409,15 +407,15 @@ export default function Header() {
     if (isNormalUserAccount) {
       return [
         {
-          path: "",
-          key: "home",
-          label: "Home",
+          path: '',
+          key: 'home',
+          label: 'Home',
           icon: LayoutGrid,
         },
         {
-          path: "/browse",
-          key: "murikaPlus",
-          label: "Murika+",
+          path: '/browse',
+          key: 'murikaPlus',
+          label: 'Murika+',
           icon: Film,
         },
       ];
@@ -426,17 +424,17 @@ export default function Header() {
     const items: AccountMenuItem[] = [
       {
         path: dashboardPath,
-        key: "dashboard",
-        label: "Manage profile",
+        key: 'dashboard',
+        label: 'Manage profile',
         icon: User,
-      }
+      },
     ];
 
     if (publicProfilePath) {
       items.push({
         path: publicProfilePath,
-        key: "publicProfile",
-        label: "Public profile",
+        key: 'publicProfile',
+        label: 'Public profile',
         icon: User,
       });
     }
@@ -446,19 +444,16 @@ export default function Header() {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowDropdown(false);
       }
     };
 
     if (showDropdown) {
-      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener('mousedown', handleClickOutside);
     }
 
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showDropdown]);
 
   useEffect(() => {
@@ -475,15 +470,15 @@ export default function Header() {
     };
 
     if (showMobileMenu) {
-      document.body.style.overflow = "hidden";
-      document.addEventListener("mousedown", handleClickOutsideMobile);
+      document.body.style.overflow = 'hidden';
+      document.addEventListener('mousedown', handleClickOutsideMobile);
     } else {
-      document.body.style.overflow = "";
+      document.body.style.overflow = '';
     }
 
     return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("mousedown", handleClickOutsideMobile);
+      document.body.style.overflow = '';
+      document.removeEventListener('mousedown', handleClickOutsideMobile);
     };
   }, [showMobileMenu]);
 
@@ -493,14 +488,14 @@ export default function Header() {
     clearAllAuthData();
     clearRefreshToken();
 
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("authToken");
-      sessionStorage.removeItem("authToken");
-      sessionStorage.setItem("justLoggedOut", "true");
-      window.dispatchEvent(new Event("murika:auth-changed"));
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('authToken');
+      sessionStorage.removeItem('authToken');
+      sessionStorage.setItem('justLoggedOut', 'true');
+      window.dispatchEvent(new Event('murika:auth-changed'));
     }
 
-    logoutUser().catch(() => { });
+    logoutUser().catch(() => {});
     window.location.replace(`/${locale}/signin`);
   }, [locale, queryClient]);
 
@@ -512,35 +507,35 @@ export default function Header() {
   }
 
   const headerClassName = useTransparentHeader
-    ? "absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16"
-    : "sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16";
+    ? 'absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16'
+    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16';
 
   const desktopNavLinkClass = useTransparentHeader
-    ? "inline-flex items-center text-white/75 gap-1 text-sm font-medium hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors"
-    : "font-bold tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849]";
+    ? 'inline-flex items-center text-white/75 gap-1 text-sm font-medium hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors'
+    : 'font-bold tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849]';
 
   const activeDesktopNavLinkClass = useTransparentHeader
-    ? "text-white underline underline-offset-4 decoration-[#f71849]"
-    : "text-[#f71849] underline underline-offset-4 decoration-[#f71849]";
+    ? 'text-white underline underline-offset-4 decoration-[#f71849]'
+    : 'text-[#f71849] underline underline-offset-4 decoration-[#f71849]';
 
   const signInClass = useTransparentHeader
-    ? "px-6 py-2 cursor-pointer text-sm uppercase text-white hover:text-primary/90 font-bold transition-colors"
-    : "px-5 py-2 font-black text-[#f71849] transition hover:text-[#d81440]";
+    ? 'px-6 py-2 cursor-pointer text-sm uppercase text-white hover:text-primary/90 font-bold transition-colors'
+    : 'px-5 py-2 font-black text-[#f71849] transition hover:text-[#d81440]';
 
   const mobileButtonClass = useTransparentHeader
-    ? "flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur"
-    : "flex h-11 w-11 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#3B424E] shadow-sm";
+    ? 'flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur'
+    : 'flex h-11 w-11 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#3B424E] shadow-sm';
 
   const mainSiteButtonClass = useTransparentHeader
-    ? "hidden items-center gap-2 uppercase font-medium rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex"
-    : "hidden items-center gap-2 rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-sm transition hover:bg-[#de1642] xl:inline-flex";
+    ? 'hidden items-center gap-2 uppercase font-medium rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex'
+    : 'hidden items-center gap-2 rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-sm transition hover:bg-[#de1642] xl:inline-flex';
 
   return (
     <>
       <header className={headerClassName} style={{ fontFamily: NAV_FONT_FAMILY }}>
         <div className="mx-auto hidden w-full max-w-7xl items-center justify-between md:flex">
           <Link
-            href={buildPath("/")}
+            href={buildPath('/')}
             className="shrink-0 text-xl font-bold tracking-tight text-[#f71849] transition hover:opacity-80 md:text-2xl"
             aria-label="Murika home"
           >
@@ -548,14 +543,14 @@ export default function Header() {
           </Link>
 
           <nav className="hidden flex-1 items-center justify-center gap-8 px-6 lg:flex">
-            {browseNavItems.map((item) => (
+            {browseNavItems.map(item => (
               <Link
                 key={item.key}
                 href={buildPath(item.path)}
                 className={[
                   desktopNavLinkClass,
-                  isActive(item.path) ? activeDesktopNavLinkClass : "",
-                ].join(" ")}
+                  isActive(item.path) ? activeDesktopNavLinkClass : '',
+                ].join(' ')}
               >
                 {item.label}
               </Link>
@@ -573,20 +568,19 @@ export default function Header() {
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
 
-
             <div className="relative" ref={dropdownRef}>
               {isAuthChecking ? (
                 <div
                   className={
                     useTransparentHeader
-                      ? "h-11 w-11 animate-pulse rounded-full bg-white/20"
-                      : "h-11 w-11 animate-pulse rounded-full bg-gray-200"
+                      ? 'h-11 w-11 animate-pulse rounded-full bg-white/20'
+                      : 'h-11 w-11 animate-pulse rounded-full bg-gray-200'
                   }
                 />
               ) : isAuthenticated && profileImageLoaded && avatarSrc ? (
                 <button
                   type="button"
-                  onClick={() => setShowDropdown((current) => !current)}
+                  onClick={() => setShowDropdown(current => !current)}
                   className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-gray-200 shadow-md transition hover:ring-2 hover:ring-[#f71849]"
                   aria-label="User menu"
                   aria-expanded={showDropdown}
@@ -598,9 +592,9 @@ export default function Header() {
                     height={100}
                     className="rounded-full object-cover"
                     unoptimized
-                    onError={(event) => {
+                    onError={event => {
                       const img = event.target as HTMLImageElement;
-                      img.style.display = "none";
+                      img.style.display = 'none';
                       setProfileImageFilename(null);
                       setProfileImageUrl(null);
                     }}
@@ -609,7 +603,7 @@ export default function Header() {
               ) : isAuthenticated && profileImageLoaded ? (
                 <button
                   type="button"
-                  onClick={() => setShowDropdown((current) => !current)}
+                  onClick={() => setShowDropdown(current => !current)}
                   className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-gray-200 shadow-md transition hover:ring-2 hover:ring-[#f71849]"
                   aria-label="User menu"
                   aria-expanded={showDropdown}
@@ -621,27 +615,21 @@ export default function Header() {
                   <Link href={`/${locale}/signin`} className={signInClass}>
                     Login
                   </Link>
-
-                  <Link
-                    href={`/${locale}/signup`}
-                    className="px-6 py-2 text-sm cursor-pointer uppercase bg-[#d81440] text-white rounded-full hover:bg-primary transition-colors"
-                  >
-                    Sign up
-                  </Link>
                 </div>
               )}
 
               {showDropdown && isAuthenticated && (
                 <div className="absolute right-0 z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-gray-200 bg-white py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
-                  {accountMenuItems.map((item) => {
+                  {accountMenuItems.map(item => {
                     const Icon = item.icon;
 
                     return (
                       <Link
                         key={item.key}
                         href={buildPath(item.path)}
-                        className={`flex items-center gap-3 px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849] ${isActive(item.path) ? "bg-gray-50 text-[#f71849]" : ""
-                          }`}
+                        className={`flex items-center gap-3 px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849] ${
+                          isActive(item.path) ? 'bg-gray-50 text-[#f71849]' : ''
+                        }`}
                         onClick={closeDropdown}
                       >
                         <Icon className="h-4 w-4 text-gray-400" />
@@ -679,23 +667,19 @@ export default function Header() {
         </div>
 
         <div className="flex items-center justify-between px-4 py-3 md:hidden">
-          <Link href={buildPath("/")} aria-label="Murika home">
+          <Link href={buildPath('/')} aria-label="Murika home">
             <Logo width={118} height={78} />
           </Link>
 
           <button
             ref={mobileMenuToggleRef}
             type="button"
-            onClick={() => setShowMobileMenu((current) => !current)}
+            onClick={() => setShowMobileMenu(current => !current)}
             className={mobileButtonClass}
             aria-label="Toggle navigation"
             aria-expanded={showMobileMenu}
           >
-            {showMobileMenu ? (
-              <X className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
+            {showMobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </header>
@@ -735,7 +719,7 @@ export default function Header() {
                   Murika
                 </a>
 
-                {browseNavItems.map((item) => {
+                {browseNavItems.map(item => {
                   const Icon = item.icon;
 
                   return (
@@ -743,10 +727,11 @@ export default function Header() {
                       key={item.key}
                       href={buildPath(item.path)}
                       onClick={closeMobileMenu}
-                      className={`flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-black text-white/78 transition ${isActive(item.path)
-                        ? "text-[#f71849]"
-                        : "hover:bg-white/[0.06] hover:text-white"
-                        }`}
+                      className={`flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-black text-white/78 transition ${
+                        isActive(item.path)
+                          ? 'text-[#f71849]'
+                          : 'hover:bg-white/[0.06] hover:text-white'
+                      }`}
                     >
                       <Icon className="h-5 w-5" />
                       {item.label}
@@ -761,7 +746,7 @@ export default function Header() {
                 <div className="h-14 animate-pulse rounded-2xl bg-white/10" />
               ) : isAuthenticated ? (
                 <div className="space-y-1">
-                  {accountMenuItems.map((item) => {
+                  {accountMenuItems.map(item => {
                     const Icon = item.icon;
 
                     return (
@@ -807,14 +792,6 @@ export default function Header() {
                   >
                     Login
                   </Link>
-
-                  <Link
-                    href={`/${locale}/signup`}
-                    onClick={closeMobileMenu}
-                    className="flex h-13 items-center justify-center rounded-full bg-[#f71849] px-5 py-4 text-base font-black text-white"
-                  >
-                    Sign up
-                  </Link>
                 </div>
               )}
             </nav>
@@ -825,11 +802,9 @@ export default function Header() {
       <AccountModal
         isOpen={showAccountModal}
         onClose={() => setShowAccountModal(false)}
-        userType={profile?.user_type || ""}
+        userType={profile?.user_type || ''}
         profile={profile}
-        onProfileUpdate={() =>
-          queryClient.invalidateQueries({ queryKey: ["currentUserProfile"] })
-        }
+        onProfileUpdate={() => queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] })}
       />
     </>
   );

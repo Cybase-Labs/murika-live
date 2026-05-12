@@ -48,8 +48,10 @@ export type BrowseSeeAllCardItem = {
     playbackId?: string;
     viewCount?: number;
     viewerCount?: number;
+    interestedCount?: number;
+    isNotifyMeEnabled?: boolean;
     streamedAt?: string;
-    type?: "live" | "upcoming" | "replay" | "vod" | "artist";
+    type?: "live" | "upcoming" | "recent-live" | "replay" | "vod" | "artist";
 };
 
 type Props = {
@@ -179,7 +181,11 @@ function getPlayerHref(locale: string, item: BrowseSeeAllCardItem) {
         params.set("eventId", item.eventId);
     }
 
-    if ((item.type === "live" || item.type === "upcoming") && item.streamRouteId) {
+    if (item.type === "upcoming" && item.eventId) {
+        return `/${locale}/browse/events/${item.eventId}`;
+    }
+
+    if ((item.type === "live" || item.type === "recent-live") && item.streamRouteId) {
         return `/${locale}/browse/streams/${item.streamRouteId}/player?${params.toString()}`;
     }
 
@@ -858,6 +864,7 @@ export default function BrowseSeeAllCard({
     const poster = getPoster(item);
     const previewUrl = getPreviewUrl(item);
     const isLive = item.type === "live" || item.isLive;
+    const isRecentLive = item.type === "recent-live";
 
     const {
         mediaRef,
@@ -976,6 +983,8 @@ export default function BrowseSeeAllCard({
 
     const typeLabel = isLive
         ? "Live"
+        : isRecentLive
+            ? "Recent Live"
         : item.type === "replay"
             ? "Replay"
             : item.type === "vod"
@@ -985,6 +994,10 @@ export default function BrowseSeeAllCard({
     const metaLabel =
         isLive && item.viewerCount
             ? formatViewerCount(item.viewerCount)
+            : isRecentLive
+                ? `${formatViewCount(item.viewCount) || "Live stream"} • ${formatStreamedAt(
+                    item.streamedAt,
+                )}`
             : item.type === "replay"
                 ? `${formatViewCount(item.viewCount) || "Replay"} • ${formatStreamedAt(
                     item.streamedAt,
