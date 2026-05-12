@@ -1,341 +1,237 @@
 'use client';
 
-import React, { useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import { Twitter, Linkedin, Instagram } from 'lucide-react';
-import LanguagePill from './LanguagePill';
+import { useLocale } from 'next-intl';
+import {
+  ArrowRight,
+  Bell,
+  CalendarClock,
+  CircleHelp,
+  Clapperboard,
+  Instagram,
+  Mail,
+  Play,
+  Radio,
+  Tags,
+  Youtube,
+} from 'lucide-react';
 import Logo from './common/logo';
+
+const SOCIAL_LINKS = [
+  {
+    key: 'instagram',
+    label: 'Instagram',
+    handle: '@murika.rw',
+    href: 'https://www.instagram.com/murika.rw',
+    action: 'Follow',
+  },
+  {
+    key: 'tiktok',
+    label: 'TikTok',
+    handle: '@murika.rw',
+    href: 'https://www.tiktok.com/@murika.rw',
+    action: 'Follow',
+  },
+  {
+    key: 'youtube',
+    label: 'YouTube',
+    handle: 'Murika Official',
+    href: 'https://www.youtube.com/@murika',
+    action: 'Subscribe',
+  },
+];
+
+function ExploreIcon({ name }: { name: string }) {
+  const className = "h-4 w-4 text-gray-400 transition group-hover:text-[#f71849]";
+
+  switch (name) {
+    case 'live':
+      return <Play className={className} />;
+    case 'upcoming':
+      return <CalendarClock className={className} />;
+    case 'replays':
+      return <Clapperboard className={className} />;
+    case 'creator':
+      return <Radio className={className} />;
+    case 'category':
+      return <Tags className={className} />;
+    default:
+      return <CircleHelp className={className} />;
+  }
+}
+
+function SocialIcon({ name }: { name: string }) {
+  const className = "h-4 w-4";
+
+  switch (name) {
+    case 'instagram':
+      return <Instagram className={className} />;
+    case 'youtube':
+      return <Youtube className={className} />;
+    default:
+      return <Play className={className} />;
+  }
+}
 
 export default function Footer() {
   const locale = useLocale();
-  const t = useTranslations();
   const pathname = usePathname();
   const isCommunityRoute = pathname?.includes('/community');
   const isStandalonePostRoute = pathname?.includes('/posts/');
 
-  const brandName = useMemo(() => {
-    try {
-      return t('common.brand');
-    } catch {
-      return 'MURIKA';
-    }
-  }, [t]);
+  const buildPath = (path: string) => `/${locale}${path}`;
 
-  const buildPath = useCallback(
-    (path: string) => `/${locale}${path}`,
-    [locale]
-  );
-
-  // const partnerLogos = useMemo(
-  //   () => [
-  //     {
-  //       src: '/images/footer/miniyouth.png',
-  //       alt: 'Mini Youth',
-  //       scaleClass: 'scale-[1.45] sm:scale-[1.6] md:scale-[1.75]',
-  //     },
-  //     {
-  //       src: '/images/footer/kinarwanda.png',
-  //       alt: 'Kinarwanda',
-  //       scaleClass: 'scale-[1.6] sm:scale-[1.75] md:scale-[1.9]',
-  //     },
-  //     {
-  //       src: '/images/footer/swisscorporation.png',
-  //       alt: 'Swiss Corporation',
-  //       scaleClass: 'scale-[1.5] sm:scale-[1.65] md:scale-[1.8]',
-  //     },
-  //     {
-  //       src: '/images/footer/lespace.png',
-  //       alt: 'L’Espace',
-  //       scaleClass: 'scale-[1.6] sm:scale-[1.75] md:scale-[1.9]',
-  //     },
-  //   ],
-  //   []
-  // );
+  const exploreLinks = [
+    { label: 'Watch live now', href: buildPath('/browse/see-all/live'), icon: 'live' },
+    { label: 'Upcoming events', href: buildPath('/browse/see-all/upcoming'), icon: 'upcoming' },
+    { label: 'Watch replays', href: buildPath('/browse/see-all/replays'), icon: 'replays' },
+    { label: 'Go live as a creator', href: buildPath('/streamer/studio'), icon: 'creator' },
+    { label: 'Browse by category', href: buildPath('/browse'), icon: 'category' },
+    { label: 'How live works', href: buildPath('/faq'), icon: 'help' },
+  ];
 
   if (isCommunityRoute || isStandalonePostRoute) return null;
 
   return (
-    <footer className="w-full border-t border-gray-200 bg-white py-6 md:py-8">
-      <div className="mx-auto w-full max-w-7xl px-8 md:px-24 lg:px-28">
-        <div className="mb-8 flex flex-col items-center justify-center">
-          <Link
-            href={buildPath('/')}
-            className="flex-shrink-0 text-3xl font-bold tracking-tight text-gray-900 transition-opacity hover:opacity-80"
-            aria-label={brandName}
-          >
-            <Logo width={150} height={100} />
-          </Link>
-          <p className="mt-2 text-lg">{t('footer.tagline')}</p>
-        </div>
-
-        <div className="mb-12 grid grid-cols-2 gap-8 sm:grid-cols-3 md:grid-cols-5 md:gap-12">
-          {/* Platform Column */}
-          <div className="md:col-span-1">
-            <h2 className="mb-4 text-lg font-light uppercase tracking-wider">
-              {t('footer.platform')}
-            </h2>
-            <ul className="space-y-3">
-              <li>
-                <Link
-                  href={buildPath('/how-it-works')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.howItWorks')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/explore')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.explore')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/categories')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.categories')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* For Talent Column */}
-          <div className="md:col-span-1">
-            <h2 className="mb-4 text-lg font-light uppercase tracking-wider">
-              {t('footer.forTalent')}
-            </h2>
-            <ul className="space-y-3">
-              <li>
-                <Link
-                  href={buildPath('/talent/create-profile')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.createProfile')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/talent/portfolio')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.uploadPortfolio')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/jobs')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.findWork')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* For Clients Column */}
-          <div className="md:col-span-1">
-            <h2 className="mb-4 text-lg font-light uppercase tracking-wider">
-              {t('footer.forClients')}
-            </h2>
-            <ul className="space-y-3">
-              <li>
-                <Link
-                  href={buildPath('/hire-talent')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.hireTalent')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/post-project')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.postProject')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/creatives')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.browseCreatives')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Company Column */}
-          <div className="md:col-span-1">
-            <h2 className="mb-4 text-lg font-light uppercase tracking-wider">
-              {t('footer.company')}
-            </h2>
-            <ul className="space-y-3">
-              <li>
-                <Link
-                  href={buildPath('/about-us')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.aboutUs')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/contact-us')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.contact')}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/careers')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.careers')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Resources Column */}
-          <div className="md:col-span-1">
-            <h2 className="mb-4 text-lg font-light uppercase tracking-wider">
-              {t('footer.resources')}
-            </h2>
-            <ul className="space-y-3">
-              <li>
-                <Link
-                  href={buildPath('/help-center')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.helpSupport')}
-                </Link>
-              </li>
-              <li>
-                <Link href={`/${locale}/faq`} className="transition-colors" style={{ color: '#000' }}>
-                  {t("footer.faq")}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href={buildPath('/resource-learning')}
-                  className="transition-colors"
-                  style={{ color: '#000' }}
-                >
-                  {t('footer.blog')}
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* <div className="mb-8 flex flex-col items-center gap-5 md:gap-6">
-          <div className="grid w-full grid-cols-2 items-center gap-4 sm:grid-cols-2 sm:gap-6 md:grid-cols-4 md:gap-8">
-            {partnerLogos.map((logo) => (
-              <div
-                key={logo.src}
-                className="flex h-[72px] items-center justify-center overflow-hidden sm:h-[88px] md:h-[104px]"
+    <footer className="border-t border-gray-200 bg-white text-[#171717]">
+      <div className="mx-auto max-w-7xl px-6 py-10 sm:px-8 lg:px-10">
+        <section className="mb-12 overflow-hidden rounded-lg border border-gray-200 bg-[linear-gradient(135deg,#fff7f9_0%,#ffffff_58%,#f7f7f8_100%)]">
+          <div className="grid gap-5 px-5 py-5 md:grid-cols-[1fr_auto] md:items-center lg:px-6">
+            <div className="flex items-center gap-4">
+              <Link
+                href={buildPath('/browse/see-all/live')}
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-[0_12px_28px_rgba(247,24,73,0.22)] transition hover:bg-primary/90"
+                aria-label="Watch live streams"
               >
-                <img
-                  src={logo.src}
-                  alt={logo.alt}
-                  className={`h-full w-full object-contain opacity-90 ${logo.scaleClass}`}
-                  loading="lazy"
-                />
+                <Play className="h-4 w-4 fill-current" />
+              </Link>
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-widest text-primary">
+                  Murika Live
+                </p>
+                <h2 className="mt-1 text-xl font-black leading-tight text-[#171717] md:text-2xl">
+                  Live shows, premieres and replays from Rwanda’s creative scene.
+                </h2>
               </div>
-            ))}
-          </div>
-        </div> */}
-      </div>
-
-      {/* Bottom Section */}
-      <div className="w-full border-t border-gray-200 pt-8">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-8 md:flex-row md:px-24 lg:px-28">
-          {/* Left Side */}
-          <div className="flex flex-col items-center gap-2 text-[16px] md:flex-row md:gap-4">
-            <span>{t('footer.copyright')}</span>
-            <span className="hidden md:inline">|</span>
-
-            <Link
-              href={buildPath('/terms')}
-              className="transition-colors hover:text-gray-900"
-            >
-              {t('footer.terms')}
-            </Link>
-
-            <span className="hidden md:inline">|</span>
-
-            <Link
-              href={buildPath('/privacy-policy')}
-              className="transition-colors hover:text-gray-900"
-            >
-              {t('footer.privacy')}
-            </Link>
-
-            <span className="hidden md:inline">|</span>
-
-            <Link
-              href={buildPath('/cookies-policy')}
-              className="transition-colors hover:text-gray-900"
-            >
-              {t('footer.cookies')}
-            </Link>
-
-            <div className="flex items-center">
-              <LanguagePill />
             </div>
+
+            <Link
+              href={buildPath('/browse')}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#171717] px-5 text-sm font-black text-white transition hover:bg-primary"
+            >
+              Browse live
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
+        </section>
 
-          {/* Right Side - Social Media */}
-          <div className="flex items-center gap-4">
-            <Link
-              href="https://www.instagram.com/murika.rw"
-              className="text-[#f71849] transition-colors hover:text-pink-400"
-              aria-label="Instagram"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Instagram size={20} />
+        <div className="grid gap-12 lg:grid-cols-[1.2fr_0.9fr_1.1fr]">
+          <section>
+            <Link href={buildPath('/')} aria-label="Murika home" className="inline-flex">
+              <Logo width={132} height={88} />
             </Link>
+            <p className="mt-5 max-w-md text-base font-medium leading-7 text-black">
+              A home for live creative moments, community broadcasts, and replay-worthy performances.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link
+                href={buildPath('/browse/see-all/upcoming')}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-gray-200 px-4 text-sm font-black text-black transition border-primary text-primary"
+              >
+                <CalendarClock className="h-4 w-4" />
+                Upcoming streams
+              </Link>
+              <Link
+                href={buildPath('/streamer/studio')}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-gray-200 px-4 text-sm font-black text-black transition border-primary text-primary"
+              >
+                <Radio className="h-4 w-4" />
+                Go live
+              </Link>
+            </div>
+          </section>
 
-            <Link
-              href="https://x.com/murikarw__"
-              className="text-[#f71849] transition-colors hover:text-pink-400"
-              aria-label="Twitter"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Twitter size={20} />
-            </Link>
+          <section>
+            <h2 className="mb-5 text-lg font-black uppercase tracking-widest text-gray-400">
+              Explore
+            </h2>
+            <ul className="grid gap-1">
+              {exploreLinks.map(({ label, href, icon }) => (
+                <li key={label}>
+                  <Link
+                    href={href}
+                    className="group flex items-center justify-between rounded-md py-2 text-sm font-medium text-black transition hover:text-[#f71849]"
+                  >
+                    <span className="inline-flex items-center gap-3">
+                      <ExploreIcon name={icon} />
+                      {label}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:translate-x-0.5 group-hover:text-[#f71849] group-hover:opacity-100" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-            <Link
-              href="https://www.linkedin.com/company/murikarw/"
-              className="text-[#f71849] transition-colors hover:text-pink-400"
-              aria-label="LinkedIn"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Linkedin size={20} />
-            </Link>
+          <section>
+            <h2 className="mb-5 text-lg font-black uppercase tracking-widest text-gray-400">
+              Stream alerts
+            </h2>
+            <div className="rounded-lg border border-gray-200 bg-[#fafafa] p-5">
+              <p className="max-w-sm text-sm font-medium leading-6 text-black">
+                Get a quiet heads-up before new live events go on air.
+              </p>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="email"
+                  aria-label="Email address"
+                  placeholder="Email address"
+                  className="h-11 min-w-0 flex-1 rounded-md border border-gray-200 bg-white px-4 text-sm font-semibold text-[#171717] outline-none transition placeholder:text-gray-400 focus:border-primary/60"
+                />
+                <button
+                  type="button"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-black text-white transition hover:bg-primary/90"
+                >
+                  <Mail className="h-4 w-4" />
+                  Notify me
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-2">
+              {SOCIAL_LINKS.map(({ key, label, handle, href, action }) => (
+                <Link
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  className="group flex items-center justify-between rounded-md border border-transparent py-2 text-sm transition hover:border-gray-200 hover:bg-gray-50"
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition group-hover:bg-primary/10 group-hover:text-primary">
+                      <SocialIcon name={key} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-black text-[#171717]">{label}</span>
+                      <span className="block truncate text-xs font-semibold text-gray-500">{handle}</span>
+                    </span>
+                  </span>
+                  <span className="px-2 text-xs font-black text-primary">{action}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <div className="mt-12 flex flex-col gap-4 border-t border-gray-200 pt-6 text-[15px] font-medium text-black md:flex-row md:items-center md:justify-between">
+          <p>© 2026 Murika Live. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href={buildPath('/terms')} className="transition hover:text-[#171717]">Terms</Link>
+            <Link href={buildPath('/privacy-policy')} className="transition hover:text-[#171717]">Privacy</Link>
+            <Link href={buildPath('/faq')} className="transition hover:text-[#171717]">Creator guidelines</Link>
+            <Link href={buildPath('/contact-us')} className="transition hover:text-[#171717]">Support</Link>
           </div>
         </div>
       </div>

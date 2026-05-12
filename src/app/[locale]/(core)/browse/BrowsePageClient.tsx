@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type DependencyList,
+  type ComponentType,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
@@ -15,13 +16,16 @@ import {
 } from "react";
 import { useTranslations } from "next-intl";
 import {
+  AlertCircle,
   ArrowRight,
   Bookmark,
   Bell,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Code2,
   Copy,
   Flag,
@@ -31,6 +35,8 @@ import {
   MoreVertical,
   Play,
   Plus,
+  Radio,
+  RefreshCw,
   Share2,
   ThumbsUp,
   Users,
@@ -40,6 +46,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { createPortal } from "react-dom";
+import toast from "react-hot-toast";
 import {
   useInfiniteQuery,
   useQuery,
@@ -91,6 +98,7 @@ type ShowCard = {
   playbackKind?: "live" | "upcoming" | "replay" | "event";
   title: string;
   artist: string;
+  category?: string;
   image: string;
   badge?: string;
   date?: string;
@@ -99,6 +107,11 @@ type ShowCard = {
   isFree?: boolean;
   playbackId?: string;
   viewerCount?: number;
+  interestedCount?: number;
+  scheduledAt?: string;
+  scheduledLabel?: string;
+  scheduledTimeLabel?: string;
+  scheduledMetaLabel?: string;
   viewCount?: number;
   streamedAt?: string;
 };
@@ -408,6 +421,158 @@ function extractViewerCount(source: any) {
   return undefined;
 }
 
+function extractInterestedCount(source: any) {
+  const readCount = (value: any): number | undefined => {
+    if (Array.isArray(value)) return value.length;
+
+    if (value && typeof value === "object") {
+      const nestedValues = [
+        value.count,
+        value.total,
+        value.value,
+        value.interested,
+        value.interestedCount,
+        value.interested_count,
+        value.registrations,
+        value.registrationsCount,
+        value.registrations_count,
+        value.attendees,
+        value.attendeesCount,
+        value.attendees_count,
+        value.going,
+        value.saved,
+        value.reminders,
+      ];
+
+      for (const nestedValue of nestedValues) {
+        const nestedCount = readCount(nestedValue);
+
+        if (typeof nestedCount === "number") return nestedCount;
+      }
+    }
+
+    const count = Number(value);
+
+    return Number.isFinite(count) && count >= 0 ? count : undefined;
+  };
+
+  const possibleValues = [
+    source?.interestedCount,
+    source?.interested_count,
+    source?.interestsCount,
+    source?.interests_count,
+    source?.interestedPeopleCount,
+    source?.interested_people_count,
+    source?.interestedUsersCount,
+    source?.interested_users_count,
+    source?.interested,
+    source?.interestedPeople,
+    source?.interested_people,
+    source?.interestedUsers,
+    source?.interested_users,
+    source?.registrationsCount,
+    source?.registrations_count,
+    source?.registrationCount,
+    source?.registration_count,
+    source?.registrations,
+    source?.eventRegistrations,
+    source?.event_registrations,
+    source?.attendeesCount,
+    source?.attendees_count,
+    source?.attendees,
+    source?.goingCount,
+    source?.going_count,
+    source?.going,
+    source?.savedCount,
+    source?.saved_count,
+    source?.saved,
+    source?.remindersCount,
+    source?.reminders_count,
+    source?.reminders,
+    source?.notifyMeCount,
+    source?.notify_me_count,
+    source?.notifyMe,
+    source?.notify_me,
+    source?.likesCount,
+    source?.likes_count,
+    source?.likes,
+    source?.stats?.interested,
+    source?.stats?.interestedCount,
+    source?.stats?.interested_count,
+    source?.stats?.registrations,
+    source?.stats?.registrationsCount,
+    source?.stats?.registrations_count,
+    source?.metrics?.interested,
+    source?.metrics?.interestedCount,
+    source?.metrics?.interested_count,
+    source?.metrics?.registrations,
+    source?.metrics?.registrationsCount,
+    source?.metrics?.registrations_count,
+    source?.counts?.interested,
+    source?.counts?.interestedCount,
+    source?.counts?.registrations,
+  ];
+
+  for (const value of possibleValues) {
+    const count = readCount(value);
+
+    if (typeof count === "number") {
+      return count;
+    }
+  }
+
+  return undefined;
+}
+
+function extractLiveCategory(source: any) {
+  const pickName = (value: any): string | undefined => {
+    if (!value) return undefined;
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const name = pickName(item);
+
+        if (name) return name;
+      }
+    }
+
+    return (
+      value.name ||
+      value.title ||
+      value.label ||
+      value.slug ||
+      value.type?.name ||
+      value.category?.name
+    );
+  };
+
+  const values = [
+    source?.category,
+    source?.categoryName,
+    source?.category_name,
+    source?.eventCategory,
+    source?.event_category,
+    source?.type,
+    source?.eventType,
+    source?.event_type,
+    source?.typeName,
+    source?.type_name,
+    source?.genres,
+    source?.genre,
+    source?.disciplines,
+    source?.discipline,
+    source?.tags,
+  ];
+
+  for (const value of values) {
+    const name = pickName(value);
+
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+
+  return undefined;
+}
+
 function formatViewerCount(count?: number) {
   if (typeof count !== "number" || !Number.isFinite(count)) return "";
 
@@ -418,12 +583,27 @@ function formatViewerCount(count?: number) {
   return `${count} watching`;
 }
 
+function formatInterestedCount(count?: number) {
+  if (typeof count !== "number" || !Number.isFinite(count)) return "";
+
+  const label = new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(count);
+
+  return `${label} interested`;
+}
+
 function getWatchingLabel(item: ShowCard) {
   if (typeof item.viewerCount !== "number" || !Number.isFinite(item.viewerCount)) {
     return "";
   }
 
   return formatViewerCount(item.viewerCount);
+}
+
+function getInterestedLabel(item: ShowCard) {
+  return formatInterestedCount(item.interestedCount ?? 0);
 }
 
 function getViewCount(source: any): number | undefined {
@@ -506,24 +686,91 @@ function saveCardIdToList(storageKey: string, itemId: string) {
   }
 }
 
+function saveStreamReminderForShow(item: ShowCard) {
+  if (typeof window === "undefined") return;
+
+  try {
+    const rawReminders = window.localStorage.getItem("murikaStreamReminders");
+    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+    const reminderList = Array.isArray(reminders) ? reminders : [];
+
+    const filteredReminders = reminderList.filter((reminder: any) =>
+      typeof reminder === "string"
+        ? reminder !== item.id
+        : reminder?.id !== item.id,
+    );
+
+    window.localStorage.setItem(
+      "murikaStreamReminders",
+      JSON.stringify([
+        ...filteredReminders,
+        {
+          id: item.id,
+          title: item.title || "Livestream",
+          startAt: item.scheduledAt || null,
+          savedAt: new Date().toISOString(),
+        },
+      ]),
+    );
+  } catch {
+    // Non-critical client reminder preference.
+  }
+}
+
+function isStreamReminderSavedForShow(itemId: string) {
+  if (typeof window === "undefined") return false;
+
+  try {
+    const rawReminders = window.localStorage.getItem("murikaStreamReminders");
+    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+    const reminderList = Array.isArray(reminders) ? reminders : [];
+
+    if (
+      reminderList.some((reminder: any) =>
+        typeof reminder === "string"
+          ? reminder === itemId
+          : reminder?.id === itemId,
+      )
+    ) {
+      return true;
+    }
+
+    const rawNotifyShows = window.localStorage.getItem("murikaNotifyMeShows");
+    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
+
+    return Array.isArray(notifyShows) && notifyShows.includes(itemId);
+  } catch {
+    return false;
+  }
+}
+
 async function enableBrowserNotificationForShow(item: ShowCard) {
-  if (typeof window === "undefined" || !("Notification" in window)) return;
-
-  const permission =
-    Notification.permission === "default"
-      ? await Notification.requestPermission()
-      : Notification.permission;
-
-  if (permission !== "granted") return;
+  if (typeof window === "undefined") return;
 
   saveCardIdToList("murikaNotifyMeShows", item.id);
+  saveStreamReminderForShow(item);
 
-  const title = item.date ? `${item.title} starts ${item.date}` : item.title;
+  try {
+    let permission: NotificationPermission | "unsupported" = "unsupported";
 
-  new Notification("Notification enabled", {
-    body: `We'll notify you about ${title}.`,
-    icon: item.image || DEFAULT_HERO_IMAGE,
-  });
+    if ("Notification" in window) {
+      permission =
+        Notification.permission === "default"
+          ? await Notification.requestPermission()
+          : Notification.permission;
+    }
+
+    if (permission === "granted") {
+      new Notification("Reminder enabled", {
+        body: `${item.title || "This livestream"} is saved in your reminders.`,
+        icon: item.image || DEFAULT_HERO_IMAGE,
+      });
+    }
+
+    toast.success("We will remind you when this stream is ready.");
+  } catch {
+    toast.success("Reminder saved.");
+  }
 }
 
 function getClientShareUrl(item: ShowCard) {
@@ -664,6 +911,83 @@ function formatRailDateLabel(date?: string) {
     month: "short",
     day: "numeric",
   }).format(parsedDate);
+}
+
+function formatScheduledLabel(date?: string) {
+  if (!date) return "";
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return "";
+
+  const today = new Date();
+  const startOfToday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const startOfTarget = new Date(
+    scheduledAt.getFullYear(),
+    scheduledAt.getMonth(),
+    scheduledAt.getDate(),
+  );
+  const diffDays = Math.round(
+    (startOfTarget.getTime() - startOfToday.getTime()) / 86400000,
+  );
+
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Tomorrow";
+  if (diffDays > 1 && diffDays <= 13) return `In ${diffDays} days`;
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(scheduledAt);
+}
+
+function formatScheduledTimeLabel(date?: string) {
+  if (!date) return "";
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(scheduledAt);
+}
+
+function formatScheduledMetaLabel(date?: string) {
+  if (!date) return "";
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return "";
+
+  const today = new Date();
+  const startOfToday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const startOfTarget = new Date(
+    scheduledAt.getFullYear(),
+    scheduledAt.getMonth(),
+    scheduledAt.getDate(),
+  );
+  const diffDays = Math.round(
+    (startOfTarget.getTime() - startOfToday.getTime()) / 86400000,
+  );
+  const dayLabel =
+    diffDays === 0
+      ? "Today"
+      : diffDays === 1
+        ? "Tomorrow"
+        : new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(scheduledAt);
+  const timeLabel = formatScheduledTimeLabel(date);
+
+  return timeLabel ? `${dayLabel}, ${timeLabel}` : dayLabel;
 }
 
 function RailDatePill({ label }: { label: string }) {
@@ -1552,8 +1876,10 @@ function ShowRailCard({
   } = useHoverPreview();
 
   const navigationLockRef = useRef(false);
+  const [isReminderSaved, setIsReminderSaved] = useState(false);
+  const [isReminderSaving, setIsReminderSaving] = useState(false);
 
-  const dateLabel = formatRailDateLabel(item.date);
+  const dateLabel = item.scheduledLabel || formatRailDateLabel(item.scheduledAt || item.date);
   const href = getShowHref(locale, item);
   const playerHref = getPlayerHref(locale, item);
   const playerOrDetailsHref = playerHref || href;
@@ -1572,14 +1898,25 @@ function ShowRailCard({
       : getShowPreviewUrl({ ...item, isLive: shouldShowLive });
 
   const typeLabel = isReplayCard ? "Replay" : shouldShowLive ? "Live" : "Event";
+  const subtitleLabel = variant === "event"
+    ? item.category || item.badge || "Live event"
+    : item.category || item.artist;
 
   const description = isReplayCard
     ? "Watch this replay on demand."
     : shouldShowLive
       ? "Watch this live event on Murika."
-      : item.date
-        ? `Starts on ${item.date}.`
+      : dateLabel
+        ? `Starts ${dateLabel.toLowerCase()}.`
         : "Discover this Murika event.";
+  const eventMetaParts = [
+    getInterestedLabel(item),
+  ].filter(Boolean);
+  const shouldShowEventMeta = variant === "event" && !item.isLive;
+
+  useEffect(() => {
+    setIsReminderSaved(isStreamReminderSavedForShow(item.id));
+  }, [item.id]);
 
   const isInteractiveTarget = (target: EventTarget | null) => {
     const element = target as HTMLElement | null;
@@ -1635,6 +1972,25 @@ function ShowRailCard({
     event.stopPropagation();
 
     navigateOnce(playerOrDetailsHref);
+  };
+
+  const handleNotifyMeClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (isReminderSaved || isReminderSaving) return;
+
+    onRequireAuthAction(() => {
+      setIsReminderSaving(true);
+
+      void enableBrowserNotificationForShow(item)
+        .then(() => {
+          setIsReminderSaved(true);
+        })
+        .finally(() => {
+          setIsReminderSaving(false);
+        });
+    });
   };
 
   return (
@@ -1707,8 +2063,12 @@ function ShowRailCard({
               {item.title}
             </p>
 
-            <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
-              {item.artist}
+            <p className={`mt-1 line-clamp-1 text-sm leading-5 ${
+              variant === "event"
+                ? "font-black uppercase tracking-wider text-primary"
+                : "font-medium text-white/55"
+            }`}>
+              {subtitleLabel}
             </p>
 
             {shouldShowLive && getWatchingLabel(item) && (
@@ -1723,22 +2083,52 @@ function ShowRailCard({
               </p>
             )}
 
-            {variant === "event" && !item.isLive && (
-              <button
-                type="button"
-                data-ignore-card-click="true"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onRequireAuthAction(() => {
-                    void enableBrowserNotificationForShow(item);
-                  });
-                }}
-                className="relative z-30 mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/18"
-              >
-                <Bell className="h-4 w-4" />
-                Notify me
-              </button>
+            {shouldShowEventMeta && (
+              <>
+                {(item.scheduledMetaLabel || eventMetaParts.length > 0) && (
+                  <div className="mt-1 flex min-w-0 items-center gap-3 text-sm font-medium leading-5 text-white/55">
+                    {item.scheduledMetaLabel && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                        <span className="truncate">{item.scheduledMetaLabel}</span>
+                      </span>
+                    )}
+                    {eventMetaParts.length > 0 && (
+                      <span className="truncate">{eventMetaParts.join(" • ")}</span>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  data-ignore-card-click="true"
+                  aria-pressed={isReminderSaved}
+                  disabled={isReminderSaving || isReminderSaved}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                  }}
+                  onMouseDown={(event) => {
+                    event.stopPropagation();
+                  }}
+                  onClick={handleNotifyMeClick}
+                  className={`relative z-30 mt-3 inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+                    isReminderSaved
+                      ? "cursor-default bg-[#aee50b] text-black"
+                      : "cursor-pointer bg-white/10 text-white hover:bg-white/18"
+                  } disabled:opacity-95`}
+                >
+                  {isReminderSaved ? (
+                    <Check className="h-4 w-4" />
+                  ) : (
+                    <Bell className="h-4 w-4" />
+                  )}
+                  {isReminderSaving
+                    ? "Saving..."
+                    : isReminderSaved
+                      ? "Reminded"
+                      : "Notify me"}
+                </button>
+              </>
             )}
           </div>
 
@@ -1906,6 +2296,14 @@ function ShowRailCard({
                 {isReplayCard && (
                   <span>{getReplayMetaLabel(item)}</span>
                 )}
+
+                {shouldShowEventMeta && item.scheduledMetaLabel && (
+                  <span>{item.scheduledMetaLabel}</span>
+                )}
+
+                {shouldShowEventMeta && eventMetaParts.map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
               </div>
 
               <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
@@ -2126,34 +2524,62 @@ function ErrorDisplay({
   onRetry?: () => void;
 }) {
   return (
-    <div className="px-4 sm:px-6 md:px-8">
-      <div className="mx-auto flex max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
-          <svg
-            className="h-6 w-6 text-brand-red"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-            />
-          </svg>
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={AlertCircle}
+      actionLabel="Try again"
+      onAction={onRetry}
+      tone="error"
+    />
+  );
+}
+
+function RailUnavailableState({
+  title,
+  message,
+  icon: Icon,
+  actionLabel,
+  onAction,
+  tone = "empty",
+}: {
+  title: string;
+  message: string;
+  icon: ComponentType<{ className?: string }>;
+  actionLabel?: string;
+  onAction?: () => void;
+  tone?: "empty" | "error";
+}) {
+  return (
+    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-6 py-8 shadow-[0_18px_48px_rgba(0,0,0,0.2)] backdrop-blur sm:px-8 md:py-10">
+      <div className="flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center">
+        <div
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border ${
+            tone === "error"
+              ? "border-primary/35 bg-primary/15 text-primary"
+              : "border-white/15 bg-white/10 text-white"
+          }`}
+        >
+          <Icon className="h-6 w-6" />
         </div>
 
-        <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
-        <p className="mb-4 text-sm text-white/70">{message}</p>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xl font-semibold uppercase tracking-wider text-white md:text-2xl">
+            {title}
+          </h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65 md:text-base">
+            {message}
+          </p>
+        </div>
 
-        {onRetry && (
+        {onAction && actionLabel && (
           <button
             type="button"
-            onClick={onRetry}
-            className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
+            onClick={onAction}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90"
           >
-            Try Again
+            <RefreshCw className="h-4 w-4" />
+            {actionLabel}
           </button>
         )}
       </div>
@@ -2161,11 +2587,21 @@ function ErrorDisplay({
   );
 }
 
-function EmptyRailMessage({ message }: { message: string }) {
+function EmptyRailMessage({
+  title,
+  message,
+  icon,
+}: {
+  title: string;
+  message: string;
+  icon: ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className="w-full rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-white/70">
-      {message}
-    </div>
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={icon}
+    />
   );
 }
 
@@ -2269,6 +2705,10 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
 
   const playbackId = extractPlaybackId(ls);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+  const category =
+    extractLiveCategory(event) ||
+    extractLiveCategory(ls) ||
+    extractLiveCategory(ls?.owner);
 
   return {
     id: ls?.id || ls?.muxLiveStreamId || event.id || `stream-${title}`,
@@ -2296,6 +2736,7 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    category,
     image,
     badge: ls?.status === "active" ? "Live" : "Upcoming",
     isLive: ls?.status === "active",
@@ -2420,6 +2861,24 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
   ).toLowerCase();
   const isActuallyLive = ["active", "live", "streaming"].includes(streamStatus);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+  const category =
+    extractLiveCategory(event) ||
+    extractLiveCategory(ls) ||
+    extractLiveCategory(ls?.owner);
+  const interestedCount =
+    extractInterestedCount(ls) ??
+    extractInterestedCount(event) ??
+    extractInterestedCount(ls?.owner) ??
+    0;
+  const scheduledAt =
+    event.startAt ||
+    ls?.startAt ||
+    ls?.scheduledAt ||
+    ls?.scheduled_at ||
+    ls?.owner?.startAt;
+  const scheduledLabel = formatScheduledLabel(scheduledAt);
+  const scheduledTimeLabel = formatScheduledTimeLabel(scheduledAt);
+  const scheduledMetaLabel = formatScheduledMetaLabel(scheduledAt);
 
   return {
     id: ls?.id || ls?.muxLiveStreamId || event.id || `upcoming-${title}`,
@@ -2447,6 +2906,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    category,
     image,
     playbackKind: isActuallyLive ? "live" : "upcoming",
     badge: isActuallyLive ? "Live" : "Coming Soon",
@@ -2460,6 +2920,11 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     isLive: isActuallyLive,
     playbackId: extractPlaybackId(ls),
     viewerCount,
+    interestedCount,
+    scheduledAt,
+    scheduledLabel,
+    scheduledTimeLabel,
+    scheduledMetaLabel,
   };
 }
 
@@ -3005,7 +3470,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
+    <main className="landing-page relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
       <style jsx global>{`
         [data-rail-interacting="true"] .murika-rail-card-media {
           transform: none !important;
@@ -3179,7 +3644,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       <div className="relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <InlineRail
           title="Live on Murika"
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT("top10.seeAll", "View all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
           resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? "more" : "done"}`}
           hasMore={Boolean(hasNextLivePage)}
@@ -3194,12 +3659,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             renderRailSkeletons()
           ) : livestreamError ? (
             <ErrorDisplay
-              title="Failed to load live streams"
-              message={
-                livestreamError instanceof Error
-                  ? livestreamError.message
-                  : "Unable to fetch live streams. Please check your connection and try again."
-              }
+              title="No one is live right now"
+              message="Check back soon or browse upcoming events below."
               onRetry={() =>
                 queryClient.invalidateQueries({
                   queryKey: ["livestreams", "active", LIVE_PAGE_SIZE],
@@ -3232,13 +3693,17 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No live streams are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="No streams are live right now. New broadcasts will appear here as soon as they start."
+              icon={Radio}
+            />
           )}
         </InlineRail>
 
         <InlineRail
           title="Live Soon"
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT("top10.seeAll", "View all")}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
           resetKey={`${mappedUpcomingWithViewerCounts.length}-${hasNextUpcomingPage ? "more" : "done"}`}
           hasMore={Boolean(hasNextUpcomingPage)}
@@ -3253,12 +3718,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             renderRailSkeletons()
           ) : upcomingError ? (
             <ErrorDisplay
-              title="Failed to load upcoming events"
-              message={
-                upcomingError instanceof Error
-                  ? upcomingError.message
-                  : "Unable to fetch upcoming events. Please try again."
-              }
+              title="Upcoming events are unavailable"
+              message="We could not refresh the schedule right now. Try again in a moment."
               onRetry={() =>
                 queryClient.invalidateQueries({
                   queryKey: ["upcomingEvents", "scheduled", UPCOMING_PAGE_SIZE],
@@ -3290,7 +3751,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No upcoming livestreams are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="No upcoming streams are scheduled yet. New announcements will appear here as soon as they are ready."
+              icon={CalendarClock}
+            />
           )}
         </InlineRail>
 
@@ -3299,7 +3764,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             locale={locale}
             seeAllHref={`/${locale}/browse/see-all/vod`}
             title="Videos on Demand"
-            subtitle={safeT("top10.seeAll", "See all")}
+            subtitle={safeT("top10.seeAll", "View all")}
             limit={10}
           />
         </div>
@@ -3307,7 +3772,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         <InlineRail
           title="Recent Replays"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/replays`)}
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT("top10.seeAll", "View all")}
           resetKey={`${mappedAssets.length}-${hasNextReplayPage ? "more" : "done"}`}
           hasMore={Boolean(hasNextReplayPage)}
           isLoadingMore={isFetchingNextReplayPage}
@@ -3321,12 +3786,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             renderRailSkeletons()
           ) : assetsError ? (
             <ErrorDisplay
-              title="Failed to load replays"
-              message={
-                assetsError instanceof Error
-                  ? assetsError.message
-                  : "Unable to fetch recorded content. Please check your connection and try again."
-              }
+              title="Replays are unavailable"
+              message="We could not refresh recorded content right now. Try again in a moment."
               onRetry={() =>
                 queryClient.invalidateQueries({
                   queryKey: ["recordedAssets", "ready", REPLAY_PAGE_SIZE],
@@ -3358,7 +3819,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No replays are available yet." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Replays will appear here after shows are processed and ready to watch."
+              icon={Clapperboard}
+            />
           )}
         </InlineRail>
 
@@ -3393,7 +3858,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               )}
             </>
           ) : (
-            <EmptyRailMessage message="No featured artists are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Featured artists will appear here as soon as new profiles are ready to spotlight."
+              icon={Users}
+            />
           )}
         </InlineRail>
         {/* <div className="px-[var(--page-gutter)]">
@@ -3402,7 +3871,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             onClick={() => router.push(`/${locale}/browse/see-all/artists`)}
             className="-mt-6 mb-10 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition hover:bg-primary/90"
           >
-            See all
+            View all
             <ArrowRight className="h-4 w-4" />
           </button>
         </div> */}
