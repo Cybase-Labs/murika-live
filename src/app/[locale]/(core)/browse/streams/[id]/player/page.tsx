@@ -130,6 +130,8 @@ function getPlaybackLockKey(streamId: string) {
   return `murika:active-playback:${streamId}`;
 }
 
+const PAID_WATCHED_STREAMS_STORAGE_KEY = "murikaPaidWatchedStreams";
+
 function getDuplicatePlaybackMessage() {
   return "This stream is already playing in another tab or device. Close the other playback session and refresh this page.";
 }
@@ -713,6 +715,46 @@ function getEventCover(event?: EventDetails | null) {
   }
 
   return "/images/hero-image.png";
+}
+
+function savePaidWatchedStream(item: {
+  streamId: string;
+  event?: EventDetails | null;
+  playbackId?: string;
+}) {
+  if (typeof window === "undefined" || !item.streamId || !item.event) return;
+
+  try {
+    const raw = window.localStorage.getItem(PAID_WATCHED_STREAMS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    const event = item.event;
+    const filtered = list.filter((entry: any) => entry?.streamId !== item.streamId);
+
+    window.localStorage.setItem(
+      PAID_WATCHED_STREAMS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: item.streamId,
+          streamId: item.streamId,
+          eventId: event.id || event.eventId || "",
+          title: event.title || "Livestream",
+          artist: getOrganizerName(event),
+          image: getEventCover(event),
+          playbackId: item.playbackId || "",
+          watchedAt: new Date().toISOString(),
+          startAt: event.startAt || "",
+          endAt: event.endAt || "",
+          ticketMode: event.ticketMode || "PAID",
+        },
+        ...filtered,
+      ].slice(0, 20)),
+    );
+
+    window.dispatchEvent(new Event("murika:paid-watched-streams-updated"));
+  } catch {
+    // Non-critical local library cache.
+  }
 }
 
 function getOrganizerName(event?: EventDetails | null) {
@@ -2672,6 +2714,16 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       setViewerCount(initialViewerCount);
     }
   }, [displayEvent, watchData]);
+
+  useEffect(() => {
+    if (isReplayAssetRoute || !effectiveStreamId || !userHasPaid) return;
+
+    savePaidWatchedStream({
+      streamId: effectiveStreamId,
+      event: displayEvent,
+      playbackId: getMuxPlaybackIdFromUrl(playbackUrl),
+    });
+  }, [displayEvent, effectiveStreamId, isReplayAssetRoute, playbackUrl, userHasPaid]);
 
   useEffect(() => {
     if (isReplayAssetRoute) return;

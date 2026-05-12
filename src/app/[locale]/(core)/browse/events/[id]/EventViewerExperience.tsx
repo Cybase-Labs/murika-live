@@ -1,124 +1,133 @@
-'use client'
+'use client';
 
-import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
-import { Bell, CalendarDays, Timer } from 'lucide-react'
-import type { EventItem } from './event-data'
-import { VIEWER_DEFAULT_REACTIONS, VIEWER_DUMMY_ENTITLEMENT } from './viewer-dummy-data'
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Bell, CalendarDays, Timer } from 'lucide-react';
+import type { EventItem } from './event-data';
+import { VIEWER_DEFAULT_REACTIONS, VIEWER_DUMMY_ENTITLEMENT } from './viewer-dummy-data';
 
 type Props = {
-  event: EventItem
-  locale: string
-}
+  event: EventItem;
+  locale: string;
+};
 
 function formatCountdown(ms: number) {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000))
-  const days = Math.floor(totalSeconds / 86400)
-  const hours = Math.floor((totalSeconds % 86400) / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
 
-  return `${days}d ${hours}h ${minutes}m ${seconds}s`
+  return `${days}d ${hours}h ${minutes}m ${seconds}s`;
 }
 
 export default function EventViewerExperience({ event, locale }: Props) {
-  const playerRouteId = (event as any)?.streamRouteId || (event as any)?.muxLiveStreamId || (event as any)?.streamId || event.id
-  const [now, setNow] = useState(Date.now())
-  const [isReminded, setIsReminded] = useState(false)
-  const [progress, setProgress] = useState(18)
-  const [quality, setQuality] = useState<'Auto' | '1080p' | '720p' | '480p'>('Auto')
-  const [speed, setSpeed] = useState<'1x' | '1.25x' | '1.5x' | '2x'>('1x')
-  const [captions, setCaptions] = useState(false)
-  const [reactions, setReactions] = useState(VIEWER_DEFAULT_REACTIONS)
+  const playerRouteId =
+    (event as any)?.streamRouteId ||
+    (event as any)?.muxLiveStreamId ||
+    (event as any)?.streamId ||
+    event.id;
+  const [now, setNow] = useState(Date.now());
+  const [isReminded, setIsReminded] = useState(false);
+  const [progress, setProgress] = useState(18);
+  const [quality, setQuality] = useState<'Auto' | '1080p' | '720p' | '480p'>('Auto');
+  const [speed, setSpeed] = useState<'1x' | '1.25x' | '1.5x' | '2x'>('1x');
+  const [captions, setCaptions] = useState(false);
+  const [reactions, setReactions] = useState(VIEWER_DEFAULT_REACTIONS);
 
-  const startTimestamp = useMemo(() => new Date(event.startAt).getTime(), [event.startAt])
-  const startsIn = startTimestamp - now
-  const isUpcoming = startsIn > 0
+  const startTimestamp = useMemo(() => new Date(event.startAt).getTime(), [event.startAt]);
+  const startsIn = startTimestamp - now;
+  const isUpcoming = startsIn > 0;
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
-      const rawReminders = localStorage.getItem('murikaReminders')
-      const reminders = rawReminders ? JSON.parse(rawReminders) : []
-      const reminderList = Array.isArray(reminders) ? reminders : []
-      setIsReminded(reminderList.includes(event.id))
+      const rawReminders = localStorage.getItem('murikaReminders');
+      const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+      const reminderList = Array.isArray(reminders) ? reminders : [];
+      setIsReminded(reminderList.includes(event.id));
 
-      const rawProgress = localStorage.getItem('murikaWatchProgress')
-      const progressObj = rawProgress ? JSON.parse(rawProgress) : {}
-      const value = Number(progressObj?.[event.id])
+      const rawProgress = localStorage.getItem('murikaWatchProgress');
+      const progressObj = rawProgress ? JSON.parse(rawProgress) : {};
+      const value = Number(progressObj?.[event.id]);
       if (!Number.isNaN(value) && value > 0) {
-        setProgress(Math.min(100, Math.max(0, value)))
+        setProgress(Math.min(100, Math.max(0, value)));
       }
     } catch {
-      setIsReminded(false)
+      setIsReminded(false);
     }
-  }, [event.id])
+  }, [event.id]);
 
   const toggleReminder = () => {
     try {
-      const rawReminders = localStorage.getItem('murikaReminders')
-      const reminders = rawReminders ? JSON.parse(rawReminders) : []
-      const list = Array.isArray(reminders) ? reminders : []
-      const next = list.includes(event.id) ? list.filter((id: string) => id !== event.id) : [...list, event.id]
-      localStorage.setItem('murikaReminders', JSON.stringify(next))
-      setIsReminded(next.includes(event.id))
+      const rawReminders = localStorage.getItem('murikaReminders');
+      const reminders = rawReminders ? JSON.parse(rawReminders) : [];
+      const list = Array.isArray(reminders) ? reminders : [];
+      const next = list.includes(event.id)
+        ? list.filter((id: string) => id !== event.id)
+        : [...list, event.id];
+      localStorage.setItem('murikaReminders', JSON.stringify(next));
+      setIsReminded(next.includes(event.id));
     } catch {
       // Non-blocking fallback.
     }
-  }
+  };
 
   const updateProgress = (value: number) => {
-    const next = Math.min(100, Math.max(0, value))
-    setProgress(next)
+    const next = Math.min(100, Math.max(0, value));
+    setProgress(next);
 
     try {
-      const rawProgress = localStorage.getItem('murikaWatchProgress')
-      const progressObj = rawProgress ? JSON.parse(rawProgress) : {}
-      localStorage.setItem('murikaWatchProgress', JSON.stringify({ ...progressObj, [event.id]: next }))
+      const rawProgress = localStorage.getItem('murikaWatchProgress');
+      const progressObj = rawProgress ? JSON.parse(rawProgress) : {};
+      localStorage.setItem(
+        'murikaWatchProgress',
+        JSON.stringify({ ...progressObj, [event.id]: next })
+      );
     } catch {
       // Non-blocking fallback.
     }
-  }
+  };
 
   const calendarGoogleUrl = useMemo(() => {
     // Validate and create safe date values
-    let start: Date
-    let end: Date
-    
+    let start: Date;
+    let end: Date;
+
     if (event.startAt) {
-      start = new Date(event.startAt)
+      start = new Date(event.startAt);
       // Check if the date is valid
       if (isNaN(start.getTime())) {
         // Fallback to current time + 1 hour if startAt is invalid
-        start = new Date(Date.now() + 60 * 60 * 1000)
+        start = new Date(Date.now() + 60 * 60 * 1000);
       }
     } else {
       // Fallback to current time + 1 hour if no startAt
-      start = new Date(Date.now() + 60 * 60 * 1000)
-    }
-    
-    // Set end time to 2 hours after start
-    end = new Date(start.getTime() + 2 * 60 * 60 * 1000)
-    
-    const format = (d: Date) => {
-      if (isNaN(d.getTime())) return ''
-      return d.toISOString().replace(/[-:]|\.\d{3}/g, '')
+      start = new Date(Date.now() + 60 * 60 * 1000);
     }
 
-    const formattedStart = format(start)
-    const formattedEnd = format(end)
-    
+    // Set end time to 2 hours after start
+    end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+
+    const format = (d: Date) => {
+      if (isNaN(d.getTime())) return '';
+      return d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+    };
+
+    const formattedStart = format(start);
+    const formattedEnd = format(end);
+
     // Only return URL if we have valid formatted dates
     if (!formattedStart || !formattedEnd) {
-      return '#'
+      return '#';
     }
 
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title || 'Event')}&dates=${formattedStart}/${formattedEnd}&details=${encodeURIComponent(`Watch ${event.artist || 'Artist'} live on Murika`)}&location=${encodeURIComponent(event.venue || 'Online')}`
-  }, [event.title, event.artist, event.venue, event.startAt])
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title || 'Event')}&dates=${formattedStart}/${formattedEnd}&details=${encodeURIComponent(`Watch ${event.artist || 'Artist'} Live Now`)}&location=${encodeURIComponent(event.venue || 'Online')}`;
+  }, [event.title, event.artist, event.venue, event.startAt]);
 
   return (
     <section className="relative z-10 mx-auto mt-8 w-full max-w-7xl px-4 md:px-8 xl:px-10">
@@ -232,5 +241,5 @@ export default function EventViewerExperience({ event, locale }: Props) {
         </div>
       </div> */}
     </section>
-  )
+  );
 }
