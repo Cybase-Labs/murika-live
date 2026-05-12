@@ -1,21 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Modal from './ui/Modal';
 import { useTranslations } from 'next-intl';
-import { BaseInput, BaseTextArea, PhoneInputWithCountry } from './ProfileSteps/FormComponents';
-import { getProfessionalTitles, getProfileCategories } from '@/services/profile';
-import { validateUsername, validatePhone, normalizePhone, isValidPhone } from '@/services/profile';
-import { useDebounce } from '@/hooks/useDebounce';
-import { updateProfile } from '@/services/profile';
-import { getAuthUserById, updateAuthUserById } from '@/services/auth';
+import { BaseInput, BaseTextArea } from './ProfileSteps/FormComponents';
 import {
-    Save,
-    X,
-    Loader2,
+    getCurrentUserProfile,
+    isValidPhone,
+    normalizePhone,
+    updateProfile,
+    validatePhone,
+    validateUsername,
+} from '@/services/profile';
+import { getAuthUserById, updateAuthUserById } from '@/services/auth';
+import { useDebounce } from '@/hooks/useDebounce';
+import {
     CheckCircle2,
-    UserCircle,
+    Loader2,
     Mail,
     Phone,
+    Save,
     ShieldCheck,
+    UserCircle,
+    X,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -28,6 +33,16 @@ interface AccountModalProps {
     isNormalUser?: boolean;
     onProfileUpdate?: (data: any) => void;
 }
+
+const unwrapProfile = (response: any) => {
+    const responseData = response?.data ?? response;
+
+    if (responseData?.data && (responseData.data.id || responseData.data.username)) {
+        return responseData.data;
+    }
+
+    return responseData || null;
+};
 
 const unwrapUser = (response: any) => {
     const responseData = response?.data ?? response;
@@ -44,13 +59,11 @@ const unwrapUser = (response: any) => {
 
     if (
         responseData?.data &&
-        (
-            responseData.data.email ||
+        (responseData.data.email ||
             responseData.data.firstName ||
             responseData.data.lastName ||
             responseData.data.phone ||
-            responseData.data.id
-        )
+            responseData.data.id)
     ) {
         return responseData.data;
     }
@@ -58,32 +71,16 @@ const unwrapUser = (response: any) => {
     return responseData?.data || responseData || {};
 };
 
-const cleanPhone = (value: string) => {
-    return value.replace(/[\s\-()]/g, '').trim();
-};
+const cleanPhone = (value: string) => value.replace(/[\s\-()]/g, '').trim();
 
 const normalizePhoneForApi = (value: string) => {
     let cleaned = cleanPhone(value);
 
-    if (cleaned.startsWith('00')) {
-        cleaned = `+${cleaned.slice(2)}`;
-    }
-
-    if (/^07\d{8}$/.test(cleaned)) {
-        return `+250${cleaned.slice(1)}`;
-    }
-
-    if (/^7\d{8}$/.test(cleaned)) {
-        return `+250${cleaned}`;
-    }
-
-    if (/^2507\d{8}$/.test(cleaned)) {
-        return `+${cleaned}`;
-    }
-
-    if (/^\+2507\d{8}$/.test(cleaned)) {
-        return cleaned;
-    }
+    if (cleaned.startsWith('00')) cleaned = `+${cleaned.slice(2)}`;
+    if (/^07\d{8}$/.test(cleaned)) return `+250${cleaned.slice(1)}`;
+    if (/^7\d{8}$/.test(cleaned)) return `+250${cleaned}`;
+    if (/^2507\d{8}$/.test(cleaned)) return `+${cleaned}`;
+    if (/^\+2507\d{8}$/.test(cleaned)) return cleaned;
 
     return cleaned;
 };
@@ -123,8 +120,21 @@ const getStoredNormalUserFallback = () => {
             localStorage.getItem('signupLastName') ||
             sessionStorage.getItem('signupLastName') ||
             '',
-        role: ((localStorage.getItem('userRole') || 'USER') as 'ADMIN' | 'USER' | 'MODERATOR'),
+        role: (localStorage.getItem('userRole') || 'USER') as
+            | 'ADMIN'
+            | 'USER'
+            | 'MODERATOR',
     };
+};
+
+const formatUserType = (value?: string) => {
+    if (!value) return 'Profile';
+
+    return value
+        .toLowerCase()
+        .split('_')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ');
 };
 
 const AccountModal: React.FC<AccountModalProps> = ({
@@ -144,13 +154,10 @@ const AccountModal: React.FC<AccountModalProps> = ({
         email: '',
         official_name: '',
         stage_name: '',
-        title: '',
         short_bio: '',
         phone: '',
-        location: '',
         company_name: '',
         company_website: '',
-        category: '',
     });
 
     const [normalForm, setNormalForm] = useState({
@@ -165,18 +172,31 @@ const AccountModal: React.FC<AccountModalProps> = ({
     const [normalSaving, setNormalSaving] = useState(false);
     const [normalSuccess, setNormalSuccess] = useState<string | null>(null);
 
-    const [tab, setTab] = useState('basic');
-    const [titleOptions, setTitleOptions] = useState<{ id: string; title_name: string }[]>([]);
-    const [categoryOptions, setCategoryOptions] = useState<import('@/services/profile').ProfileCategory[]>([]);
-    const [titleSearch, setTitleSearch] = useState('');
-    const [categorySearch, setCategorySearch] = useState('');
-    const [isLoadingTitles, setIsLoadingTitles] = useState(false);
-    const [isLoadingCategories, setIsLoadingCategories] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [touched, setTouched] = useState<Record<string, boolean>>({});
     const [validatingFields, setValidatingFields] = useState<Record<string, boolean>>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const {
+        data: freshProfile,
+        isFetching: isFetchingProfile,
+        refetch: refetchProfile,
+    } = useQuery({
+        queryKey: ['accountProfile', 'me'],
+        queryFn: async () => unwrapProfile(await getCurrentUserProfile()),
+        enabled: isOpen && !isNormalUser,
+        initialData: profile || undefined,
+        staleTime: 0,
+        gcTime: 1000 * 60 * 5,
+        retry: false,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: false,
+    });
+
+    const currentProfile = freshProfile || profile;
+    const effectiveUserType = currentProfile?.user_type || userType;
+    const isCompanyProfile =
+        effectiveUserType === 'CLIENT' || effectiveUserType === 'CREATIVE_SUPPORTER_COMPANY';
 
     const {
         data: normalUser,
@@ -193,6 +213,20 @@ const AccountModal: React.FC<AccountModalProps> = ({
         staleTime: 1000 * 60 * 2,
         retry: false,
     });
+
+    const debouncedUsername = useDebounce(form.username, 800);
+    const debouncedPhone = useDebounce(form.phone, 800);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        setError(null);
+        setErrors({});
+
+        if (!isNormalUser) {
+            void refetchProfile();
+        }
+    }, [isOpen, isNormalUser, refetchProfile]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -217,52 +251,19 @@ const AccountModal: React.FC<AccountModalProps> = ({
             return;
         }
 
-        if (!isNormalUser && profile) {
+        if (currentProfile) {
             setForm({
-                username: profile.username || '',
-                email: profile.email || '',
-                official_name: profile.official_name || '',
-                stage_name: profile.stage_name || '',
-                title: Array.isArray(profile.title) ? profile.title[0] || '' : profile.title || '',
-                short_bio: profile.short_bio || '',
-                phone: profile.phone || '',
-                location: profile.location || '',
-                company_name: profile.company_name || '',
-                company_website: profile.company_website || '',
-                category: profile.category || '',
+                username: currentProfile.username || '',
+                email: currentProfile.email || '',
+                official_name: currentProfile.official_name || '',
+                stage_name: currentProfile.stage_name || '',
+                short_bio: currentProfile.short_bio || '',
+                phone: currentProfile.phone || '',
+                company_name: currentProfile.company_name || '',
+                company_website: currentProfile.company_website || '',
             });
         }
-    }, [isOpen, isNormalUser, normalUser, profile]);
-
-    useEffect(() => {
-        if (userType === 'CREATIVE_ARTIST' || userType === 'CREATIVE_HUB') {
-            setIsLoadingTitles(true);
-            getProfessionalTitles(titleSearch, true)
-                .then((res) => {
-                    setTitleOptions(res.data || []);
-                })
-                .finally(() => setIsLoadingTitles(false));
-        }
-    }, [userType, titleSearch]);
-
-    useEffect(() => {
-        if (userType === 'CREATIVE_SUPPORTER_COMPANY' || userType === 'CLIENT') {
-            setIsLoadingCategories(true);
-
-            if (profile?.id) {
-                getProfileCategories(profile.id)
-                    .then((res) => {
-                        setCategoryOptions(Array.isArray(res.data) ? res.data : []);
-                    })
-                    .finally(() => setIsLoadingCategories(false));
-            } else {
-                setIsLoadingCategories(false);
-            }
-        }
-    }, [userType, profile?.id, categorySearch]);
-
-    const debouncedUsername = useDebounce(form.username, 800);
-    const debouncedPhone = useDebounce(form.phone, 800);
+    }, [isOpen, isNormalUser, normalUser, currentProfile]);
 
     const validateFieldSync = (field: string, value: string): string | undefined => {
         switch (field) {
@@ -274,16 +275,15 @@ const AccountModal: React.FC<AccountModalProps> = ({
                 }
                 return undefined;
 
-            case 'phone':
+            case 'phone': {
                 if (!value.trim()) return undefined;
                 const cleanedPhone = value.replace(/\s|-|\(|\)/g, '');
                 if (!isValidPhone(cleanedPhone)) return 'Please enter a valid phone number';
                 return undefined;
+            }
 
-            case 'title':
-                if ((userType === 'CREATIVE_ARTIST' || userType === 'CREATIVE_HUB') && !value.trim()) {
-                    return 'Professional title is required';
-                }
+            case 'official_name':
+                if (!value.trim()) return 'Official name is required';
                 return undefined;
 
             default:
@@ -291,16 +291,121 @@ const AccountModal: React.FC<AccountModalProps> = ({
         }
     };
 
+    const handleChange = (
+        event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    ) => {
+        const { name, value } = event.target;
+
+        setForm((previous) => ({ ...previous, [name]: value }));
+
+        const fieldError = validateFieldSync(name, value);
+        setErrors((previous) => ({ ...previous, [name]: fieldError || '' }));
+    };
+
+    useEffect(() => {
+        const username = debouncedUsername?.trim().toLowerCase();
+
+        if (!username || username === currentProfile?.username || errors.username) return;
+
+        let isCancelled = false;
+
+        setValidatingFields((previous) => ({ ...previous, username: true }));
+
+        validateUsername(username)
+            .then((response) => {
+                if (isCancelled) return;
+
+                if (response.data?.available === false) {
+                    setErrors((previous) => ({ ...previous, username: 'Username is already taken' }));
+                }
+            })
+            .catch(() => { })
+            .finally(() => {
+                if (!isCancelled) {
+                    setValidatingFields((previous) => ({ ...previous, username: false }));
+                }
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [debouncedUsername, currentProfile?.username, errors.username]);
+
+    useEffect(() => {
+        const phone = debouncedPhone?.trim();
+
+        if (!phone || errors.phone) return;
+
+        const cleanedPhone = phone.replace(/\s|-|\(|\)/g, '');
+
+        if (
+            !isValidPhone(cleanedPhone) ||
+            normalizePhone(cleanedPhone) === normalizePhone(currentProfile?.phone ?? '')
+        ) {
+            return;
+        }
+
+        let isCancelled = false;
+
+        setValidatingFields((previous) => ({ ...previous, phone: true }));
+
+        validatePhone(cleanedPhone)
+            .then((response) => {
+                if (isCancelled) return;
+
+                if (response.data?.available === false) {
+                    setErrors((previous) => ({
+                        ...previous,
+                        phone: 'This phone number is already registered',
+                    }));
+                }
+            })
+            .catch(() => { })
+            .finally(() => {
+                if (!isCancelled) {
+                    setValidatingFields((previous) => ({ ...previous, phone: false }));
+                }
+            });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [debouncedPhone, currentProfile?.phone, errors.phone]);
+
+    const hasChanges = useMemo(() => {
+        if (!currentProfile) return false;
+
+        const normalize = (value: any): string => {
+            if (value === null || value === undefined) return '';
+            if (Array.isArray(value)) return value.filter(Boolean).join(',').trim();
+            return String(value).trim();
+        };
+
+        const fields: (keyof typeof form)[] = [
+            'username',
+            'email',
+            'official_name',
+            'stage_name',
+            'short_bio',
+            'phone',
+            'company_name',
+            'company_website',
+        ];
+
+        return fields.some((field) => normalize(form[field]) !== normalize(currentProfile[field]));
+    }, [form, currentProfile]);
+
+    const requiredFields: (keyof typeof form)[] = ['username', 'official_name'];
+
+    const isFormValid =
+        requiredFields.every((field) => form[field]?.toString().trim() && !errors[field]) &&
+        Object.values(validatingFields).every((value) => !value);
+
     const validateNormalForm = () => {
         const nextErrors: Record<string, string> = {};
 
-        if (!normalForm.firstName.trim()) {
-            nextErrors.firstName = 'First name is required';
-        }
-
-        if (!normalForm.lastName.trim()) {
-            nextErrors.lastName = 'Last name is required';
-        }
+        if (!normalForm.firstName.trim()) nextErrors.firstName = 'First name is required';
+        if (!normalForm.lastName.trim()) nextErrors.lastName = 'Last name is required';
 
         if (!normalForm.email.trim()) {
             nextErrors.email = 'Email is required';
@@ -319,11 +424,11 @@ const AccountModal: React.FC<AccountModalProps> = ({
     };
 
     const handleNormalChange = (field: keyof typeof normalForm, value: string) => {
-        setNormalForm((prev) => ({ ...prev, [field]: value }));
+        setNormalForm((previous) => ({ ...previous, [field]: value }));
         setNormalSuccess(null);
 
         if (normalErrors[field]) {
-            setNormalErrors((prev) => ({ ...prev, [field]: '' }));
+            setNormalErrors((previous) => ({ ...previous, [field]: '' }));
         }
     };
 
@@ -352,24 +457,18 @@ const AccountModal: React.FC<AccountModalProps> = ({
 
             localStorage.setItem('userEmail', payload.email);
             sessionStorage.setItem('userEmail', payload.email);
-
             localStorage.setItem('signupFirstName', payload.firstName);
             sessionStorage.setItem('signupFirstName', payload.firstName);
-
             localStorage.setItem('signupLastName', payload.lastName);
             sessionStorage.setItem('signupLastName', payload.lastName);
-
             localStorage.setItem('signupName', `${payload.firstName} ${payload.lastName}`.trim());
             sessionStorage.setItem('signupName', `${payload.firstName} ${payload.lastName}`.trim());
-
             localStorage.setItem('signupPhone', payload.phone);
             sessionStorage.setItem('signupPhone', payload.phone);
 
             await queryClient.invalidateQueries({ queryKey: ['authUser', userId] });
 
-            if (onProfileUpdate) {
-                onProfileUpdate(response?.data || payload);
-            }
+            if (onProfileUpdate) onProfileUpdate(response?.data || payload);
 
             setNormalForm(payload);
             setNormalSuccess('Account updated successfully.');
@@ -387,126 +486,9 @@ const AccountModal: React.FC<AccountModalProps> = ({
         }
     };
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-
-        setForm((prev) => ({ ...prev, [name]: value }));
-        setTouched((prev) => ({ ...prev, [name]: true }));
-
-        const fieldError = validateFieldSync(name, value);
-        setErrors((prev) => ({ ...prev, [name]: fieldError || '' }));
-    };
-
-    useEffect(() => {
-        const username = debouncedUsername?.trim().toLowerCase();
-
-        if (!username || username === profile?.username || errors.username) return;
-
-        let isCancelled = false;
-
-        setValidatingFields((prev) => ({ ...prev, username: true }));
-
-        validateUsername(username)
-            .then((response) => {
-                if (isCancelled) return;
-
-                if (response.data?.available === false) {
-                    setErrors((prev) => ({ ...prev, username: 'Username is already taken' }));
-                }
-            })
-            .catch(() => { })
-            .finally(() => {
-                if (!isCancelled) {
-                    setValidatingFields((prev) => ({ ...prev, username: false }));
-                }
-            });
-
-        return () => {
-            isCancelled = true;
-        };
-    }, [debouncedUsername, profile?.username, errors.username]);
-
-    useEffect(() => {
-        const phone = debouncedPhone?.trim();
-
-        if (!phone || errors.phone) return;
-
-        const cleanedPhone = phone.replace(/\s|-|\(|\)/g, '');
-
-        if (!isValidPhone(cleanedPhone) || normalizePhone(cleanedPhone) === normalizePhone(profile?.phone ?? '')) {
-            return;
-        }
-
-        let isCancelled = false;
-
-        setValidatingFields((prev) => ({ ...prev, phone: true }));
-
-        validatePhone(cleanedPhone)
-            .then((response) => {
-                if (isCancelled) return;
-
-                if (response.data?.available === false) {
-                    setErrors((prev) => ({ ...prev, phone: 'This phone number is already registered' }));
-                }
-            })
-            .catch(() => { })
-            .finally(() => {
-                if (!isCancelled) {
-                    setValidatingFields((prev) => ({ ...prev, phone: false }));
-                }
-            });
-
-        return () => {
-            isCancelled = true;
-        };
-    }, [debouncedPhone, profile?.phone, errors.phone]);
-
-    const hasChanges = React.useMemo(() => {
-        if (!profile) return false;
-
-        const normalize = (value: any): string => {
-            if (value === null || value === undefined) return '';
-
-            if (Array.isArray(value)) {
-                return value.filter(Boolean).join(',').trim();
-            }
-
-            return String(value).trim();
-        };
-
-        const fields: (keyof typeof form)[] = [
-            'username',
-            'email',
-            'official_name',
-            'stage_name',
-            'title',
-            'short_bio',
-            'phone',
-            'location',
-            'company_name',
-            'company_website',
-            'category',
-        ];
-
-        return fields.some((field) => normalize(form[field]) !== normalize(profile[field]));
-    }, [form, profile]);
-
-    const requiredFields = ['username', 'official_name'];
-
-    if (userType === 'CREATIVE_ARTIST' || userType === 'CREATIVE_HUB') {
-        requiredFields.push('title');
-    }
-
-    if (userType === 'CLIENT' || userType === 'CREATIVE_SUPPORTER_COMPANY') {
-        requiredFields.push('company_name', 'company_website');
-    }
-
-    const isFormValid =
-        (requiredFields as (keyof typeof form)[]).every(
-            (field) => form[field]?.toString().trim() && !errors[field]
-        ) && Object.values(validatingFields).every((v) => !v);
-
     const handleSave = async () => {
+        if (!currentProfile?.id) return;
+
         setSaving(true);
         setError(null);
 
@@ -516,46 +498,34 @@ const AccountModal: React.FC<AccountModalProps> = ({
                 stage_name: form.stage_name?.trim() || undefined,
                 short_bio: form.short_bio?.trim() || undefined,
                 phone: form.phone?.trim() ? normalizePhone(form.phone) : undefined,
-                location: form.location?.trim() || undefined,
             };
 
-            if ((userType === 'CREATIVE_ARTIST' || userType === 'CREATIVE_HUB') && form.title) {
-                payload.title = Array.isArray(form.title) ? form.title : [form.title];
+            if (isCompanyProfile) {
+                payload.company_name = form.company_name?.trim() || undefined;
+                payload.company_website = form.company_website?.trim() || undefined;
             }
 
-            if (
-                userType === 'CLIENT' ||
-                profile?.user_type === 'CLIENT' ||
-                userType === 'CREATIVE_SUPPORTER_COMPANY' ||
-                profile?.user_type === 'CREATIVE_SUPPORTER_COMPANY'
-            ) {
-                payload.company_name = form.company_name?.trim();
-                payload.company_website = form.company_website?.trim();
-            }
-
-            if (form.username && form.username !== profile?.username) {
+            if (form.username && form.username !== currentProfile?.username) {
                 payload.username = form.username.trim();
             }
 
-            if (form.email && form.email !== profile?.email) {
+            if (form.email && form.email !== currentProfile?.email) {
                 payload.email = form.email.trim();
             }
 
-            const response = await updateProfile(profile.id, payload);
+            const response = await updateProfile(currentProfile.id, payload);
 
+            await queryClient.invalidateQueries({ queryKey: ['accountProfile', 'me'] });
             await queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
             await queryClient.invalidateQueries({ queryKey: ['profileCompleteness'] });
 
-            if (onProfileUpdate) {
-                onProfileUpdate(response.data || payload);
-            }
+            if (onProfileUpdate) onProfileUpdate(response.data || payload);
 
             setSaving(false);
             onClose();
         } catch (err: any) {
             setSaving(false);
-            const errorMessage = err?.response?.data?.message || err?.message || 'Failed to update profile';
-            setError(errorMessage);
+            setError(err?.response?.data?.message || err?.message || 'Failed to update profile');
             console.error('Profile update error:', err);
         }
     };
@@ -566,7 +536,7 @@ const AccountModal: React.FC<AccountModalProps> = ({
         return (
             <Modal isOpen={isOpen} onClose={onClose} title="Account Settings" size="xl">
                 <div className="space-y-6">
-                    <div className="relative overflow-hidden rounded-2xl border border-[#f71849]/15 bg-gradient-to-br from-[#fff5f7] via-white to-[#fff9f1] p-5">
+                    <div className="relative overflow-hidden rounded-2xl  p-5">
                         <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#f71849]/10 blur-2xl" />
                         <div className="absolute -bottom-12 left-10 h-32 w-32 rounded-full bg-[#f98d21]/10 blur-2xl" />
 
@@ -589,88 +559,76 @@ const AccountModal: React.FC<AccountModalProps> = ({
                                     </span>
                                 </div>
 
-                                <p className="mt-1 text-sm text-gray-600">
-                                    Manage your account details, contact information, and browsing identity.
-                                </p>
+                                <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-600">
+                                    {normalForm.email ? (
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Mail className="h-4 w-4 text-gray-400" />
+                                            {normalForm.email}
+                                        </span>
+                                    ) : null}
 
-                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                                    <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2 text-sm text-gray-700 ring-1 ring-gray-100">
-                                        <Mail className="h-4 w-4 text-[#f71849]" />
-                                        <span className="truncate">{normalForm.email || 'No email added'}</span>
-                                    </div>
-
-                                    <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2 text-sm text-gray-700 ring-1 ring-gray-100">
-                                        <Phone className="h-4 w-4 text-[#f98d21]" />
-                                        <span className="truncate">{normalForm.phone || 'No phone added'}</span>
-                                    </div>
+                                    {normalForm.phone ? (
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Phone className="h-4 w-4 text-gray-400" />
+                                            {normalForm.phone}
+                                        </span>
+                                    ) : null}
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     {normalUserLoading ? (
-                        <div className="flex items-center justify-center rounded-2xl border border-gray-100 bg-gray-50 py-12">
-                            <Loader2 className="h-6 w-6 animate-spin text-[#f71849]" />
+                        <div className="flex items-center justify-center rounded-2xl border border-gray-100 bg-gray-50 py-8 text-gray-500">
+                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                            Loading account information...
                         </div>
                     ) : (
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
-                                <BaseInput
-                                    label="First Name *"
-                                    name="firstName"
-                                    value={normalForm.firstName}
-                                    onChange={(e: any) => handleNormalChange('firstName', e.target.value)}
-                                    placeholder="Enter your first name"
-                                />
-                                {normalErrors.firstName && (
-                                    <p className="mt-1 text-xs text-red-600">{normalErrors.firstName}</p>
-                                )}
-                            </div>
+                            <BaseInput
+                                label="First name"
+                                name="firstName"
+                                value={normalForm.firstName}
+                                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                                    handleNormalChange('firstName', event.target.value)
+                                }
+                                placeholder="First name"
+                                error={normalErrors.firstName}
+                            />
 
-                            <div>
-                                <BaseInput
-                                    label="Last Name *"
-                                    name="lastName"
-                                    value={normalForm.lastName}
-                                    onChange={(e: any) => handleNormalChange('lastName', e.target.value)}
-                                    placeholder="Enter your last name"
-                                />
-                                {normalErrors.lastName && (
-                                    <p className="mt-1 text-xs text-red-600">{normalErrors.lastName}</p>
-                                )}
-                            </div>
+                            <BaseInput
+                                label="Last name"
+                                name="lastName"
+                                value={normalForm.lastName}
+                                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                                    handleNormalChange('lastName', event.target.value)
+                                }
+                                placeholder="Last name"
+                                error={normalErrors.lastName}
+                            />
 
-                            <div className="sm:col-span-2">
-                                <BaseInput
-                                    label="Email Address *"
-                                    name="email"
-                                    type="email"
-                                    value={normalForm.email}
-                                    onChange={(e: any) => handleNormalChange('email', e.target.value)}
-                                    placeholder="user@example.com"
-                                />
-                                {normalErrors.email && (
-                                    <p className="mt-1 text-xs text-red-600">{normalErrors.email}</p>
-                                )}
-                            </div>
+                            <BaseInput
+                                label="Email"
+                                name="email"
+                                type="email"
+                                value={normalForm.email}
+                                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                                    handleNormalChange('email', event.target.value)
+                                }
+                                placeholder="you@example.com"
+                                error={normalErrors.email}
+                            />
 
-                            <div className="sm:col-span-2">
-                                <BaseInput
-                                    label="Phone Number *"
-                                    name="phone"
-                                    value={normalForm.phone}
-                                    onChange={(e: any) => handleNormalChange('phone', e.target.value)}
-                                    onBlur={() => {
-                                        if (normalForm.phone.trim()) {
-                                            handleNormalChange('phone', normalizePhoneForApi(normalForm.phone));
-                                        }
-                                    }}
-                                    placeholder="Phone number e.g. +250788123456 or 0788123456"
-                                />
-                                {normalErrors.phone && (
-                                    <p className="mt-1 text-xs text-red-600">{normalErrors.phone}</p>
-                                )}
-                            </div>
+                            <BaseInput
+                                label="Phone number"
+                                name="phone"
+                                value={normalForm.phone}
+                                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                                    handleNormalChange('phone', event.target.value)
+                                }
+                                placeholder="+250788123456"
+                                error={normalErrors.phone}
+                            />
 
                             <div className="sm:col-span-2">
                                 <BaseInput
@@ -685,18 +643,18 @@ const AccountModal: React.FC<AccountModalProps> = ({
                         </div>
                     )}
 
-                    {normalErrors.form && (
+                    {normalErrors.form ? (
                         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                             {normalErrors.form}
                         </div>
-                    )}
+                    ) : null}
 
-                    {normalSuccess && (
+                    {normalSuccess ? (
                         <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
                             <CheckCircle2 className="h-4 w-4" />
                             {normalSuccess}
                         </div>
-                    )}
+                    ) : null}
 
                     <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
                         <button
@@ -731,177 +689,171 @@ const AccountModal: React.FC<AccountModalProps> = ({
         );
     }
 
-    const tabs = [
-        { key: 'basic', label: 'Basic Info' },
-        { key: 'professional', label: 'Professional Info' },
-        { key: 'contact', label: 'Contact Info' },
-    ];
-
-    if (userType === 'CLIENT' || userType === 'CREATIVE_SUPPORTER_COMPANY') {
-        tabs.push({ key: 'company', label: 'Company Info' });
-    }
-
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={t('updateAccountInfo')} size="xl">
-            <div className="p-2">
-                <div className="mb-6 flex gap-2 border-b border-gray-200">
-                    {tabs.map((tabObj) => (
-                        <button
-                            key={tabObj.key}
-                            className={`border-b-2 px-4 py-2.5 font-semibold transition-all ${tab === tabObj.key
-                                ? 'border-[#d81440] text-[#d81440]'
-                                : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
-                                }`}
-                            onClick={() => setTab(tabObj.key)}
-                        >
-                            {tabObj.label}
-                        </button>
-                    ))}
-                </div>
+        <Modal isOpen={isOpen} onClose={onClose} title="Account Settings" size="xl">
+            <div className="space-y-6 p-1">
+                {/* <div className="relative overflow-hidden rounded-2xl border border-[#f71849]/15 bg-gradient-to-br from-[#fff5f7] via-white to-[#fff9f1] p-5">
+                    <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#f71849]/10 blur-2xl" />
+                    <div className="absolute -bottom-12 left-10 h-32 w-32 rounded-full bg-[#f98d21]/10 blur-2xl" />
 
-                {tab === 'basic' && (
-                    <div className="space-y-4">
-                        <BaseInput
-                            label="Username *"
-                            name="username"
-                            value={form.username}
-                            onChange={handleChange}
-                            onBlur={() => setTouched((prev) => ({ ...prev, username: true }))}
-                            placeholder="Enter your username"
-                            error={errors.username}
-                            touched={touched.username}
-                            isValidating={validatingFields.username}
-                        />
+                    <div className="relative flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-xl font-bold text-[#3B424E]">
+                                    {form.official_name || form.stage_name || 'Your profile'}
+                                </h3>
 
-                        <BaseInput
-                            label="Email Address *"
-                            name="email"
-                            type="email"
-                            value={form.email}
-                            onChange={handleChange}
-                            placeholder="Enter your email"
-                            disabled
-                        />
+                                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#f71849] ring-1 ring-[#f71849]/20">
+                                    {formatUserType(effectiveUserType)}
+                                </span>
+                            </div>
 
-                        <BaseInput
-                            label="Full Name *"
-                            name="official_name"
-                            value={form.official_name}
-                            onChange={handleChange}
-                            placeholder="Enter your full name"
-                        />
+                            <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-600">
+                                {form.email ? (
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <Mail className="h-4 w-4 text-gray-400" />
+                                        {form.email}
+                                    </span>
+                                ) : null}
+
+                                {form.phone ? (
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <Phone className="h-4 w-4 text-gray-400" />
+                                        {form.phone}
+                                    </span>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        {isFetchingProfile ? (
+                            <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-gray-500 shadow-sm">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Syncing
+                            </span>
+                        ) : null}
                     </div>
-                )}
+                </div> */}
 
-                {tab === 'professional' && (
-                    <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <BaseInput
+                        label="Username"
+                        name="username"
+                        value={form.username}
+                        onChange={handleChange}
+                        placeholder="username"
+                        error={errors.username}
+                    />
+
+                    <BaseInput
+                        label="Email"
+                        name="email"
+                        type="email"
+                        value={form.email}
+                        onChange={handleChange}
+                        placeholder="you@example.com"
+                    />
+
+                    <BaseInput
+                        label="Official name"
+                        name="official_name"
+                        value={form.official_name}
+                        onChange={handleChange}
+                        placeholder="Official name"
+                        error={errors.official_name}
+                    />
+
+                    {effectiveUserType !== 'CLIENT' ? (
                         <BaseInput
-                            label="Stage Name / Professional Name"
+                            label="Stage name"
                             name="stage_name"
                             value={form.stage_name}
                             onChange={handleChange}
-                            placeholder="How you want to be known professionally"
+                            placeholder="Stage name"
                         />
+                    ) : null}
 
+                    <BaseInput
+                        label="Phone number"
+                        name="phone"
+                        value={form.phone}
+                        onChange={handleChange}
+                        placeholder="+250788123456"
+                        error={errors.phone}
+                    />
+
+                    {isCompanyProfile ? (
+                        <>
+                            <BaseInput
+                                label="Company name"
+                                name="company_name"
+                                value={form.company_name}
+                                onChange={handleChange}
+                                placeholder="Company name"
+                            />
+
+                            <BaseInput
+                                label="Company website"
+                                name="company_website"
+                                value={form.company_website}
+                                onChange={handleChange}
+                                placeholder="https://example.com"
+                            />
+                        </>
+                    ) : null}
+
+                    <div className="sm:col-span-2">
                         <BaseTextArea
-                            label="Professional Bio"
+                            label="Short bio"
                             name="short_bio"
                             value={form.short_bio}
                             onChange={handleChange}
-                            placeholder="Tell us about yourself and your creative work"
+                            placeholder="Tell people about you"
+                            rows={4}
                         />
                     </div>
-                )}
+                </div>
 
-                {tab === 'contact' && (
-                    <div className="space-y-4">
-                        <PhoneInputWithCountry
-                            label="Phone Number"
-                            value={form.phone}
-                            onChange={(value) => {
-                                setForm((prev) => ({ ...prev, phone: value }));
-                                setTouched((prev) => ({ ...prev, phone: true }));
-                                const fieldError = validateFieldSync('phone', value);
-                                setErrors((prev) => ({ ...prev, phone: fieldError || '' }));
-                            }}
-                            onBlur={() => setTouched((prev) => ({ ...prev, phone: true }))}
-                            placeholder="Phone number"
-                            error={errors.phone}
-                            touched={touched.phone}
-                            isValidating={validatingFields.phone}
-                        />
-
-                        <BaseInput
-                            label="Location"
-                            name="location"
-                            value={form.location}
-                            onChange={handleChange}
-                            placeholder="Location"
-                        />
+                {Object.values(validatingFields).some(Boolean) ? (
+                    <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Checking profile information...
                     </div>
-                )}
+                ) : null}
 
-                {tab === 'company' && (
-                    <div className="space-y-4">
-                        <BaseInput
-                            label="Company Name *"
-                            name="company_name"
-                            value={form.company_name}
-                            onChange={handleChange}
-                            placeholder="Enter your company name"
-                        />
-
-                        <BaseInput
-                            label="Company Website *"
-                            name="company_website"
-                            value={form.company_website}
-                            onChange={handleChange}
-                            placeholder="https://example.com/company-website"
-                        />
+                {error ? (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {error}
                     </div>
-                )}
+                ) : null}
 
-                {error && (
-                    <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                        <svg className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600" fill="currentColor" viewBox="0 0 20 20">
-                            <path
-                                fillRule="evenodd"
-                                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                                clipRule="evenodd"
-                            />
-                        </svg>
-                        <span className="flex-1">{error}</span>
-                    </div>
-                )}
-            </div>
+                <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-4 sm:flex-row sm:justify-end">
+                    <button
+                        onClick={onClose}
+                        className="flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 font-semibold text-gray-700 transition-all hover:border-gray-400 hover:bg-gray-50"
+                        disabled={saving}
+                    >
+                        <X className="h-4 w-4" />
+                        Cancel
+                    </button>
 
-            <div className="mt-6 flex justify-end gap-3 border-t border-gray-200 pt-4">
-                <button
-                    onClick={onClose}
-                    className="flex items-center gap-2 rounded-lg border border-gray-300 px-5 py-2.5 font-semibold text-gray-700 transition-all hover:border-gray-400 hover:bg-gray-50"
-                    disabled={saving}
-                >
-                    <X className="h-4 w-4" />
-                    Cancel
-                </button>
-
-                <button
-                    onClick={handleSave}
-                    className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#d81440] to-[#f71849] px-5 py-2.5 font-semibold text-white transition-all hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
-                    disabled={saving}
-                >
-                    {saving ? (
-                        <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Saving...
-                        </>
-                    ) : (
-                        <>
-                            <Save className="h-4 w-4" />
-                            Save Changes
-                        </>
-                    )}
-                </button>
+                    <button
+                        onClick={handleSave}
+                        className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#d81440] to-[#f71849] px-5 py-2.5 font-semibold text-white transition-all hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
+                        disabled={!isFormValid || !hasChanges || saving || isFetchingProfile}
+                    >
+                        {saving ? (
+                            <>
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Saving...
+                            </>
+                        ) : (
+                            <>
+                                <Save className="h-4 w-4" />
+                                Save Changes
+                            </>
+                        )}
+                    </button>
+                </div>
             </div>
         </Modal>
     );
