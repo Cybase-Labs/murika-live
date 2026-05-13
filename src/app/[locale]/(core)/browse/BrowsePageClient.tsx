@@ -19,7 +19,6 @@ import {
   AlertCircle,
   ArrowRight,
   Bookmark,
-  Bell,
   CalendarClock,
   Check,
   ChevronDown,
@@ -46,17 +45,16 @@ import {
   Loader2,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import toast from 'react-hot-toast';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import {
   getFeaturedArtistLivestreams,
   getLivestreams,
   getRecordedAssets,
-  notifyMeForLivestream,
 } from '@/services/events';
 import BrowseCartOverlay from '@/components/BrowseCartOverlay';
 import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
+import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
 import LoginModal from '@/components/auth/LoginModal';
 import { useRouter } from 'next/navigation';
 import { getAuthToken } from '@/services/auth';
@@ -676,102 +674,6 @@ function saveCardIdToList(storageKey: string, itemId: string) {
   } catch {
     // Non-critical client preference.
   }
-}
-
-function saveStreamReminderForShow(item: ShowCard) {
-  if (typeof window === 'undefined') return;
-
-  try {
-    const rawReminders = window.localStorage.getItem('murikaStreamReminders');
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-
-    const filteredReminders = reminderList.filter((reminder: any) =>
-      typeof reminder === 'string' ? reminder !== item.id : reminder?.id !== item.id
-    );
-
-    window.localStorage.setItem(
-      'murikaStreamReminders',
-      JSON.stringify([
-        ...filteredReminders,
-        {
-          id: item.id,
-          title: item.title || 'Livestream',
-          startAt: item.scheduledAt || null,
-          savedAt: new Date().toISOString(),
-        },
-      ])
-    );
-  } catch {
-    // Non-critical client reminder preference.
-  }
-}
-
-function isStreamReminderSavedForShow(itemId: string) {
-  if (typeof window === 'undefined') return false;
-
-  try {
-    const rawReminders = window.localStorage.getItem('murikaStreamReminders');
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-
-    if (
-      reminderList.some((reminder: any) =>
-        typeof reminder === 'string' ? reminder === itemId : reminder?.id === itemId
-      )
-    ) {
-      return true;
-    }
-
-    const rawNotifyShows = window.localStorage.getItem('murikaNotifyMeShows');
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-
-    return Array.isArray(notifyShows) && notifyShows.includes(itemId);
-  } catch {
-    return false;
-  }
-}
-
-function isUnauthorizedError(error: any) {
-  const status = error?.response?.status || error?.status || error?.statusCode;
-  const message = String(error?.message || error?.response?.data?.message || '').toLowerCase();
-
-  return status === 401 || message.includes('unauthorized');
-}
-
-async function enableBrowserNotificationForShow(item: ShowCard) {
-  if (typeof window === 'undefined') return undefined;
-
-  const response = item.streamRouteId
-    ? await notifyMeForLivestream(item.streamRouteId)
-    : undefined;
-
-  saveCardIdToList('murikaNotifyMeShows', item.id);
-  saveStreamReminderForShow(item);
-
-  try {
-    let permission: NotificationPermission | 'unsupported' = 'unsupported';
-
-    if ('Notification' in window) {
-      permission =
-        Notification.permission === 'default'
-          ? await Notification.requestPermission()
-          : Notification.permission;
-    }
-
-    if (permission === 'granted') {
-      new Notification('Reminder enabled', {
-        body: `${item.title || 'This livestream'} is saved in your reminders.`,
-        icon: item.image || DEFAULT_HERO_IMAGE,
-      });
-    }
-
-    toast.success('We will remind you when this stream is ready.');
-  } catch {
-    toast.success('Reminder saved.');
-  }
-
-  return response;
 }
 
 function getClientShareUrl(item: ShowCard) {
@@ -1817,7 +1719,6 @@ function ShowRailCard({
 
   const navigationLockRef = useRef(false);
   const [isReminderSaved, setIsReminderSaved] = useState(false);
-  const [isReminderSaving, setIsReminderSaving] = useState(false);
   const [displayedInterestedCount, setDisplayedInterestedCount] = useState(
     item.interestedCount ?? 0
   );
@@ -1845,7 +1746,7 @@ function ShowRailCard({
   const typeLabel = isReplayCard
     ? 'Replay'
     : isPaidWatchedCard
-      ? 'Paid & Watched'
+      ? 'Paid and Watched'
       : isRecentLiveCard
         ? 'Recent Live'
         : shouldShowLive
@@ -1875,7 +1776,7 @@ function ShowRailCard({
   const shouldShowEventMeta = variant === 'event' && !item.isLive;
 
   useEffect(() => {
-    const reminderSaved = Boolean(item.isNotifyMeEnabled) || isStreamReminderSavedForShow(item.id);
+    const reminderSaved = Boolean(item.isNotifyMeEnabled) || isStreamReminderSaved(item.id);
 
     setIsReminderSaved(reminderSaved);
     setDisplayedInterestedCount(item.interestedCount ?? 0);
@@ -1931,42 +1832,6 @@ function ShowRailCard({
     event.stopPropagation();
 
     navigateOnce(playerOrDetailsHref);
-  };
-
-  const handleNotifyMeClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (isReminderSaved || isReminderSaving) return;
-
-    onRequireAuthAction(() => {
-      setIsReminderSaving(true);
-
-      void enableBrowserNotificationForShow(item)
-        .then(response => {
-          const nextInterestedCount = response?.interestedCount ?? response?.notifyMeCount;
-
-          setIsReminderSaved(true);
-          setDisplayedInterestedCount(currentCount =>
-            typeof nextInterestedCount === 'number'
-              ? nextInterestedCount
-              : isReminderSaved
-                ? currentCount
-                : currentCount + 1
-          );
-        })
-        .catch(error => {
-          if (isUnauthorizedError(error)) {
-            toast.error('Please log in to turn on notifications.');
-            return;
-          }
-
-          toast.error(error?.message || 'Could not turn on notifications.');
-        })
-        .finally(() => {
-          setIsReminderSaving(false);
-        });
-    });
   };
 
   return (
@@ -2069,31 +1934,21 @@ function ShowRailCard({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  data-ignore-card-click="true"
-                  aria-pressed={isReminderSaved}
-                  disabled={isReminderSaving || isReminderSaved}
-                  onPointerDown={event => {
-                    event.stopPropagation();
+                <StreamNotifyButton
+                  target={{
+                    id: item.id,
+                    streamId: item.streamRouteId,
+                    title: item.title,
+                    startAt: item.scheduledAt || item.date || null,
+                    image: poster,
+                    interestedCount: displayedInterestedCount,
+                    isNotifyMeEnabled: item.isNotifyMeEnabled,
                   }}
-                  onMouseDown={event => {
-                    event.stopPropagation();
-                  }}
-                  onClick={handleNotifyMeClick}
-                  className={`relative z-30 mt-3 inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
-                    isReminderSaved
-                      ? 'cursor-default bg-[#aee50b] text-black'
-                      : 'cursor-pointer bg-white/10 text-white hover:bg-white/18'
-                  } disabled:opacity-95`}
-                >
-                  {isReminderSaved ? <Check className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
-                  {isReminderSaving
-                    ? 'Saving...'
-                    : isReminderSaved
-                      ? 'Notification on'
-                      : 'Notify me'}
-                </button>
+                  initialSaved={isReminderSaved}
+                  onSavedChange={setIsReminderSaved}
+                  onCountChange={setDisplayedInterestedCount}
+                  onRequireAuthAction={onRequireAuthAction}
+                />
               </>
             )}
           </div>
@@ -2877,7 +2732,7 @@ function mapPaidWatchedStorageToShowCard(entry: any): ShowCard | null {
     title: String(title),
     artist: entry?.artist || 'Murika Creator',
     image: entry?.image || '/images/hero-image.png',
-    badge: 'Paid & Watched',
+    badge: 'Paid and Watched',
     isLive: false,
     isFree: false,
     playbackId: entry?.playbackId,
@@ -3758,32 +3613,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           )}
         </InlineRail>
 
-        {paidWatchedStreams.length > 0 && (
-          <InlineRail
-            title="Paid & Watched"
-            ctaLabel="Watch history"
-            ctaOnClick={() => router.push(`/${locale}/watch-history`)}
-            resetKey={`${paidWatchedStreams.length}`}
-          >
-            {paidWatchedStreams.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                variant="paid-watched"
-              />
-            ))}
-          </InlineRail>
-        )}
-
-        <InlineRail
+ <InlineRail
           title="Recent Live Streams"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/recent-live`)}
           ctaLabel={safeT('top10.seeAll', 'View all')}
@@ -3840,6 +3670,31 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             />
           )}
         </InlineRail>
+        
+        {paidWatchedStreams.length > 0 && (
+          <InlineRail
+            title="Paid and Watched"
+            ctaLabel="Watch history"
+            ctaOnClick={() => router.push(`/${locale}/watch-history`)}
+            resetKey={`${paidWatchedStreams.length}`}
+          >
+            {paidWatchedStreams.map((item, index) => (
+              <ShowRailCard
+                key={item.id}
+                item={item}
+                index={index}
+                locale={locale}
+                isInMyShows={myShows.has(item.id)}
+                isLiked={likedShows.has(item.id)}
+                onToggleMyShow={toggleMyShow}
+                onToggleLike={toggleLikedShow}
+                onRequireAuthNavigate={requireAuthNavigate}
+                onRequireAuthAction={requireAuthAction}
+                variant="paid-watched"
+              />
+            ))}
+          </InlineRail>
+        )}
 
         <div className="mb-10">
           <VideosOnDemandSection

@@ -20,6 +20,14 @@
 
 @import "tailwindcss";
 
+.irembopay-button-clicked {
+  opacity: 1 !important;
+}
+
+.irembopay-primary-cta {
+  color: #fff !important;
+}
+
 @theme {
   --font-blocklyn: var(--font-blocklyn), "Blocklyn", sans-serif;
   --font-heading: var(--font-heading), "Vortania", sans-serif;

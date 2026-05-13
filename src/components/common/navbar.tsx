@@ -114,7 +114,7 @@ export default function Header() {
       },
       {
         key: 'paidWatched',
-        label: 'Paid & Watched',
+        label: 'Paid and Watched',
         path: '/watch-history',
         icon: Grid,
       },

@@ -30,14 +30,45 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import MuxPlayer from "@mux/mux-player-react";
 import { io } from "socket.io-client";
+import { useRouter } from "next/navigation";
 
 import Header from "@/components/common/navbar";
+import LoginModal from "@/components/auth/LoginModal";
 import { getAuthToken } from "@/services/auth";
 
 const RAW_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
   "https://api.develop.murika.rw/api";
+const IREMBO_PAY_PUBLIC_KEY = process.env.NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY || "";
+const IREMBO_PAY_SCRIPT_URL =
+  process.env.NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL ||
+  "https://dashboard.sandbox.irembopay.com/assets/payment/inline.js";
+type StreamPaymentProvider = "irembo" | "mobile_money";
+const STREAM_PAYMENT_PROVIDER: StreamPaymentProvider =
+  process.env.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER === "mobile_money"
+    ? "mobile_money"
+    : "irembo";
+
+declare global {
+  interface Window {
+    IremboPay?: {
+      locale?: {
+        EN?: string;
+        FR?: string;
+        RW?: string;
+      };
+      initiate: (options: {
+        publicKey: string;
+        invoiceNumber: string;
+        locale?: string;
+        callback?: (error: any, response: any) => void;
+      }) => void;
+      closeModal?: () => void;
+    };
+    __iremboPayScriptPromise?: Promise<void>;
+  }
+}
 
 function buildApiUrl(path: string) {
   const base = RAW_API_BASE_URL.replace(/\/+$/, "");
@@ -61,6 +92,13 @@ function getLivestreamSocketUrl() {
     .replace(/\/v1\/?$/, "");
 
   return `${base}/events-livestream`;
+}
+
+function getIremboPayCallbackUrl() {
+  return (
+    process.env.NEXT_PUBLIC_IREMBO_PAY_CALLBACK_URL ||
+    buildApiUrl("/v1/payments/webhook/irembopay")
+  );
 }
 
 function createClientUuid(prefix: string) {
@@ -131,9 +169,15 @@ function getPlaybackLockKey(streamId: string) {
 }
 
 const PAID_WATCHED_STREAMS_STORAGE_KEY = "murikaPaidWatchedStreams";
+const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 3_000;
+const PAYMENT_CONFIRMATION_MAX_POLLS = 20;
 
 function getDuplicatePlaybackMessage() {
   return "This stream is already playing in another tab or device. Close the other playback session and refresh this page.";
+}
+
+function wait(milliseconds: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
 type Props = {
@@ -182,6 +226,16 @@ type EventDetails = {
     currency?: string;
   }>;
   streamPrice?: string | number;
+  stream_price?: string | number;
+  livestreamPrice?: string | number;
+  livestream_price?: string | number;
+  livestream?: {
+    streamPrice?: string | number;
+    stream_price?: string | number;
+    price?: string | number;
+    currency?: string;
+    event?: EventDetails;
+  };
 };
 
 type RecordedLivestreamAsset = {
@@ -228,14 +282,26 @@ type StreamWatchResponse = {
   eventId?: string;
   event_id?: string;
   event?: EventDetails;
+  streamPrice?: string | number;
+  stream_price?: string | number;
+  livestreamPrice?: string | number;
+  livestream_price?: string | number;
   livestream?: {
     eventId?: string;
     event_id?: string;
+    streamPrice?: string | number;
+    stream_price?: string | number;
+    price?: string | number;
+    currency?: string;
     event?: EventDetails;
   };
   liveStream?: {
     eventId?: string;
     event_id?: string;
+    streamPrice?: string | number;
+    stream_price?: string | number;
+    price?: string | number;
+    currency?: string;
     event?: EventDetails;
   };
   asset?: RecordedLivestreamAsset;
@@ -425,6 +491,10 @@ function getPublicEventById(eventId: string, token?: string) {
   );
 }
 
+function getLivestreamEventInfo(eventId: string) {
+  return apiFetch<any>(`/v1/events/${eventId}/livestream/eventInfo`);
+}
+
 function getRecordedLivestreamAsset(assetId: string) {
   return apiFetch<RecordedLivestreamAsset>(`/v1/events/assets/${assetId}`);
 }
@@ -541,7 +611,15 @@ function getStreamWatchAccess(
   );
 }
 
-function payForLivestream(streamId: string, body: { phone: string }) {
+function payForLivestream(
+  streamId: string,
+  body: {
+    phone?: string;
+    provider?: StreamPaymentProvider;
+    paymentProvider?: StreamPaymentProvider;
+    payment_provider?: StreamPaymentProvider;
+  } = {},
+) {
   return apiFetch<PaymentResponse>(`/v1/events/streams/${streamId}/pay`, {
     method: "POST",
     body: JSON.stringify(body),
@@ -649,12 +727,284 @@ function maskGiftPhone(value?: string) {
   return `${clean.slice(0, 3)}***${clean.slice(-3)}`;
 }
 
-function pollPaymentStatus(paymentId: string) {
-  return apiFetch<PaymentResponse>(`/v1/payments/poll/${paymentId}`);
+function logPaymentDebug(label: string, data: Record<string, any>) {
+  console.log(`[STREAM PAYMENT DEBUG] ${label}`, {
+    at: new Date().toISOString(),
+    ...data,
+  });
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function pollPaymentStatus(paymentId: string) {
+  const endpoint = `/v1/payments/${paymentId}`;
+
+  return apiFetch<PaymentResponse>(endpoint)
+    .then((response) => {
+      logPaymentDebug("backend payment status response", {
+        endpoint,
+        paymentId,
+        parsedStatus: getPaymentStatus(response),
+        response,
+      });
+
+      return response;
+    })
+    .catch((error) => {
+      logPaymentDebug("backend payment status error", {
+        endpoint,
+        paymentId,
+        status: error?.status || error?.response?.status,
+        data: error?.data || error?.response?.data,
+        message: error?.message,
+      });
+
+      throw error;
+    });
+}
+
+const IREMBO_PAY_STYLE_ELEMENT_ID = "murika-irembopay-style-overrides";
+const IREMBO_PAY_STYLE_OVERRIDES = `
+.irembopay-button-clicked {
+  opacity: 1 !important;
+}
+
+.irembopay-primary-cta {
+  color: #fff !important;
+}
+`;
+let iremboPayStyleObserver: MutationObserver | null = null;
+
+function applyIremboPayStyleOverrides() {
+  if (typeof document === "undefined") return;
+
+  if (!document.getElementById(IREMBO_PAY_STYLE_ELEMENT_ID)) {
+    const style = document.createElement("style");
+    style.id = IREMBO_PAY_STYLE_ELEMENT_ID;
+    style.textContent = IREMBO_PAY_STYLE_OVERRIDES;
+    document.head.appendChild(style);
+  }
+
+  const applyInlineOverrides = () => {
+    document.querySelectorAll<HTMLElement>(".irembopay-button-clicked").forEach((element) => {
+      if (
+        element.style.getPropertyValue("opacity") !== "1" ||
+        element.style.getPropertyPriority("opacity") !== "important"
+      ) {
+        element.style.setProperty("opacity", "1", "important");
+      }
+    });
+
+    document.querySelectorAll<HTMLElement>(".irembopay-primary-cta").forEach((element) => {
+      if (
+        element.style.getPropertyValue("color") !== "#fff" ||
+        element.style.getPropertyPriority("color") !== "important"
+      ) {
+        element.style.setProperty("color", "#fff", "important");
+      }
+    });
+  };
+
+  applyInlineOverrides();
+
+  if (!iremboPayStyleObserver) {
+    iremboPayStyleObserver = new MutationObserver(applyInlineOverrides);
+    iremboPayStyleObserver.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
+  }
+}
+
+function watchIremboPaySuccess(onSuccess: () => void) {
+  if (typeof document === "undefined") return () => {};
+
+  let completed = false;
+
+  const detectSuccess = () => {
+    if (completed) return;
+
+    const text = document.body?.innerText || "";
+    const hasSuccessMessage =
+      /payment successful/i.test(text) ||
+      /payment has been successfully processed/i.test(text);
+
+    if (!hasSuccessMessage) return;
+
+    completed = true;
+    observer.disconnect();
+    onSuccess();
+  };
+
+  const observer = new MutationObserver(detectSuccess);
+  observer.observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+
+  window.setTimeout(detectSuccess, 0);
+  window.setTimeout(detectSuccess, 500);
+
+  return () => {
+    completed = true;
+    observer.disconnect();
+  };
+}
+
+function loadIremboPayScript() {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("IremboPay is only available in the browser."));
+  }
+
+  if (window.IremboPay?.initiate) {
+    return Promise.resolve();
+  }
+
+  if (window.__iremboPayScriptPromise) {
+    return window.__iremboPayScriptPromise;
+  }
+
+  window.__iremboPayScriptPromise = new Promise((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      `script[src="${IREMBO_PAY_SCRIPT_URL}"]`,
+    );
+
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve(), { once: true });
+      existingScript.addEventListener(
+        "error",
+        () => reject(new Error("Could not load IremboPay.")),
+        { once: true },
+      );
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = IREMBO_PAY_SCRIPT_URL;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load IremboPay."));
+    document.body.appendChild(script);
+  });
+
+  return window.__iremboPayScriptPromise;
+}
+
+function findStringValueByKey(source: any, keys: string[], depth = 0): string {
+  if (!source || depth > 5) return "";
+
+  if (Array.isArray(source)) {
+    for (const item of source) {
+      const value = findStringValueByKey(item, keys, depth + 1);
+
+      if (value) return value;
+    }
+
+    return "";
+  }
+
+  if (typeof source !== "object") return "";
+
+  for (const key of keys) {
+    const value = source[key];
+
+    if (typeof value === "string" || typeof value === "number") {
+      return String(value);
+    }
+  }
+
+  for (const value of Object.values(source)) {
+    const nestedValue = findStringValueByKey(value, keys, depth + 1);
+
+    if (nestedValue) return nestedValue;
+  }
+
+  return "";
+}
+
+function getIremboInvoiceNumber(payment?: PaymentResponse | null) {
+  return findStringValueByKey(payment, [
+    "invoiceNumber",
+    "invoice_number",
+    "invoiceNo",
+    "invoice_no",
+    "invoice",
+    "irembopayInvoiceNumber",
+    "irembopay_invoice_number",
+  ]);
+}
+
+function getIremboPublicKey(payment?: PaymentResponse | null) {
+  return (
+    IREMBO_PAY_PUBLIC_KEY ||
+    findStringValueByKey(payment, [
+      "iremboPayPublicKey",
+      "irembo_pay_public_key",
+      "publicKey",
+      "public_key",
+    ])
+  );
+}
+
+async function openIremboPayWidget({
+  invoiceNumber,
+  publicKey,
+  onSuccess,
+  onError,
+}: {
+  invoiceNumber: string;
+  publicKey: string;
+  onSuccess: (response: any) => void;
+  onError: (error: any) => void;
+}) {
+  if (!publicKey) {
+    throw new Error("IremboPay public key is not configured.");
+  }
+
+  applyIremboPayStyleOverrides();
+  await loadIremboPayScript();
+  applyIremboPayStyleOverrides();
+
+  if (!window.IremboPay?.initiate) {
+    throw new Error("IremboPay did not load correctly.");
+  }
+
+  let successHandled = false;
+  let stopWatchingSuccess = () => {};
+  const handleSuccess = (response: any) => {
+    if (successHandled) return;
+
+    successHandled = true;
+    stopWatchingSuccess();
+    applyIremboPayStyleOverrides();
+    logPaymentDebug("irembo widget success response", {
+      invoiceNumber,
+      response,
+    });
+    onSuccess(response);
+  };
+  stopWatchingSuccess = watchIremboPaySuccess(() =>
+    handleSuccess({ source: "dom-success-detector" }),
+  );
+
+  window.IremboPay.initiate({
+    publicKey,
+    invoiceNumber,
+    locale: window.IremboPay.locale?.EN,
+    callback: (error, response) => {
+      if (error) {
+        onError(error);
+        return;
+      }
+
+      handleSuccess(response);
+    },
+  });
+
+  window.setTimeout(applyIremboPayStyleOverrides, 0);
+  window.setTimeout(applyIremboPayStyleOverrides, 250);
+  window.setTimeout(applyIremboPayStyleOverrides, 1000);
 }
 
 function normalizePhone(phone: string) {
@@ -665,6 +1015,61 @@ function normalizePhone(phone: string) {
   if (value.startsWith("0")) return value;
 
   return value;
+}
+
+function getSavedPaymentPhone() {
+  if (typeof window === "undefined") return "";
+
+  const readPhone = (value: any): string => {
+    if (!value) return "";
+
+    if (typeof value === "string" || typeof value === "number") {
+      return normalizePhone(String(value));
+    }
+
+    if (typeof value !== "object") return "";
+
+    return readPhone(
+      value.phone ||
+      value.phoneNumber ||
+      value.phone_number ||
+      value.mobileMoneyPhone ||
+      value.mobile_money_phone ||
+      value.user?.phone ||
+      value.user?.phoneNumber ||
+      value.profile?.phone ||
+      value.profile?.phoneNumber,
+    );
+  };
+
+  const storageKeys = [
+    "signupPhone",
+    "userPhone",
+    "phone",
+    "fullProfile",
+    "profile",
+    "user",
+    "authUser",
+  ];
+
+  for (const key of storageKeys) {
+    const rawValue =
+      window.localStorage.getItem(key) || window.sessionStorage.getItem(key);
+
+    if (!rawValue) continue;
+
+    try {
+      const parsedPhone = readPhone(JSON.parse(rawValue));
+
+      if (parsedPhone) return parsedPhone;
+    } catch {
+      const plainPhone = readPhone(rawValue);
+
+      if (plainPhone) return plainPhone;
+    }
+  }
+
+  return "";
 }
 
 function normalizeCreativeNames(value?: string | string[]) {
@@ -775,27 +1180,86 @@ function getOrganizerAvatar(event?: EventDetails | null) {
 }
 
 function getStreamPrice(event?: EventDetails | null) {
-  const directPrice = Number(event?.streamPrice || 0);
+  const directPrice = Number(
+    event?.streamPrice ??
+    event?.stream_price ??
+    event?.livestreamPrice ??
+    event?.livestream_price ??
+    event?.livestream?.streamPrice ??
+    event?.livestream?.stream_price ??
+    event?.livestream?.price ??
+    0,
+  );
 
   if (Number.isFinite(directPrice) && directPrice > 0) {
     return directPrice;
   }
 
-  const firstPaidTicket = event?.ticketOptions?.find(
-    (ticket) => Number(ticket?.price || 0) > 0,
-  );
-
-  const ticketPrice = Number(firstPaidTicket?.price || 0);
-
-  if (Number.isFinite(ticketPrice) && ticketPrice > 0) {
-    return ticketPrice;
-  }
-
   return 0;
 }
 
+function getRawStreamPrice(event?: EventDetails | null) {
+  return (
+    event?.streamPrice ??
+    event?.stream_price ??
+    event?.livestreamPrice ??
+    event?.livestream_price ??
+    event?.livestream?.streamPrice ??
+    event?.livestream?.stream_price ??
+    event?.livestream?.price
+  );
+}
+
+function getRawStreamPriceFromStream(source?: any) {
+  return (
+    source?.streamPrice ??
+    source?.stream_price ??
+    source?.livestreamPrice ??
+    source?.livestream_price ??
+    source?.price ??
+    source?.livestream?.streamPrice ??
+    source?.livestream?.stream_price ??
+    source?.livestream?.price ??
+    source?.liveStream?.streamPrice ??
+    source?.liveStream?.stream_price ??
+    source?.liveStream?.price
+  );
+}
+
 function getCurrency(event?: EventDetails | null) {
-  return event?.ticketOptions?.[0]?.currency || "RWF";
+  return event?.livestream?.currency || event?.ticketOptions?.[0]?.currency || "RWF";
+}
+
+function mergeEventDetails(
+  primary?: EventDetails | null,
+  ...fallbacks: Array<EventDetails | null | undefined>
+): EventDetails | null {
+  const source = primary || fallbacks.find(Boolean);
+
+  if (!source) return null;
+
+  const merged = {
+    ...fallbacks.filter(Boolean).reduce(
+      (current, fallback) => ({ ...current, ...fallback }),
+      {} as Partial<EventDetails>,
+    ),
+    ...source,
+  } as EventDetails;
+  const streamPrice = [primary, ...fallbacks]
+    .map((item) => getRawStreamPrice(item || null))
+    .find((value) => value !== undefined && value !== null && value !== "");
+
+  return {
+    ...merged,
+    id: merged.id || source.id,
+    title: merged.title || source.title || "Livestream",
+    ...(streamPrice !== undefined ? { streamPrice } : {}),
+    ticketOptions:
+      primary?.ticketOptions?.length
+        ? primary.ticketOptions
+        : fallbacks.find((item) => item?.ticketOptions?.length)?.ticketOptions ||
+        merged.ticketOptions,
+  };
 }
 
 function getPaymentPriceLabel(event?: EventDetails | null) {
@@ -809,10 +1273,6 @@ function getPaymentPriceLabel(event?: EventDetails | null) {
 
 function requiresStreamPayment(event?: EventDetails | null) {
   if (!event?.isLivestream) return false;
-
-  if (String(event?.ticketMode || "").toUpperCase() === "PAID") {
-    return true;
-  }
 
   return getStreamPrice(event) > 0;
 }
@@ -846,6 +1306,13 @@ function isPaymentRequiredError(error: any) {
       message.includes("required to watch") ||
       message.includes("pay"))
   );
+}
+
+function isUnauthorizedError(error: any) {
+  const status = Number(getApiErrorStatus(error));
+  const message = String(getApiErrorMessage(error)).toLowerCase();
+
+  return status === 401 || message.includes("unauthorized");
 }
 
 function getWatchPayment(watchData?: StreamWatchResponse | null) {
@@ -905,12 +1372,58 @@ function getMuxPlaybackTokenFromUrl(playbackUrl?: string) {
 }
 
 function getEventFromWatchData(watchData?: StreamWatchResponse | null) {
-  return (
+  const event =
     watchData?.event ||
     watchData?.livestream?.event ||
     watchData?.liveStream?.event ||
-    null
-  );
+    null;
+
+  const streamPrice = getRawStreamPriceFromStream(watchData);
+  const currency =
+    watchData?.livestream?.currency ||
+    watchData?.liveStream?.currency ||
+    watchData?.currency;
+
+  if (!event && streamPrice === undefined) return null;
+
+  return {
+    ...(event || {
+      id: getEventIdFromWatchData(watchData) || "livestream",
+      title: "Livestream",
+      isLivestream: true,
+    }),
+    ...(streamPrice !== undefined ? { streamPrice } : {}),
+    livestream: {
+      ...(event?.livestream || {}),
+      ...(streamPrice !== undefined ? { streamPrice } : {}),
+      ...(currency ? { currency } : {}),
+    },
+  } as EventDetails;
+}
+
+function getEventFromLivestreamInfo(info?: any) {
+  if (!info) return null;
+
+  const event = info?.event || info?.livestream?.event || info?.liveStream?.event || info;
+  const streamPrice = getRawStreamPriceFromStream(info);
+  const currency = info?.livestream?.currency || info?.liveStream?.currency || info?.currency;
+
+  if (!event && streamPrice === undefined) return null;
+
+  return {
+    ...(event || {
+      id: info?.eventId || info?.event_id || "livestream",
+      title: "Livestream",
+      isLivestream: true,
+    }),
+    isLivestream: event?.isLivestream ?? true,
+    ...(streamPrice !== undefined ? { streamPrice } : {}),
+    livestream: {
+      ...(event?.livestream || info?.livestream || info?.liveStream || {}),
+      ...(streamPrice !== undefined ? { streamPrice } : {}),
+      ...(currency ? { currency } : {}),
+    },
+  } as EventDetails;
 }
 
 function getEventIdFromWatchData(watchData?: StreamWatchResponse | null) {
@@ -930,10 +1443,25 @@ function getEventIdFromWatchData(watchData?: StreamWatchResponse | null) {
 
 function getEventFromApiError(error: any) {
   const data = error?.response?.data?.data || error?.data?.data || error?.data;
+  const event = data?.event || data?.livestream?.event || data?.liveStream?.event || null;
+  const streamPrice = getRawStreamPriceFromStream(data);
+  const currency = data?.livestream?.currency || data?.liveStream?.currency || data?.currency;
 
-  return (
-    data?.event || data?.livestream?.event || data?.liveStream?.event || null
-  );
+  if (!event && streamPrice === undefined) return null;
+
+  return {
+    ...(event || {
+      id: getEventIdFromApiError(error) || "livestream",
+      title: "Livestream",
+      isLivestream: true,
+    }),
+    ...(streamPrice !== undefined ? { streamPrice } : {}),
+    livestream: {
+      ...(event?.livestream || {}),
+      ...(streamPrice !== undefined ? { streamPrice } : {}),
+      ...(currency ? { currency } : {}),
+    },
+  } as EventDetails;
 }
 
 function getEventIdFromApiError(error: any) {
@@ -1062,6 +1590,8 @@ function PaymentGate({
   paymentStatusLabel,
   paymentError,
   paymentButtonLabel,
+  hasPaymentStarted,
+  provider,
   onStartPayment,
   onVerify,
 }: {
@@ -1070,23 +1600,31 @@ function PaymentGate({
   paymentStatusLabel?: string;
   paymentError?: string;
   paymentButtonLabel?: string;
-  onStartPayment: (phone: string) => void;
+  hasPaymentStarted?: boolean;
+  provider: StreamPaymentProvider;
+  onStartPayment: (phone?: string) => void;
   onVerify: () => void;
 }) {
   const [phone, setPhone] = useState("");
-
   const poster = getEventCover(event);
   const priceLabel = getPaymentPriceLabel(event);
+  const isIrembo = provider === "irembo";
+  const paymentActionLabel =
+    priceLabel !== "Payment required"
+      ? `Pay ${priceLabel} ${isIrembo ? "with IremboPay" : "to watch"}`
+      : isIrembo
+        ? "Pay with IremboPay"
+        : "Pay to watch";
 
   const submit = (eventForm: FormEvent<HTMLFormElement>) => {
     eventForm.preventDefault();
 
-    if (!phone.trim()) {
+    if (!isIrembo && !phone.trim()) {
       toast.error("Please enter your payment phone number.");
       return;
     }
 
-    onStartPayment(normalizePhone(phone));
+    onStartPayment(isIrembo ? undefined : normalizePhone(phone));
   };
 
   return (
@@ -1169,7 +1707,7 @@ function PaymentGate({
 
             <div className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-black/65 px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-white backdrop-blur">
               <Lock className="h-4 w-4 text-[#f71849]" />
-              Pay to watch
+              {isIrembo ? "IremboPay checkout" : "Mobile Money payment"}
             </div>
 
             <div className="absolute bottom-6 left-6">
@@ -1190,13 +1728,13 @@ function PaymentGate({
 
                 <div>
                   <p className="text-sm font-black text-white">
-                    Secure livestream payment
+                    {isIrembo ? "Secure IremboPay checkout" : "Secure Mobile Money payment"}
                   </p>
 
                   <p className="mt-2 text-sm font-semibold leading-6 text-white/55">
-                    Enter your Mobile Money number and complete the payment
-                    prompt on your phone. After 30 seconds, we will check the
-                    payment status and unlock the player if payment succeeded.
+                    {isIrembo
+                      ? "We will open the IremboPay widget here to complete checkout. After payment, we will verify access and unlock the player."
+                      : "Enter your Mobile Money number and complete the payment prompt on your phone. After 30 seconds, we will check the payment status and unlock the player if payment succeeded."}
                   </p>
                 </div>
               </div>
@@ -1229,28 +1767,30 @@ function PaymentGate({
               </div>
             )}
 
-            <label className="mt-5 block">
-              <span className="text-sm font-black text-white">
-                Mobile Money phone number
-              </span>
+            {!isIrembo && (
+              <label className="mt-5 block">
+                <span className="text-sm font-black text-white">
+                  Mobile Money phone number
+                </span>
 
-              <div className="mt-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-4 transition focus-within:border-[#f71849] focus-within:bg-black/50">
-                <Phone className="h-5 w-5 text-white/40" />
+                <div className="mt-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-4 transition focus-within:border-[#f71849] focus-within:bg-black/50">
+                  <Phone className="h-5 w-5 text-white/40" />
 
-                <input
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="0788123456"
-                  disabled={isVerifying}
-                  className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder:text-white/30 disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </div>
-            </label>
+                  <input
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="0788123456"
+                    disabled={isVerifying}
+                    className="w-full bg-transparent text-sm font-bold text-white outline-none placeholder:text-white/30 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </div>
+              </label>
+            )}
 
             <button
               type="submit"
               disabled={isVerifying}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#f71849]/25 transition hover:scale-[1.01] hover:bg-[#de1642] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className={`${isIrembo ? "mt-6" : "mt-6"} inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#f71849]/25 transition hover:scale-[1.01] hover:bg-[#de1642] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {isVerifying ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1259,20 +1799,87 @@ function PaymentGate({
               )}
               {isVerifying
                 ? paymentButtonLabel || "Checking payment..."
-                : "Pay to watch"}
+                : paymentActionLabel}
             </button>
 
-            <button
-              type="button"
-              disabled={isVerifying}
-              onClick={onVerify}
-              className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white/70 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              I have paid, check payment
-            </button>
+            {(!isIrembo || hasPaymentStarted) && (
+              <button
+                type="button"
+                disabled={isVerifying}
+                onClick={onVerify}
+                className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white/70 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isIrembo ? "Check payment status" : "I have paid, check payment"}
+              </button>
+            )}
           </div>
         </form>
       </section>
+    </main>
+  );
+}
+
+function LoginRequiredGate({
+  event,
+  isOpen,
+  onOpenLogin,
+  onCloseLogin,
+  onLoginSuccess,
+}: {
+  event: EventDetails;
+  isOpen: boolean;
+  onOpenLogin: () => void;
+  onCloseLogin: () => void;
+  onLoginSuccess: () => void;
+}) {
+  const poster = getEventCover(event);
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-[#05050b] text-white">
+      <Header />
+
+      <img
+        src={poster}
+        alt={event.title || "Livestream"}
+        className="absolute inset-0 h-full w-full object-cover opacity-25"
+      />
+
+      <div className="absolute inset-0 bg-black/80" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
+
+      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 md:px-10">
+        <div className="max-w-2xl">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
+            <Lock className="h-4 w-4" />
+            Login required
+          </div>
+
+          <h1
+            className="mt-6 max-w-4xl text-2xl font-bold uppercase leading-[0.9] tracking-wide text-white md:text-4xl lg:text-5xl"
+            style={{ fontFamily: "Glancyr" }}
+          >
+            {event.title || "Livestream"}
+          </h1>
+
+          <p className="mt-6 max-w-xl text-base leading-8 text-white/65 md:text-lg">
+            You need to be logged in to pay for and watch this livestream.
+          </p>
+
+          <button
+            type="button"
+            onClick={onOpenLogin}
+            className="mt-8 inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-sm font-black uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/90"
+          >
+            Login to continue
+          </button>
+        </div>
+      </section>
+
+      <LoginModal
+        isOpen={isOpen}
+        onClose={onCloseLogin}
+        onLoginSuccess={onLoginSuccess}
+      />
     </main>
   );
 }
@@ -2548,6 +3155,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const { id } = use(params);
   const query = use(searchParams);
   const queryClient = useQueryClient();
+  const router = useRouter();
 
   const isReplayAssetRoute = query?.source === "asset";
 
@@ -2561,6 +3169,10 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const [paymentButtonLabel, setPaymentButtonLabel] = useState(
     "Checking payment...",
   );
+  const [authToken, setAuthToken] = useState(() =>
+    typeof window !== "undefined" ? getAuthToken() || "" : "",
+  );
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [viewerCount, setViewerCount] = useState<number | undefined>(undefined);
   const [playbackActive, setPlaybackActive] = useState(false);
   const [activePlaybackUrl, setActivePlaybackUrl] = useState("");
@@ -2591,9 +3203,21 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setPlaybackBlockedMessage("");
   }, []);
 
+  const refreshAndRedirectToPlayer = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const playerUrl = `${window.location.pathname}${window.location.search}`;
+
+    router.replace(playerUrl);
+    window.setTimeout(() => {
+      window.location.replace(playerUrl);
+    }, 250);
+  }, [router]);
+
   const routeStreamId = id;
   const streamId = query?.streamId || routeStreamId;
   const initialEventId = query?.eventId || "";
+  const isAuthenticated = Boolean(authToken);
 
   const playbackClientIdRef = useRef("");
   const playbackDeviceIdRef = useRef("");
@@ -2613,6 +3237,22 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     }
   }
 
+  useEffect(() => {
+    const syncAuthToken = () => {
+      setAuthToken(getAuthToken() || "");
+    };
+
+    syncAuthToken();
+
+    window.addEventListener("auth:changed", syncAuthToken);
+    window.addEventListener("storage", syncAuthToken);
+
+    return () => {
+      window.removeEventListener("auth:changed", syncAuthToken);
+      window.removeEventListener("storage", syncAuthToken);
+    };
+  }, []);
+
   const watchQuery = useQuery({
     queryKey: [
       isReplayAssetRoute ? "recorded-asset-watch" : "stream-watch-payment-access",
@@ -2631,7 +3271,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         userHint: authUserHintRef.current,
       });
     },
-    enabled: Boolean(streamId),
+    enabled: Boolean(streamId) && isAuthenticated,
     retry: false,
     staleTime: Infinity,
     gcTime: 5 * 60 * 1000,
@@ -2658,15 +3298,32 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     refetchOnReconnect: false,
   });
 
+  const livestreamInfoQuery = useQuery({
+    queryKey: ["livestream-event-info", resolvedEventId],
+    queryFn: () => getLivestreamEventInfo(resolvedEventId),
+    enabled: Boolean(resolvedEventId) && isAuthenticated && !isReplayAssetRoute,
+    retry: false,
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
   const event = eventQuery.data as EventDetails | undefined;
+  const eventFromLivestreamInfo = getEventFromLivestreamInfo(livestreamInfoQuery.data);
   const eventFromWatch = getEventFromWatchData(watchData);
   const eventFromError = getEventFromApiError(watchQuery.error);
 
   const displayEvent: EventDetails = useMemo(() => {
+    const mergedEvent = mergeEventDetails(
+      event,
+      eventFromLivestreamInfo,
+      eventFromWatch,
+      eventFromError,
+    );
+
     return (
-      event ||
-      eventFromWatch ||
-      eventFromError || {
+      mergedEvent || {
         id: resolvedEventId || streamId,
         title: isReplayAssetRoute ? "Recorded Replay" : "Livestream",
         isLivestream: !isReplayAssetRoute,
@@ -2674,6 +3331,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }, [
     event,
+    eventFromLivestreamInfo,
     eventFromWatch,
     eventFromError,
     resolvedEventId,
@@ -2993,12 +3651,35 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   ]);
 
   const fetchPlaybackAfterSuccessfulPayment = useCallback(async () => {
-    const freshWatchData = await getStreamWatchAccess(effectiveStreamId, {
-      clientPlaybackId: playbackClientIdRef.current,
-      deviceId: playbackDeviceIdRef.current,
-      userHint: authUserHintRef.current,
-    });
+    const endpoint = `/v1/events/streams/${effectiveStreamId}/watch`;
+    let freshWatchData: StreamWatchResponse;
+
+    try {
+      freshWatchData = await getStreamWatchAccess(effectiveStreamId, {
+        clientPlaybackId: playbackClientIdRef.current,
+        deviceId: playbackDeviceIdRef.current,
+        userHint: authUserHintRef.current,
+      });
+    } catch (error: any) {
+      logPaymentDebug("backend watch access error after payment", {
+        endpoint,
+        streamId: effectiveStreamId,
+        status: error?.status || error?.response?.status,
+        data: error?.data || error?.response?.data,
+        message: error?.message,
+      });
+
+      throw error;
+    }
+
     const freshPlaybackUrl = getPlaybackUrl(freshWatchData);
+
+    logPaymentDebug("backend watch access response after payment", {
+      endpoint,
+      streamId: effectiveStreamId,
+      hasPlaybackUrl: Boolean(freshPlaybackUrl),
+      response: freshWatchData,
+    });
 
     if (!freshPlaybackUrl) {
       setPaymentError(
@@ -3016,14 +3697,21 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       ["stream-watch-payment-access", effectiveStreamId],
       freshWatchData,
     );
+    queryClient.setQueryData(
+      ["stream-watch-payment-access", effectiveStreamId, false],
+      freshWatchData,
+    );
 
     toast.success("Payment confirmed. Loading player...");
+    setPlayerRenderKey((current) => current + 1);
+    refreshAndRedirectToPlayer();
     return true;
-  }, [effectiveStreamId, queryClient]);
+  }, [effectiveStreamId, queryClient, refreshAndRedirectToPlayer]);
 
   const pollPaymentOnce = useCallback(
     async (idToPoll: string): Promise<"success" | "failed" | "pending"> => {
       const paymentStatus = await pollPaymentStatus(idToPoll);
+      const status = getPaymentStatus(paymentStatus);
 
       if (isPaymentSuccess(paymentStatus)) {
         setPaymentStatusLabel("Payment confirmed");
@@ -3040,14 +3728,61 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         return "failed";
       }
 
-      const status = getPaymentStatus(paymentStatus);
-
       setPaymentStatusLabel(status ? `Payment ${status}` : "Payment pending");
       setPaymentError("");
 
       return "pending";
     },
     [fetchPlaybackAfterSuccessfulPayment],
+  );
+
+  const pollPaymentUntilResolved = useCallback(
+    async (idToPoll: string): Promise<"success" | "failed" | "pending"> => {
+      setIsVerifyingPayment(true);
+      setPaymentError("");
+      setPaymentButtonLabel("Checking payment...");
+
+      try {
+        for (
+          let attempt = 1;
+          attempt <= PAYMENT_CONFIRMATION_MAX_POLLS;
+          attempt += 1
+        ) {
+          const result = await pollPaymentOnce(idToPoll);
+
+          if (result !== "pending") {
+            return result;
+          }
+
+          setPaymentButtonLabel("Waiting for confirmation...");
+
+          if (attempt < PAYMENT_CONFIRMATION_MAX_POLLS) {
+            await wait(PAYMENT_CONFIRMATION_POLL_INTERVAL_MS);
+            setPaymentButtonLabel("Checking payment...");
+          }
+        }
+
+        setPaymentStatusLabel("Payment pending");
+        setPaymentError(
+          "IremboPay confirmed checkout, but stream access is still being prepared. Please check payment status again.",
+        );
+
+        return "pending";
+      } catch (error: any) {
+        const message =
+          getApiErrorMessage(error) || "Could not check payment status.";
+
+        setPaymentStatusLabel("Payment required");
+        setPaymentError(message);
+        toast.error(message);
+
+        return "pending";
+      } finally {
+        setIsVerifyingPayment(false);
+        setPaymentButtonLabel("Checking payment...");
+      }
+    },
+    [pollPaymentOnce],
   );
 
   const checkPaymentWithPollApi = useCallback(async () => {
@@ -3063,7 +3798,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setPaymentButtonLabel("Checking payment...");
 
     try {
-      await pollPaymentOnce(paymentId);
+      await pollPaymentUntilResolved(paymentId);
     } catch (error: any) {
       const message =
         getApiErrorMessage(error) || "Could not check payment status.";
@@ -3075,17 +3810,10 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       setIsVerifyingPayment(false);
       setPaymentButtonLabel("Checking payment...");
     }
-  }, [paymentId, pollPaymentOnce]);
+  }, [paymentId, pollPaymentUntilResolved]);
 
   const startPayment = useCallback(
-    async (phone: string) => {
-      const normalizedPhone = normalizePhone(phone);
-
-      if (!normalizedPhone) {
-        toast.error("Please enter your payment phone number.");
-        return;
-      }
-
+    async (phone?: string) => {
       if (!effectiveStreamId) {
         toast.error("Stream payment is not available for this event yet.");
         return;
@@ -3097,11 +3825,39 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       setPaymentButtonLabel("Starting payment...");
 
       try {
+        const paymentPhone =
+          STREAM_PAYMENT_PROVIDER === "irembo" ? "" : normalizePhone(phone || "");
+
+        if (STREAM_PAYMENT_PROVIDER === "mobile_money" && !paymentPhone) {
+          throw new Error(
+            "Please enter your payment phone number.",
+          );
+        }
+
         const payment = await payForLivestream(effectiveStreamId, {
-          phone: normalizedPhone,
+          provider: STREAM_PAYMENT_PROVIDER,
+          paymentProvider: STREAM_PAYMENT_PROVIDER,
+          payment_provider: STREAM_PAYMENT_PROVIDER,
+          ...(STREAM_PAYMENT_PROVIDER === "irembo"
+            ? {
+              callbackUrl: getIremboPayCallbackUrl(),
+              callback_url: getIremboPayCallbackUrl(),
+              webhookUrl: getIremboPayCallbackUrl(),
+              webhook_url: getIremboPayCallbackUrl(),
+            }
+            : {}),
+          ...(paymentPhone ? { phone: paymentPhone } : {}),
         });
 
         const createdPaymentId = getPaymentId(payment);
+
+        logPaymentDebug("backend create payment response", {
+          endpoint: `/v1/events/streams/${effectiveStreamId}/pay`,
+          paymentId: createdPaymentId,
+          streamId: effectiveStreamId,
+          provider: STREAM_PAYMENT_PROVIDER,
+          response: payment,
+        });
 
         if (!createdPaymentId) {
           throw new Error(
@@ -3110,19 +3866,66 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         }
 
         setPaymentId(createdPaymentId);
-
-        toast.success(
-          "Payment request sent. Complete the Mobile Money prompt.",
-        );
         setPaymentStatusLabel("Payment pending");
-        setPaymentButtonLabel("Waiting 30 seconds...");
 
-        await sleep(30000);
+        if (STREAM_PAYMENT_PROVIDER === "mobile_money") {
+          toast.success("Payment request sent. Complete the Mobile Money prompt.");
+          setPaymentButtonLabel("Waiting 30 seconds...");
+          window.setTimeout(() => {
+            setPaymentButtonLabel("Checking payment...");
+            void pollPaymentOnce(createdPaymentId);
+          }, 30_000);
+          return;
+        }
 
-        setPaymentButtonLabel("Checking payment...");
-        await pollPaymentOnce(createdPaymentId);
+        const invoiceNumber = getIremboInvoiceNumber(payment);
+        const iremboPublicKey = getIremboPublicKey(payment);
+
+        toast.success("Payment invoice ready. Complete checkout in IremboPay.");
+
+        if (!invoiceNumber) {
+          throw new Error(
+            "Payment was created, but no IremboPay invoice number was returned.",
+          );
+        }
+
+        if (!iremboPublicKey) {
+          throw new Error("IremboPay public key is not configured.");
+        }
+
+        if (invoiceNumber && iremboPublicKey) {
+          setPaymentButtonLabel("Opening IremboPay...");
+
+          await openIremboPayWidget({
+            invoiceNumber,
+            publicKey: iremboPublicKey,
+            onSuccess: () => {
+              setPaymentStatusLabel("Checking payment...");
+              setPaymentButtonLabel("Checking payment...");
+              void pollPaymentUntilResolved(createdPaymentId);
+            },
+            onError: (error) => {
+              const message =
+                error?.errors?.[0]?.detail ||
+                error?.message ||
+                "IremboPay could not complete this payment.";
+
+              setPaymentStatusLabel("Payment required");
+              setPaymentError(message);
+              toast.error(message);
+            },
+          });
+
+          setPaymentButtonLabel("Waiting for IremboPay...");
+          return;
+        }
       } catch (error: any) {
-        const message = getApiErrorMessage(error) || "Could not start payment.";
+        const rawMessage = getApiErrorMessage(error);
+        const message =
+          STREAM_PAYMENT_PROVIDER === "irembo" &&
+          rawMessage.toLowerCase().includes("required field")
+            ? "IremboPay invoice creation is missing a required backend field. The /pay endpoint should create an Irembo invoice without requiring a phone number, then return invoiceNumber."
+            : rawMessage || "Could not start payment.";
 
         setPaymentStatusLabel("Payment required");
         setPaymentError(message);
@@ -3132,8 +3935,47 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         setPaymentButtonLabel("Checking payment...");
       }
     },
-    [effectiveStreamId, pollPaymentOnce],
+    [effectiveStreamId, pollPaymentOnce, pollPaymentUntilResolved],
   );
+
+  const handleLoginSuccess = useCallback(() => {
+    const nextToken = getAuthToken() || "";
+
+    setAuthToken(nextToken);
+    setIsLoginModalOpen(false);
+    setPaymentError("");
+
+    if (nextToken && streamId) {
+      void queryClient.invalidateQueries({
+        queryKey: [
+          isReplayAssetRoute ? "recorded-asset-watch" : "stream-watch-payment-access",
+          streamId,
+          isReplayAssetRoute,
+        ],
+      });
+    }
+  }, [isReplayAssetRoute, queryClient, streamId]);
+
+  const shouldRequireLogin =
+    !isAuthenticated || Boolean(watchQuery.error && isUnauthorizedError(watchQuery.error));
+
+  useEffect(() => {
+    if (shouldRequireLogin) {
+      setIsLoginModalOpen(true);
+    }
+  }, [shouldRequireLogin]);
+
+  if (shouldRequireLogin) {
+    return (
+      <LoginRequiredGate
+        event={displayEvent}
+        isOpen={isLoginModalOpen}
+        onOpenLogin={() => setIsLoginModalOpen(true)}
+        onCloseLogin={() => setIsLoginModalOpen(false)}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
+  }
 
   if (watchQuery.isLoading) {
     return (
@@ -3152,6 +3994,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         paymentStatusLabel={paymentStatusLabel || "Payment required"}
         paymentError={paymentError}
         paymentButtonLabel={paymentButtonLabel}
+        hasPaymentStarted={Boolean(paymentId)}
+        provider={STREAM_PAYMENT_PROVIDER}
         onStartPayment={startPayment}
         onVerify={checkPaymentWithPollApi}
       />
@@ -3195,6 +4039,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         paymentStatusLabel={paymentStatusLabel || "Payment required"}
         paymentError={paymentError}
         paymentButtonLabel={paymentButtonLabel}
+        hasPaymentStarted={Boolean(paymentId)}
+        provider={STREAM_PAYMENT_PROVIDER}
         onStartPayment={startPayment}
         onVerify={checkPaymentWithPollApi}
       />
