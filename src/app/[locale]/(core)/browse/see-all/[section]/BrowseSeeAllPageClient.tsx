@@ -2,16 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Bell, CalendarDays, Check, Film, Loader2, Radio, Sparkles, UserRound, Video } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { CalendarDays, Film, Loader2, Radio, Sparkles, UserRound, Video } from 'lucide-react';
 
 import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
+import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
 import {
   getFeaturedArtistLivestreams,
   getLivestreams,
   getRecordedAssets,
-  notifyMeForLivestream,
 } from '@/services/events';
 import { listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
@@ -393,111 +392,6 @@ function formatHeroDate(value?: string) {
   }).format(date);
 }
 
-function saveHeroReminder(item: BrowseSeeAllCardItem) {
-  if (typeof window === 'undefined') return;
-
-  try {
-    const rawReminders = window.localStorage.getItem('murikaStreamReminders');
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-    const filteredReminders = reminderList.filter((reminder: any) =>
-      typeof reminder === 'string' ? reminder !== item.id : reminder?.id !== item.id
-    );
-
-    window.localStorage.setItem(
-      'murikaStreamReminders',
-      JSON.stringify([
-        ...filteredReminders,
-        {
-          id: item.id,
-          title: item.title || 'Livestream',
-          startAt: item.date || null,
-          savedAt: new Date().toISOString(),
-        },
-      ])
-    );
-
-    const rawNotifyShows = window.localStorage.getItem('murikaNotifyMeShows');
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-    const nextNotifyShows = new Set(Array.isArray(notifyShows) ? notifyShows : []);
-    nextNotifyShows.add(item.id);
-    window.localStorage.setItem(
-      'murikaNotifyMeShows',
-      JSON.stringify(Array.from(nextNotifyShows))
-    );
-  } catch {
-    // Non-critical client reminder preference.
-  }
-}
-
-function readHeroReminderSaved(itemId?: string) {
-  if (!itemId || typeof window === 'undefined') return false;
-
-  try {
-    const rawReminders = window.localStorage.getItem('murikaStreamReminders');
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-
-    if (
-      reminderList.some((reminder: any) =>
-        typeof reminder === 'string' ? reminder === itemId : reminder?.id === itemId
-      )
-    ) {
-      return true;
-    }
-
-    const rawNotifyShows = window.localStorage.getItem('murikaNotifyMeShows');
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-
-    return Array.isArray(notifyShows) && notifyShows.includes(itemId);
-  } catch {
-    return false;
-  }
-}
-
-function isUnauthorizedError(error: any) {
-  const status =
-    error?.response?.status ||
-    error?.response?.data?.statusCode ||
-    error?.status ||
-    error?.statusCode;
-  const message = String(error?.message || error?.response?.data?.message || '').toLowerCase();
-
-  return Number(status) === 401 || message.includes('unauthorized');
-}
-
-async function enableHeroNotification(item: BrowseSeeAllCardItem) {
-  if (typeof window === 'undefined') return;
-
-  if (item.streamRouteId) {
-    await notifyMeForLivestream(item.streamRouteId);
-  }
-
-  try {
-    let permission: NotificationPermission | 'unsupported' = 'unsupported';
-
-    if ('Notification' in window) {
-      permission =
-        Notification.permission === 'default'
-          ? await Notification.requestPermission()
-          : Notification.permission;
-    }
-
-    if (permission === 'granted') {
-      new Notification('Reminder enabled', {
-        body: `${item.title || 'This livestream'} is saved in your reminders.`,
-        icon: item.image || FALLBACK_IMAGE,
-      });
-    }
-
-    toast.success('We will remind you when this stream is ready.');
-  } catch {
-    toast.success('Reminder saved.');
-  }
-
-  saveHeroReminder(item);
-}
-
 function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
@@ -871,7 +765,6 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const [heroItem, setHeroItem] = useState<BrowseSeeAllCardItem | null>(null);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [isHeroReminderSaved, setIsHeroReminderSaved] = useState(false);
-  const [isHeroReminderSaving, setIsHeroReminderSaving] = useState(false);
   const isUpcomingSection = sectionKey === 'upcoming';
   const upcomingHeroItems = useMemo(
     () => (isUpcomingSection ? items.slice(0, 5) : []),
@@ -954,37 +847,9 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
   useEffect(() => {
     setIsHeroReminderSaved(
-      Boolean(displayHeroItem?.isNotifyMeEnabled) || readHeroReminderSaved(displayHeroItem?.id)
+      Boolean(displayHeroItem?.isNotifyMeEnabled) || isStreamReminderSaved(displayHeroItem?.id)
     );
-    setIsHeroReminderSaving(false);
   }, [displayHeroItem?.id, displayHeroItem?.isNotifyMeEnabled]);
-
-  const handleHeroNotifyMe = () => {
-    if (!displayHeroItem || isHeroReminderSaved || isHeroReminderSaving) return;
-
-    const runHeroNotify = () => {
-      setIsHeroReminderSaving(true);
-
-      void enableHeroNotification(displayHeroItem)
-        .then(() => {
-          setIsHeroReminderSaved(true);
-        })
-        .catch(error => {
-          if (isUnauthorizedError(error)) {
-            toast.error('Please log in to turn on notifications.');
-            requireAuthAction(runHeroNotify);
-            return;
-          }
-
-          toast.error(error?.message || 'Could not turn on notifications.');
-        })
-        .finally(() => {
-          setIsHeroReminderSaving(false);
-        });
-    };
-
-    requireAuthAction(runHeroNotify);
-  };
 
   return (
     <main className="min-h-screen bg-[#05050b] text-white">
@@ -1041,27 +906,27 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                 )}
 
                 {isUpcomingSection && displayHeroItem && (
-                  <button
-                    type="button"
-                    onClick={handleHeroNotifyMe}
-                    disabled={isHeroReminderSaving || isHeroReminderSaved}
+                  <StreamNotifyButton
+                    variant="hero"
+                    target={{
+                      id: displayHeroItem.id,
+                      streamId: displayHeroItem.streamRouteId,
+                      title: displayHeroItem.title,
+                      startAt: displayHeroItem.date || null,
+                      image: displayHeroItem.image || FALLBACK_IMAGE,
+                      interestedCount: displayHeroItem.interestedCount,
+                      isNotifyMeEnabled: displayHeroItem.isNotifyMeEnabled,
+                    }}
+                    initialSaved={isHeroReminderSaved}
+                    onSavedChange={setIsHeroReminderSaved}
+                    onRequireAuthAction={requireAuthAction}
+                    iconClassName="mr-2 h-4 w-4"
                     className={`mt-8 inline-flex h-14 items-center justify-center rounded-full px-8 text-base font-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition ${
                       isHeroReminderSaved
                         ? 'cursor-default bg-[#aee50b] text-black'
                         : 'cursor-pointer bg-white text-black hover:bg-white/90'
                     } disabled:opacity-95`}
-                  >
-                    {isHeroReminderSaved ? (
-                      <Check className="mr-2 h-4 w-4" />
-                    ) : (
-                      <Bell className="mr-2 h-4 w-4" />
-                    )}
-                    {isHeroReminderSaving
-                      ? 'Saving...'
-                      : isHeroReminderSaved
-                        ? 'Notification on'
-                        : 'Notify me'}
-                  </button>
+                  />
                 )}
               </div>
             </div>
