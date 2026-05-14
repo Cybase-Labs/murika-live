@@ -42,6 +42,9 @@ jobs:
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
             NEXT_PUBLIC_PREVIEW_PIN=${{ secrets.NEXT_PUBLIC_PREVIEW_PIN }}
             NEXT_PUBLIC_API_APP_URL=${{ secrets.NEXT_PUBLIC_API_APP_URL }}
+            NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER=${{ secrets.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER }}
+            NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL=${{ secrets.NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL }}
+            NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY=${{ secrets.NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
