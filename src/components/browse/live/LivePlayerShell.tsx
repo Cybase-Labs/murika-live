@@ -10,6 +10,7 @@ import {
     RefreshCw,
 } from "lucide-react";
 import type { LiveStream, StreamWatchResponse } from "@/services/live-events";
+import LiveStreamCaptureProtection from "@/components/media/LiveStreamCaptureProtection";
 import {
     formatLiveMoney,
     getStreamAmount,
@@ -115,14 +116,16 @@ export default function LivePlayerShell({
                                         </div>
                                     </div>
                                 ) : playbackUrl ? (
-                                    <MuxHlsVideo
-                                        src={playbackUrl}
-                                        poster={poster}
-                                        controls
-                                        muted={false}
-                                        autoPlay
-                                        className="h-full w-full object-contain"
-                                    />
+                                    <LiveStreamCaptureProtection className="h-full w-full">
+                                        <MuxHlsVideo
+                                            src={playbackUrl}
+                                            poster={poster}
+                                            controls
+                                            muted={false}
+                                            autoPlay
+                                            className="h-full w-full object-contain"
+                                        />
+                                    </LiveStreamCaptureProtection>
                                 ) : paymentRequired || paidStream ? (
                                     <div className="relative flex h-full items-center justify-center overflow-hidden">
                                         <img
