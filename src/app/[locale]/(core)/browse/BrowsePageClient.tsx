@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   useCallback,
@@ -8,20 +8,23 @@ import {
   useRef,
   useState,
   type DependencyList,
+  type ComponentType,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
   type ReactNode,
-} from "react";
-import { useTranslations } from "next-intl";
+} from 'react';
+import { useTranslations } from 'next-intl';
 import {
+  AlertCircle,
   ArrowRight,
   Bookmark,
-  Bell,
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Code2,
   Copy,
   Flag,
@@ -31,33 +34,36 @@ import {
   MoreVertical,
   Play,
   Plus,
+  Radio,
+  RefreshCw,
   Share2,
   ThumbsUp,
   Users,
   Volume2,
   VolumeX,
   X,
-} from "lucide-react";
-import { createPortal } from "react-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getStreamUrl } from "@/utils/fileStreaming";
+  Loader2,
+} from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getStreamUrl } from '@/utils/fileStreaming';
 import {
   getFeaturedArtistLivestreams,
   getLivestreams,
   getRecordedAssets,
-} from "@/services/events";
-import BrowseCartOverlay from "@/components/BrowseCartOverlay";
-import VideosOnDemandSection from "@/components/browse/VideosOnDemandSection";
-import LoginModal from "@/components/auth/LoginModal";
-import { useRouter } from "next/navigation";
-import { getAuthToken } from "@/services/auth";
-import { io } from "socket.io-client";
-
+} from '@/services/events';
+import BrowseCartOverlay from '@/components/BrowseCartOverlay';
+import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
+import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
+import LoginModal from '@/components/auth/LoginModal';
+import { useRouter } from 'next/navigation';
+import { getAuthToken } from '@/services/auth';
+import { io } from 'socket.io-client';
 
 const RAW_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "https://api.develop.murika.rw/api";
+  'https://api.develop.murika.rw/api';
 
 function getLivestreamSocketUrl() {
   const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
@@ -66,9 +72,9 @@ function getLivestreamSocketUrl() {
     return explicitUrl;
   }
 
-  const base = RAW_API_BASE_URL.replace(/\/+$/, "")
-    .replace(/\/api\/?$/, "")
-    .replace(/\/v1\/?$/, "");
+  const base = RAW_API_BASE_URL.replace(/\/+$/, '')
+    .replace(/\/api\/?$/, '')
+    .replace(/\/v1\/?$/, '');
 
   return `${base}/events-livestream`;
 }
@@ -83,9 +89,10 @@ type ShowCard = {
   streamRouteId?: string;
   recordingId?: string;
   muxAssetId?: string;
-  playbackKind?: "live" | "upcoming" | "replay" | "event";
+  playbackKind?: 'live' | 'upcoming' | 'replay' | 'event';
   title: string;
   artist: string;
+  category?: string;
   image: string;
   badge?: string;
   date?: string;
@@ -94,6 +101,12 @@ type ShowCard = {
   isFree?: boolean;
   playbackId?: string;
   viewerCount?: number;
+  interestedCount?: number;
+  isNotifyMeEnabled?: boolean;
+  scheduledAt?: string;
+  scheduledLabel?: string;
+  scheduledTimeLabel?: string;
+  scheduledMetaLabel?: string;
   viewCount?: number;
   streamedAt?: string;
 };
@@ -110,54 +123,191 @@ type HoverPosition = {
   width: number;
 };
 
-type RailCardVariant = "live" | "replay" | "event";
+type RailCardVariant = 'live' | 'replay' | 'event' | 'recent-live' | 'paid-watched';
 
 type ProtectedNavigateHandler = (href: string) => void;
 type ProtectedActionHandler = (action: () => void) => void;
 
-const RAIL_ARROW_HOVER_EVENT = "murika:rail-arrow-hover";
+const RAIL_ARROW_HOVER_EVENT = 'murika:rail-arrow-hover';
 
 const HERO_VIDEO =
-  "https://res.cloudinary.com/veeps/video/fetch/t_video_hero_lg_webm/https://stream.mux.com/ACHQtkyq01Ih01j3400EzU5diiaC02XbZdWIvcESnGpbEzY/high.mp4";
+  'https://res.cloudinary.com/veeps/video/fetch/t_video_hero_lg_webm/https://stream.mux.com/ACHQtkyq01Ih01j3400EzU5diiaC02XbZdWIvcESnGpbEzY/high.mp4';
 
-const DEFAULT_HERO_IMAGE = "/images/auth/122879.jpg.jpeg";
-const DEFAULT_HERO_TITLE = "Discover Rwanda’s Creative Pulse";
-const DEFAULT_HERO_ARTIST = "Murika Creatives";
+const DEFAULT_HERO_IMAGE = '/images/auth/122879.jpg.jpeg';
+const DEFAULT_HERO_TITLE = 'Discover Rwanda’s Creative Pulse';
+const DEFAULT_HERO_ARTIST = 'Murika Creatives';
 
 const HOVER_WIDTH = 350;
 const HOVER_IMAGE_HEIGHT = 250;
+const LIVE_PAGE_SIZE = 10;
+const UPCOMING_PAGE_SIZE = 10;
+const RECENT_LIVE_PAGE_SIZE = 10;
+const REPLAY_PAGE_SIZE = 10;
+const ARTISTS_PAGE_SIZE = 10;
+const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
+
+function normalizeArray(response: any) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  if (Array.isArray(response?.data?.items)) return response.data.items;
+  if (Array.isArray(response?.results)) return response.results;
+  if (Array.isArray(response?.data?.results)) return response.data.results;
+  return [];
+}
+
+function readNumber(...values: any[]) {
+  for (const value of values) {
+    const number = Number(value);
+
+    if (Number.isFinite(number) && number > 0) return number;
+  }
+
+  return undefined;
+}
+
+function getPaginationMeta(response: any) {
+  return (
+    response?.meta ||
+    response?.pagination ||
+    response?.data?.meta ||
+    response?.data?.pagination ||
+    response?.data?.data?.meta ||
+    response?.data?.data?.pagination ||
+    {}
+  );
+}
+
+function getStableReplayId(source: any) {
+  return String(
+    source?.id ||
+      source?.assetId ||
+      source?.asset_id ||
+      source?.recordingId ||
+      source?.muxAssetId ||
+      source?.mux_asset_id ||
+      source?.liveStreamId ||
+      source?.live_stream_id ||
+      source?.event?.id ||
+      source?.title ||
+      JSON.stringify(source)
+  );
+}
+
+function getNextReplayPageParam(lastPage: any, allPages: any[], currentPageFallback: number) {
+  const list = normalizeArray(lastPage);
+  const meta = getPaginationMeta(lastPage);
+
+  const currentPage =
+    readNumber(
+      meta?.currentPage,
+      meta?.current_page,
+      meta?.page,
+      lastPage?.page,
+      lastPage?.data?.page
+    ) || currentPageFallback;
+
+  const totalPages = readNumber(
+    meta?.totalPages,
+    meta?.total_pages,
+    meta?.pages,
+    meta?.lastPage,
+    meta?.last_page,
+    lastPage?.totalPages,
+    lastPage?.data?.totalPages
+  );
+
+  const totalItems = readNumber(
+    meta?.total,
+    meta?.totalItems,
+    meta?.total_items,
+    meta?.count,
+    lastPage?.total,
+    lastPage?.data?.total
+  );
+
+  const limit =
+    readNumber(
+      meta?.limit,
+      meta?.pageSize,
+      meta?.page_size,
+      lastPage?.limit,
+      lastPage?.data?.limit
+    ) || REPLAY_PAGE_SIZE;
+
+  const hasNext =
+    meta?.hasNextPage ??
+    meta?.has_next_page ??
+    meta?.hasNext ??
+    meta?.has_next ??
+    lastPage?.hasNextPage ??
+    lastPage?.data?.hasNextPage;
+
+  if (typeof hasNext === 'boolean') {
+    return hasNext ? currentPage + 1 : undefined;
+  }
+
+  if (totalPages) {
+    return currentPage < totalPages ? currentPage + 1 : undefined;
+  }
+
+  if (totalItems) {
+    return currentPage * limit < totalItems ? currentPage + 1 : undefined;
+  }
+
+  const previousIds = new Set(
+    allPages
+      .slice(0, -1)
+      .flatMap(page => normalizeArray(page))
+      .map(item => getStableReplayId(item))
+  );
+
+  const lastIds = list.map((item: any) => getStableReplayId(item));
+  const samePageReturned = lastIds.length > 0 && lastIds.every((id: any) => previousIds.has(id));
+
+  if (samePageReturned) return undefined;
+
+  /**
+   * If the backend/service ignores page and limit and returns a full list,
+   * stop here so the horizontal replay row does not keep calling the API.
+   */
+  if (list.length !== limit) return undefined;
+
+  return currentPage + 1;
+}
 
 const VENUES: Venue[] = [
-  { id: "v1", name: "The Wiltern", image: "/images/landing1.png" },
+  { id: 'v1', name: 'The Wiltern', image: '/images/landing1.png' },
   {
-    id: "v2",
-    name: "The Fillmore Philadelphia",
-    image: "/images/events-knowledgehub.jpeg",
+    id: 'v2',
+    name: 'The Fillmore Philadelphia',
+    image: '/images/events-knowledgehub.jpeg',
   },
   {
-    id: "v3",
-    name: "Red Rocks Amphitheatre",
-    image: "/images/art-image-2.png",
+    id: 'v3',
+    name: 'Red Rocks Amphitheatre',
+    image: '/images/art-image-2.png',
   },
   {
-    id: "v4",
-    name: "House of Blues Chicago",
-    image: "/images/art-image-1.png",
+    id: 'v4',
+    name: 'House of Blues Chicago',
+    image: '/images/art-image-1.png',
   },
-  { id: "v5", name: "Irving Plaza", image: "/images/for_creatives.jpeg" },
-  { id: "v6", name: "The Bellwether", image: "/images/profile_background.png" },
+  { id: 'v5', name: 'Irving Plaza', image: '/images/for_creatives.jpeg' },
+  { id: 'v6', name: 'The Bellwether', image: '/images/profile_background.png' },
   {
-    id: "v7",
-    name: "Birdland Jazz Club NYC",
-    image: "/images/for_clients.jpeg",
+    id: 'v7',
+    name: 'Birdland Jazz Club NYC',
+    image: '/images/for_clients.jpeg',
   },
-  { id: "v8", name: "The Belasco", image: "/images/landing2.png" },
+  { id: 'v8', name: 'The Belasco', image: '/images/landing2.png' },
   {
-    id: "v9",
-    name: "Hollywood Palladium",
-    image: "/images/general/portfolio.jpeg",
+    id: 'v9',
+    name: 'Hollywood Palladium',
+    image: '/images/general/portfolio.jpeg',
   },
-  { id: "v10", name: "Bridgestone Arena", image: "/images/hero-image.png" },
+  { id: 'v10', name: 'Bridgestone Arena', image: '/images/hero-image.png' },
 ];
 
 const useSafeQuery = ({ queryKey, queryFn, ...options }: any) => {
@@ -168,20 +318,17 @@ const useSafeQuery = ({ queryKey, queryFn, ...options }: any) => {
     queryFn: async () => {
       try {
         const result = await queryFn();
-        const errorKey = `${queryKey.map(String).join(".")}-error-count`;
+        const errorKey = `${queryKey.map(String).join('.')}-error-count`;
         queryClient.setQueryData([errorKey], 0);
         return result;
       } catch (error: any) {
-        const errorKey = `${queryKey.map(String).join(".")}-error-count`;
-        const currentCount =
-          (queryClient.getQueryData([errorKey]) as number) || 0;
+        const errorKey = `${queryKey.map(String).join('.')}-error-count`;
+        const currentCount = (queryClient.getQueryData([errorKey]) as number) || 0;
 
         queryClient.setQueryData([errorKey], currentCount + 1);
 
         if (currentCount >= 2) {
-          throw new Error(
-            "API temporarily unavailable due to repeated failures",
-          );
+          throw new Error('API temporarily unavailable due to repeated failures');
         }
 
         throw error;
@@ -191,15 +338,14 @@ const useSafeQuery = ({ queryKey, queryFn, ...options }: any) => {
       if (error?.response?.status === 400 || failureCount >= 2) return false;
       return true;
     },
-    retryDelay: (attemptIndex: number) =>
-      Math.min(1000 * 2 ** attemptIndex, 30000),
+    retryDelay: (attemptIndex: number) => Math.min(1000 * 2 ** attemptIndex, 30000),
     staleTime: 300000,
     ...options,
   });
 };
 
 function notifyRailArrowHover() {
-  if (typeof window !== "undefined") {
+  if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(RAIL_ARROW_HOVER_EVENT));
   }
 }
@@ -222,21 +368,11 @@ function extractPlaybackId(source: any) {
       ? source.playback_ids
       : [];
 
-  const publicPlayback = playbackIds.find(
-    (item: any) => item?.policy === "public",
-  );
-  const signedPlayback = playbackIds.find(
-    (item: any) => item?.policy === "signed",
-  );
+  const publicPlayback = playbackIds.find((item: any) => item?.policy === 'public');
+  const signedPlayback = playbackIds.find((item: any) => item?.policy === 'signed');
 
-  return (
-    publicPlayback?.id ||
-    signedPlayback?.id ||
-    playbackIds?.[0]?.id ||
-    undefined
-  );
+  return publicPlayback?.id || signedPlayback?.id || playbackIds?.[0]?.id || undefined;
 }
-
 
 function extractViewerCount(source: any) {
   const possibleValues = [
@@ -263,8 +399,172 @@ function extractViewerCount(source: any) {
   return undefined;
 }
 
+function extractInterestedCount(source: any) {
+  const readCount = (value: any): number | undefined => {
+    if (Array.isArray(value)) return value.length;
+
+    if (value && typeof value === 'object') {
+      const nestedValues = [
+        value.count,
+        value.total,
+        value.value,
+        value.interested,
+        value.interestedCount,
+        value.interested_count,
+        value.registrations,
+        value.registrationsCount,
+        value.registrations_count,
+        value.attendees,
+        value.attendeesCount,
+        value.attendees_count,
+        value.going,
+        value.saved,
+        value.reminders,
+      ];
+
+      for (const nestedValue of nestedValues) {
+        const nestedCount = readCount(nestedValue);
+
+        if (typeof nestedCount === 'number') return nestedCount;
+      }
+    }
+
+    const count = Number(value);
+
+    return Number.isFinite(count) && count >= 0 ? count : undefined;
+  };
+
+  const possibleValues = [
+    source?.interestedCount,
+    source?.interested_count,
+    source?.interestsCount,
+    source?.interests_count,
+    source?.interestedPeopleCount,
+    source?.interested_people_count,
+    source?.interestedUsersCount,
+    source?.interested_users_count,
+    source?.interested,
+    source?.interestedPeople,
+    source?.interested_people,
+    source?.interestedUsers,
+    source?.interested_users,
+    source?.registrationsCount,
+    source?.registrations_count,
+    source?.registrationCount,
+    source?.registration_count,
+    source?.registrations,
+    source?.eventRegistrations,
+    source?.event_registrations,
+    source?.attendeesCount,
+    source?.attendees_count,
+    source?.attendees,
+    source?.goingCount,
+    source?.going_count,
+    source?.going,
+    source?.savedCount,
+    source?.saved_count,
+    source?.saved,
+    source?.remindersCount,
+    source?.reminders_count,
+    source?.reminders,
+    source?.notifyMeCount,
+    source?.notify_me_count,
+    source?.notifyMe,
+    source?.notify_me,
+    source?.likesCount,
+    source?.likes_count,
+    source?.likes,
+    source?.stats?.interested,
+    source?.stats?.interestedCount,
+    source?.stats?.interested_count,
+    source?.stats?.registrations,
+    source?.stats?.registrationsCount,
+    source?.stats?.registrations_count,
+    source?.metrics?.interested,
+    source?.metrics?.interestedCount,
+    source?.metrics?.interested_count,
+    source?.metrics?.registrations,
+    source?.metrics?.registrationsCount,
+    source?.metrics?.registrations_count,
+    source?.counts?.interested,
+    source?.counts?.interestedCount,
+    source?.counts?.registrations,
+  ];
+
+  for (const value of possibleValues) {
+    const count = readCount(value);
+
+    if (typeof count === 'number') {
+      return count;
+    }
+  }
+
+  return undefined;
+}
+
+function extractNotifyMeEnabled(source: any) {
+  const value =
+    source?.isNotifyMeEnabled ??
+    source?.is_notify_me_enabled ??
+    source?.notifyMeEnabled ??
+    source?.notify_me_enabled ??
+    source?.hasNotifyMe ??
+    source?.has_notify_me;
+
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+function extractLiveCategory(source: any) {
+  const pickName = (value: any): string | undefined => {
+    if (!value) return undefined;
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const name = pickName(item);
+
+        if (name) return name;
+      }
+    }
+
+    return (
+      value.name ||
+      value.title ||
+      value.label ||
+      value.slug ||
+      value.type?.name ||
+      value.category?.name
+    );
+  };
+
+  const values = [
+    source?.category,
+    source?.categoryName,
+    source?.category_name,
+    source?.eventCategory,
+    source?.event_category,
+    source?.type,
+    source?.eventType,
+    source?.event_type,
+    source?.typeName,
+    source?.type_name,
+    source?.genres,
+    source?.genre,
+    source?.disciplines,
+    source?.discipline,
+    source?.tags,
+  ];
+
+  for (const value of values) {
+    const name = pickName(value);
+
+    if (typeof name === 'string' && name.trim()) return name.trim();
+  }
+
+  return undefined;
+}
+
 function formatViewerCount(count?: number) {
-  if (typeof count !== "number" || !Number.isFinite(count)) return "";
+  if (typeof count !== 'number' || !Number.isFinite(count)) return '';
 
   if (count >= 1000) {
     return `${(count / 1000).toFixed(count >= 10000 ? 0 : 1)}k watching`;
@@ -273,12 +573,27 @@ function formatViewerCount(count?: number) {
   return `${count} watching`;
 }
 
+function formatInterestedCount(count?: number) {
+  if (typeof count !== 'number' || !Number.isFinite(count)) return '';
+
+  const label = new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(count);
+
+  return `${label} interested`;
+}
+
 function getWatchingLabel(item: ShowCard) {
-  if (typeof item.viewerCount !== "number" || !Number.isFinite(item.viewerCount)) {
-    return "";
+  if (typeof item.viewerCount !== 'number' || !Number.isFinite(item.viewerCount)) {
+    return '';
   }
 
   return formatViewerCount(item.viewerCount);
+}
+
+function getInterestedLabel(item: ShowCard) {
+  return formatInterestedCount(item.interestedCount ?? 0);
 }
 
 function getViewCount(source: any): number | undefined {
@@ -297,18 +612,18 @@ function getViewCount(source: any): number | undefined {
 }
 
 function formatViewCount(count: number) {
-  return `${new Intl.NumberFormat("en-US", {
-    notation: "compact",
+  return `${new Intl.NumberFormat('en-US', {
+    notation: 'compact',
     maximumFractionDigits: 1,
   }).format(count)} views`;
 }
 
 function formatStreamedAt(date?: string) {
-  if (!date) return "Streamed recently";
+  if (!date) return 'Streamed recently';
 
   const streamedAt = new Date(date);
 
-  if (Number.isNaN(streamedAt.getTime())) return "Streamed recently";
+  if (Number.isNaN(streamedAt.getTime())) return 'Streamed recently';
 
   const diffMs = Date.now() - streamedAt.getTime();
   const absMs = Math.max(0, diffMs);
@@ -318,37 +633,37 @@ function formatStreamedAt(date?: string) {
   const month = 30 * day;
   const year = 365 * day;
 
-  if (absMs < minute) return "Streamed just now";
+  if (absMs < minute) return 'Streamed just now';
   if (absMs < hour) {
     const minutes = Math.max(1, Math.round(absMs / minute));
-    return `Streamed ${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+    return `Streamed ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
   }
   if (absMs < day) {
     const hours = Math.max(1, Math.round(absMs / hour));
-    return `Streamed ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+    return `Streamed ${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
   }
   if (absMs < month) {
     const days = Math.max(1, Math.round(absMs / day));
-    return `Streamed ${days} ${days === 1 ? "day" : "days"} ago`;
+    return `Streamed ${days} ${days === 1 ? 'day' : 'days'} ago`;
   }
   if (absMs < year) {
     const months = Math.max(1, Math.round(absMs / month));
-    return `Streamed ${months} ${months === 1 ? "month" : "months"} ago`;
+    return `Streamed ${months} ${months === 1 ? 'month' : 'months'} ago`;
   }
 
   const years = Math.max(1, Math.round(absMs / year));
-  return `Streamed ${years} ${years === 1 ? "year" : "years"} ago`;
+  return `Streamed ${years} ${years === 1 ? 'year' : 'years'} ago`;
 }
 
 function getReplayMetaLabel(item: ShowCard) {
   const views = item.viewCount ?? 0;
-  const viewLabel = views > 0 ? formatViewCount(views) : "Replay";
+  const viewLabel = views > 0 ? formatViewCount(views) : 'Replay';
 
   return `${viewLabel} • ${formatStreamedAt(item.streamedAt)}`;
 }
 
 function saveCardIdToList(storageKey: string, itemId: string) {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
 
   try {
     const raw = window.localStorage.getItem(storageKey);
@@ -361,37 +676,17 @@ function saveCardIdToList(storageKey: string, itemId: string) {
   }
 }
 
-async function enableBrowserNotificationForShow(item: ShowCard) {
-  if (typeof window === "undefined" || !("Notification" in window)) return;
-
-  const permission =
-    Notification.permission === "default"
-      ? await Notification.requestPermission()
-      : Notification.permission;
-
-  if (permission !== "granted") return;
-
-  saveCardIdToList("murikaNotifyMeShows", item.id);
-
-  const title = item.date ? `${item.title} starts ${item.date}` : item.title;
-
-  new Notification("Notification enabled", {
-    body: `We'll notify you about ${title}.`,
-    icon: item.image || DEFAULT_HERO_IMAGE,
-  });
-}
-
 function getClientShareUrl(item: ShowCard) {
-  if (typeof window === "undefined") return "";
+  if (typeof window === 'undefined') return '';
 
-  const locale = window.location.pathname.split("/")[1] || "en";
+  const locale = window.location.pathname.split('/')[1] || 'en';
   return `${window.location.origin}${getShowHref(locale, item)}`;
 }
 
 function getBrowseEventId(id: string) {
-  if (id.startsWith("ls")) return `${Math.min(10, Number(id.slice(2)) + 1)}`;
-  if (id.startsWith("lm")) return `${Math.min(10, Number(id.slice(2)) || 1)}`;
-  if (id.startsWith("vod")) return `${Math.min(10, Number(id.slice(3)) || 1)}`;
+  if (id.startsWith('ls')) return `${Math.min(10, Number(id.slice(2)) + 1)}`;
+  if (id.startsWith('lm')) return `${Math.min(10, Number(id.slice(2)) || 1)}`;
+  if (id.startsWith('vod')) return `${Math.min(10, Number(id.slice(3)) || 1)}`;
   return id;
 }
 
@@ -409,11 +704,11 @@ function getShowHref(locale: string, item: ShowCard) {
 }
 function getPlayerHref(locale: string, item: ShowCard) {
   const params = new URLSearchParams({
-    autoplay: "1",
+    autoplay: '1',
   });
 
   if (item.eventId) {
-    params.set("eventId", item.eventId);
+    params.set('eventId', item.eventId);
   }
 
   /**
@@ -426,11 +721,11 @@ function getPlayerHref(locale: string, item: ShowCard) {
    * - asset.id
    * - asset.muxAssetId
    */
-  if (item.playbackKind === "replay" || item.badge === "Replay") {
+  if (item.playbackKind === 'replay' || item.badge === 'Replay') {
     const recordingId = item.recordingId || item.muxAssetId || item.id;
 
     if (recordingId) {
-      params.set("source", "asset");
+      params.set('source', 'asset');
       return `/${locale}/browse/streams/${recordingId}/player?${params.toString()}`;
     }
   }
@@ -452,7 +747,7 @@ function getPlayerHref(locale: string, item: ShowCard) {
   return null;
 }
 
-function getShowPoster(item: ShowCard, fallback = "/images/hero-image.png") {
+function getShowPoster(item: ShowCard, fallback = '/images/hero-image.png') {
   if (item.image) return item.image;
 
   if (item.playbackId) {
@@ -469,25 +764,25 @@ function getShowPreviewUrl(item: ShowCard) {
    * validates the session through the websocket.
    */
   if (item.isLive) {
-    return "";
+    return '';
   }
 
   if (item.playbackId) {
     return `https://stream.mux.com/${item.playbackId}.m3u8`;
   }
 
-  return "";
+  return '';
 }
 
 function formatRailDateLabel(date?: string) {
-  if (!date) return "";
+  if (!date) return '';
 
   const directDate = new Date(date);
 
   if (!Number.isNaN(directDate.getTime())) {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
     }).format(directDate);
   }
 
@@ -497,28 +792,87 @@ function formatRailDateLabel(date?: string) {
   if (Number.isNaN(parsedDate.getTime())) return date;
 
   const today = new Date();
-  const startOfToday = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const startOfTarget = new Date(
     parsedDate.getFullYear(),
     parsedDate.getMonth(),
-    parsedDate.getDate(),
+    parsedDate.getDate()
   );
 
-  const diffDays = Math.round(
-    (startOfTarget.getTime() - startOfToday.getTime()) / 86400000,
-  );
+  const diffDays = Math.round((startOfTarget.getTime() - startOfToday.getTime()) / 86400000);
 
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Tomorrow";
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
 
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
   }).format(parsedDate);
+}
+
+function formatScheduledLabel(date?: string) {
+  if (!date) return '';
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return '';
+
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const startOfTarget = new Date(
+    scheduledAt.getFullYear(),
+    scheduledAt.getMonth(),
+    scheduledAt.getDate()
+  );
+  const diffDays = Math.round((startOfTarget.getTime() - startOfToday.getTime()) / 86400000);
+
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
+  if (diffDays > 1 && diffDays <= 13) return `In ${diffDays} days`;
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+  }).format(scheduledAt);
+}
+
+function formatScheduledTimeLabel(date?: string) {
+  if (!date) return '';
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return '';
+
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(scheduledAt);
+}
+
+function formatScheduledMetaLabel(date?: string) {
+  if (!date) return '';
+
+  const scheduledAt = new Date(date);
+
+  if (Number.isNaN(scheduledAt.getTime())) return '';
+
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const startOfTarget = new Date(
+    scheduledAt.getFullYear(),
+    scheduledAt.getMonth(),
+    scheduledAt.getDate()
+  );
+  const diffDays = Math.round((startOfTarget.getTime() - startOfToday.getTime()) / 86400000);
+  const dayLabel =
+    diffDays === 0
+      ? 'Today'
+      : diffDays === 1
+        ? 'Tomorrow'
+        : new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(scheduledAt);
+  const timeLabel = formatScheduledTimeLabel(date);
+
+  return timeLabel ? `${dayLabel}, ${timeLabel}` : dayLabel;
 }
 
 function RailDatePill({ label }: { label: string }) {
@@ -529,13 +883,7 @@ function RailDatePill({ label }: { label: string }) {
   );
 }
 
-function PreviewVideo({
-  previewUrl,
-  poster,
-}: {
-  previewUrl: string;
-  poster: string;
-}) {
+function PreviewVideo({ previewUrl, poster }: { previewUrl: string; poster: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -551,13 +899,13 @@ function PreviewVideo({
         videoEl.muted = true;
         videoEl.loop = true;
         videoEl.playsInline = true;
-        videoEl.preload = "metadata";
+        videoEl.preload = 'metadata';
 
-        if (previewUrl.includes(".m3u8")) {
-          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+        if (previewUrl.includes('.m3u8')) {
+          if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
             videoEl.src = previewUrl;
           } else {
-            const Hls = (await import("hls.js")).default;
+            const Hls = (await import('hls.js')).default;
 
             if (!active) return;
 
@@ -578,7 +926,7 @@ function PreviewVideo({
           videoEl.src = previewUrl;
         }
 
-        await videoEl.play().catch(() => { });
+        await videoEl.play().catch(() => {});
       } catch {
         // Keep poster fallback.
       }
@@ -591,13 +939,13 @@ function PreviewVideo({
 
       try {
         hlsInstance?.destroy();
-      } catch { }
+      } catch {}
 
       try {
         videoEl.pause();
-        videoEl.removeAttribute("src");
+        videoEl.removeAttribute('src');
         videoEl.load();
-      } catch { }
+      } catch {}
     };
   }, [previewUrl]);
 
@@ -619,9 +967,7 @@ function useHoverPreview() {
 
   const [mounted, setMounted] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [hoverPosition, setHoverPosition] = useState<HoverPosition | null>(
-    null,
-  );
+  const [hoverPosition, setHoverPosition] = useState<HoverPosition | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -674,19 +1020,16 @@ function useHoverPreview() {
   const openPreview = () => {
     clearCloseTimer();
 
-    if (
-      typeof window !== "undefined" &&
-      (window as any).__murikaRailInteracting
-    ) {
+    if (typeof window !== 'undefined' && (window as any).__murikaRailInteracting) {
       closePreviewNow();
       return;
     }
 
-    if (typeof window !== "undefined") {
+    if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent("murika:card-preview-open", {
+        new CustomEvent('murika:card-preview-open', {
           detail: { id: previewId },
-        }),
+        })
       );
     }
 
@@ -711,16 +1054,10 @@ function useHoverPreview() {
       }
     };
 
-    window.addEventListener(
-      "murika:card-preview-open",
-      closeOtherPreview as EventListener,
-    );
+    window.addEventListener('murika:card-preview-open', closeOtherPreview as EventListener);
 
     return () => {
-      window.removeEventListener(
-        "murika:card-preview-open",
-        closeOtherPreview as EventListener,
-      );
+      window.removeEventListener('murika:card-preview-open', closeOtherPreview as EventListener);
     };
   }, [previewId]);
 
@@ -733,15 +1070,12 @@ function useHoverPreview() {
       }
     };
 
-    window.addEventListener(
-      "murika:rail-interacting",
-      closeDuringRailInteraction as EventListener,
-    );
+    window.addEventListener('murika:rail-interacting', closeDuringRailInteraction as EventListener);
 
     return () => {
       window.removeEventListener(
-        "murika:rail-interacting",
-        closeDuringRailInteraction as EventListener,
+        'murika:rail-interacting',
+        closeDuringRailInteraction as EventListener
       );
     };
   }, []);
@@ -751,12 +1085,12 @@ function useHoverPreview() {
 
     const handleScrollOrResize = () => updateHoverPosition();
 
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
 
     return () => {
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
     };
   }, [isPreviewOpen]);
 
@@ -814,12 +1148,12 @@ function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
     isInteractingRef.current = active;
     setIsInteracting(active);
 
-    if (typeof window !== "undefined") {
+    if (typeof window !== 'undefined') {
       (window as any).__murikaRailInteracting = active;
       window.dispatchEvent(
-        new CustomEvent("murika:rail-interacting", {
+        new CustomEvent('murika:rail-interacting', {
           detail: { active },
-        }),
+        })
       );
     }
   };
@@ -843,9 +1177,7 @@ function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
     const update = () => updateScrollState();
 
     const rafOne = window.requestAnimationFrame(update);
-    const rafTwo = window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(update),
-    );
+    const rafTwo = window.requestAnimationFrame(() => window.requestAnimationFrame(update));
     const timeoutOne = window.setTimeout(update, 100);
     const timeoutTwo = window.setTimeout(update, 500);
 
@@ -862,12 +1194,12 @@ function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
       });
     };
 
-    rail.addEventListener("scroll", handleNativeScroll, { passive: true });
-    window.addEventListener("resize", update);
+    rail.addEventListener('scroll', handleNativeScroll, { passive: true });
+    window.addEventListener('resize', update);
 
     let resizeObserver: ResizeObserver | null = null;
 
-    if (typeof ResizeObserver !== "undefined") {
+    if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(update);
       resizeObserver.observe(rail);
     }
@@ -883,14 +1215,14 @@ function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
       if (scrollRafRef.current) {
         window.cancelAnimationFrame(scrollRafRef.current);
       }
-      rail.removeEventListener("scroll", handleNativeScroll);
-      window.removeEventListener("resize", update);
+      rail.removeEventListener('scroll', handleNativeScroll);
+      window.removeEventListener('resize', update);
       resizeObserver?.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  const scroll = (direction: "left" | "right") => {
+  const scroll = (direction: 'left' | 'right') => {
     const rail = railRef.current;
     if (!rail || isAnimating) return;
 
@@ -898,14 +1230,11 @@ function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
     setRailInteracting(true);
     setIsAnimating(true);
 
-    const distance = Math.max(
-      scrollAmount,
-      Math.floor(rail.clientWidth * 0.72),
-    );
+    const distance = Math.max(scrollAmount, Math.floor(rail.clientWidth * 0.72));
 
     rail.scrollBy({
-      left: direction === "right" ? distance : -distance,
-      behavior: "smooth",
+      left: direction === 'right' ? distance : -distance,
+      behavior: 'smooth',
     });
 
     window.setTimeout(updateScrollState, 80);
@@ -924,10 +1253,7 @@ function useHorizontalRail(scrollAmount = 620, deps: DependencyList = []) {
     const maxScrollLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
     if (maxScrollLeft <= 8) return;
 
-    const delta =
-      Math.abs(event.deltaX) > Math.abs(event.deltaY)
-        ? event.deltaX
-        : event.deltaY;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
 
     if (!delta) return;
 
@@ -1050,12 +1376,12 @@ function ShareDialog({
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === 'Escape') onClose();
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
 
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   useEffect(() => {
@@ -1079,45 +1405,46 @@ function ShareDialog({
 
   const shareOptions = [
     {
-      label: "Embed",
+      label: 'Embed',
       icon: Code2,
-      className: "bg-white text-[#242424]",
+      className: 'bg-white text-[#242424]',
       onClick: copyLink,
     },
     {
-      label: "X",
-      textIcon: "X",
-      className: "bg-black text-white",
+      label: 'X',
+      textIcon: 'X',
+      className: 'bg-black text-white',
       onClick: () =>
         window.open(
           `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`,
-          "_blank",
+          '_blank'
         ),
     },
     {
-      label: "WhatsApp",
-      textIcon: "☎",
-      className: "bg-[#25D366] text-white",
-      onClick: () => window.open(`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`, "_blank"),
+      label: 'WhatsApp',
+      textIcon: '☎',
+      className: 'bg-[#25D366] text-white',
+      onClick: () => window.open(`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`, '_blank'),
     },
     {
-      label: "Messages",
+      label: 'Messages',
       icon: MessageCircle,
-      className: "bg-white text-[#315bea]",
+      className: 'bg-white text-[#315bea]',
       onClick: () => {
         window.location.href = `sms:?&body=${encodedTitle}%20${encodedUrl}`;
       },
     },
     {
-      label: "Facebook",
-      textIcon: "f",
-      className: "bg-[#31569a] text-white",
-      onClick: () => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, "_blank"),
+      label: 'Facebook',
+      textIcon: 'f',
+      className: 'bg-[#31569a] text-white',
+      onClick: () =>
+        window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, '_blank'),
     },
     {
-      label: "Email",
+      label: 'Email',
       icon: Mail,
-      className: "bg-white text-[#242424]",
+      className: 'bg-white text-[#242424]',
       onClick: () => {
         window.location.href = `mailto:?subject=${encodedTitle}&body=${encodedUrl}`;
       },
@@ -1127,14 +1454,14 @@ function ShareDialog({
   return createPortal(
     <div
       className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/70 px-4"
-      onClick={(event) => {
+      onClick={event => {
         event.stopPropagation();
         onClose();
       }}
     >
       <div
         className="w-full max-w-[470px] rounded-xl bg-[#222] p-6 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
-        onClick={(event) => {
+        onClick={event => {
           event.stopPropagation();
         }}
       >
@@ -1156,7 +1483,7 @@ function ShareDialog({
             <button
               key={label}
               type="button"
-              onClick={(event) => {
+              onClick={event => {
                 event.preventDefault();
                 event.stopPropagation();
                 onClick();
@@ -1178,7 +1505,7 @@ function ShareDialog({
 
           <button
             type="button"
-            onClick={(event) => {
+            onClick={event => {
               event.preventDefault();
               event.stopPropagation();
               void copyLink();
@@ -1186,12 +1513,12 @@ function ShareDialog({
             className="mr-2 inline-flex h-9 items-center gap-2 rounded-full border border-white/20 px-4 text-sm font-bold text-white transition hover:bg-white/10"
           >
             <Copy className="h-4 w-4" />
-            {copied ? "Copied" : "Copy"}
+            {copied ? 'Copied' : 'Copy'}
           </button>
         </div>
       </div>
     </div>,
-    document.body,
+    document.body
   );
 }
 function CardOverflowMenu({
@@ -1224,7 +1551,7 @@ function CardOverflowMenu({
       const viewportPadding = 12;
       const left = Math.min(
         window.innerWidth - menuWidth - viewportPadding,
-        Math.max(viewportPadding, rect.right - menuWidth),
+        Math.max(viewportPadding, rect.right - menuWidth)
       );
 
       setMenuPosition({
@@ -1236,23 +1563,20 @@ function CardOverflowMenu({
     const handlePointerDown = (event: globalThis.MouseEvent) => {
       const target = event.target as Node;
 
-      if (
-        !menuRef.current?.contains(target) &&
-        !buttonRef.current?.contains(target)
-      ) {
+      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) {
         setIsOpen(false);
       }
     };
 
     updateMenuPosition();
-    document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("resize", updateMenuPosition);
-    window.addEventListener("scroll", updateMenuPosition, true);
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
 
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("resize", updateMenuPosition);
-      window.removeEventListener("scroll", updateMenuPosition, true);
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
     };
   }, [isOpen]);
 
@@ -1265,46 +1589,37 @@ function CardOverflowMenu({
 
   const menuItems = [
     {
-      label: "Add to Queue",
+      label: 'Add to Queue',
       icon: ListPlus,
-      onClick: () =>
-        onRequireAuthAction(() =>
-          saveCardIdToList("murikaQueuedShows", item.id),
-        ),
+      onClick: () => onRequireAuthAction(() => saveCardIdToList('murikaQueuedShows', item.id)),
     },
     {
-      label: "Save to Watch later",
+      label: 'Save to Watch later',
       icon: Bookmark,
-      onClick: () =>
-        onRequireAuthAction(() =>
-          saveCardIdToList("murikaWatchLaterShows", item.id),
-        ),
+      onClick: () => onRequireAuthAction(() => saveCardIdToList('murikaWatchLaterShows', item.id)),
     },
     {
-      label: "Share",
+      label: 'Share',
       icon: Share2,
       onClick: () => setIsShareOpen(true),
     },
     {
-      label: "Report",
+      label: 'Report',
       icon: Flag,
-      onClick: () =>
-        onRequireAuthAction(() =>
-          saveCardIdToList("murikaReportedShows", item.id),
-        ),
+      onClick: () => onRequireAuthAction(() => saveCardIdToList('murikaReportedShows', item.id)),
     },
   ];
 
   return (
     <div
       className="relative z-[80] shrink-0"
-      onPointerDown={(event) => {
+      onPointerDown={event => {
         event.stopPropagation();
       }}
-      onMouseDown={(event) => {
+      onMouseDown={event => {
         event.stopPropagation();
       }}
-      onClick={(event) => {
+      onClick={event => {
         event.preventDefault();
         event.stopPropagation();
       }}
@@ -1314,10 +1629,10 @@ function CardOverflowMenu({
         type="button"
         aria-label="More actions"
         aria-expanded={isOpen}
-        onClick={(event) => {
+        onClick={event => {
           event.preventDefault();
           event.stopPropagation();
-          setIsOpen((current) => !current);
+          setIsOpen(current => !current);
         }}
         className="relative z-[90] flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
       >
@@ -1326,46 +1641,42 @@ function CardOverflowMenu({
 
       {isOpen && mounted
         ? createPortal(
-          <div
-            ref={menuRef}
-            className="fixed z-[100000] w-56 overflow-hidden rounded-xl bg-[#242424] py-2 text-sm font-semibold text-white shadow-[0_18px_42px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
-            style={{
-              top: menuPosition.top,
-              left: menuPosition.left,
-            }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-            }}
-            onMouseDown={(event) => {
-              event.stopPropagation();
-            }}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-          >
-            {menuItems.map(({ label, icon: Icon, onClick }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={handleMenuAction(onClick)}
-                className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/10"
-              >
-                <Icon className="h-5 w-5 text-white/85" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )
+            <div
+              ref={menuRef}
+              className="fixed z-[100000] w-56 overflow-hidden rounded-xl bg-[#242424] py-2 text-sm font-semibold text-white shadow-[0_18px_42px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
+              style={{
+                top: menuPosition.top,
+                left: menuPosition.left,
+              }}
+              onPointerDown={event => {
+                event.stopPropagation();
+              }}
+              onMouseDown={event => {
+                event.stopPropagation();
+              }}
+              onClick={event => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              {menuItems.map(({ label, icon: Icon, onClick }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={handleMenuAction(onClick)}
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/10"
+                >
+                  <Icon className="h-5 w-5 text-white/85" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>,
+            document.body
+          )
         : null}
 
       {mounted && (
-        <ShareDialog
-          item={item}
-          isOpen={isShareOpen}
-          onClose={() => setIsShareOpen(false)}
-        />
+        <ShareDialog item={item} isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
       )}
     </div>
   );
@@ -1381,7 +1692,7 @@ function ShowRailCard({
   onRequireAuthNavigate,
   onRequireAuthAction,
   showRank = false,
-  variant = "event",
+  variant = 'event',
 }: {
   item: ShowCard;
   index?: number;
@@ -1407,41 +1718,75 @@ function ShowRailCard({
   } = useHoverPreview();
 
   const navigationLockRef = useRef(false);
+  const [isReminderSaved, setIsReminderSaved] = useState(false);
+  const [displayedInterestedCount, setDisplayedInterestedCount] = useState(
+    item.interestedCount ?? 0
+  );
 
-  const dateLabel = formatRailDateLabel(item.date);
+  const dateLabel = item.scheduledLabel || formatRailDateLabel(item.scheduledAt || item.date);
   const href = getShowHref(locale, item);
   const playerHref = getPlayerHref(locale, item);
   const playerOrDetailsHref = playerHref || href;
 
   const poster = getShowPoster(
     item,
-    variant === "replay" ? "/images/landing1.png" : "/images/hero-image.png",
+    variant === 'replay' ? '/images/landing1.png' : '/images/hero-image.png'
   );
 
-  const previewUrl = getShowPreviewUrl(item);
+  const isReplayCard =
+    variant === 'replay' || item.playbackKind === 'replay' || item.badge === 'Replay';
+  const isRecentLiveCard = variant === 'recent-live';
+  const isPaidWatchedCard = variant === 'paid-watched';
+  const shouldShowLive = Boolean(item.isLive && !isReplayCard);
+  const previewUrl =
+    isReplayCard && item.playbackId
+      ? `https://stream.mux.com/${item.playbackId}.m3u8`
+      : getShowPreviewUrl({ ...item, isLive: shouldShowLive });
 
-  const typeLabel = item.isLive
-    ? "Live"
-    : variant === "replay"
-      ? "Replay"
-      : "Event";
+  const typeLabel = isReplayCard
+    ? 'Replay'
+    : isPaidWatchedCard
+      ? 'Paid and Watched'
+      : isRecentLiveCard
+        ? 'Recent Live'
+        : shouldShowLive
+          ? 'Live'
+          : 'Event';
+  const subtitleLabel =
+    variant === 'event'
+      ? item.category || item.badge || 'Live event'
+      : isPaidWatchedCard
+        ? 'Paid and watched'
+        : isRecentLiveCard
+          ? item.category || 'Recent live stream'
+          : item.category || item.artist;
 
-  const description =
-    variant === "replay"
-      ? "Watch this replay on demand."
-      : item.isLive
-        ? "Watch this live event on Murika."
-        : item.date
-          ? `Starts on ${item.date}.`
-          : "Discover this Murika event.";
+  const description = isReplayCard
+    ? 'Watch this replay on demand.'
+    : isPaidWatchedCard
+      ? 'Revisit a livestream you unlocked and watched.'
+      : isRecentLiveCard
+        ? 'Catch up on this recent Murika livestream.'
+        : shouldShowLive
+          ? 'Watch this live event on Murika.'
+          : dateLabel
+            ? `Starts ${dateLabel.toLowerCase()}.`
+            : 'Discover this Murika event.';
+  const eventMetaParts = [formatInterestedCount(displayedInterestedCount)].filter(Boolean);
+  const shouldShowEventMeta = variant === 'event' && !item.isLive;
+
+  useEffect(() => {
+    const reminderSaved = Boolean(item.isNotifyMeEnabled) || isStreamReminderSaved(item.id);
+
+    setIsReminderSaved(reminderSaved);
+    setDisplayedInterestedCount(item.interestedCount ?? 0);
+  }, [item.id, item.interestedCount, item.isNotifyMeEnabled]);
 
   const isInteractiveTarget = (target: EventTarget | null) => {
     const element = target as HTMLElement | null;
 
     return Boolean(
-      element?.closest(
-        "button,a,input,textarea,select,[data-ignore-card-click='true']",
-      ),
+      element?.closest("button,a,input,textarea,select,[data-ignore-card-click='true']")
     );
   };
 
@@ -1478,9 +1823,7 @@ function ShowRailCard({
     navigateOnce(targetHref);
   };
 
-  const handlePreviewPointerDownCapture = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) => {
+  const handlePreviewPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (isInteractiveTarget(event.target)) return;
@@ -1501,12 +1844,10 @@ function ShowRailCard({
           className="murika-rail-card-media group/media relative h-[190px] cursor-pointer origin-top overflow-hidden rounded-xl border border-white/10 bg-[#111] transition-shadow duration-300 hover:z-30 hover:shadow-[0_20px_45px_rgba(0,0,0,0.75)] focus:outline-none focus:ring-2 focus:ring-primary/70 md:h-[226px]"
           onMouseEnter={openPreview}
           onMouseLeave={scheduleClosePreview}
-          onMouseDown={(event) =>
-            handleCardMouseDown(event, playerOrDetailsHref)
-          }
-          onClick={(event) => handleCardClick(event, playerOrDetailsHref)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
+          onMouseDown={event => handleCardMouseDown(event, playerOrDetailsHref)}
+          onClick={event => handleCardClick(event, playerOrDetailsHref)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
 
             event.preventDefault();
             event.stopPropagation();
@@ -1514,15 +1855,11 @@ function ShowRailCard({
             navigateOnce(playerOrDetailsHref);
           }}
         >
-          <img
-            src={poster}
-            alt={item.title}
-            className="h-full w-full object-cover"
-          />
+          <img src={poster} alt={item.title} className="h-full w-full object-cover" />
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
-          {item.isLive ? (
+          {shouldShowLive ? (
             <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[0_10px_20px_rgba(0,0,0,0.22)] backdrop-blur-md">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
               Live Now
@@ -1539,12 +1876,10 @@ function ShowRailCard({
             role="button"
             tabIndex={0}
             className="min-w-0 flex-1 cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/60"
-            onMouseDown={(event) =>
-              handleCardMouseDown(event, playerOrDetailsHref)
-            }
-            onClick={(event) => handleCardClick(event, playerOrDetailsHref)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
+            onMouseDown={event => handleCardMouseDown(event, playerOrDetailsHref)}
+            onClick={event => handleCardClick(event, playerOrDetailsHref)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
 
               event.preventDefault();
               event.stopPropagation();
@@ -1553,230 +1888,241 @@ function ShowRailCard({
             }}
           >
             <p className="line-clamp-1 text-base font-bold leading-6 text-white transition-colors group-hover:text-brand-red md:text-lg">
-              {showRank && typeof index === "number" && (
+              {showRank && typeof index === 'number' && (
                 <span className="mr-3 inline-block text-3xl font-black leading-none text-primary md:text-4xl">
-                  {String(index + 1).padStart(2, "0")}
+                  {String(index + 1).padStart(2, '0')}
                 </span>
               )}
               {item.title}
             </p>
 
-            <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
-              {item.artist}
+            <p
+              className={`mt-1 line-clamp-1 text-sm leading-5 ${
+                variant === 'event'
+                  ? 'font-black uppercase tracking-wider text-primary'
+                  : 'font-medium text-white/55'
+              }`}
+            >
+              {subtitleLabel}
             </p>
 
-            {item.isLive && getWatchingLabel(item) && (
+            {shouldShowLive && getWatchingLabel(item) && (
               <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
                 {getWatchingLabel(item)}
               </p>
             )}
 
-            {variant === "replay" && (
+            {(isReplayCard || isRecentLiveCard || isPaidWatchedCard) && (
               <p className="mt-1 line-clamp-1 text-sm font-medium leading-5 text-white/55">
                 {getReplayMetaLabel(item)}
               </p>
             )}
 
-            {variant === "event" && !item.isLive && (
-              <button
-                type="button"
-                data-ignore-card-click="true"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onRequireAuthAction(() => {
-                    void enableBrowserNotificationForShow(item);
-                  });
-                }}
-                className="relative z-30 mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/18"
-              >
-                <Bell className="h-4 w-4" />
-                Notify me
-              </button>
+            {shouldShowEventMeta && (
+              <>
+                {(item.scheduledMetaLabel || eventMetaParts.length > 0) && (
+                  <div className="mt-1 flex min-w-0 items-center gap-3 text-sm font-medium leading-5 text-white/55">
+                    {item.scheduledMetaLabel && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                        <span className="truncate">{item.scheduledMetaLabel}</span>
+                      </span>
+                    )}
+                    {eventMetaParts.length > 0 && (
+                      <span className="truncate">{eventMetaParts.join(' • ')}</span>
+                    )}
+                  </div>
+                )}
+
+                <StreamNotifyButton
+                  target={{
+                    id: item.id,
+                    streamId: item.streamRouteId,
+                    title: item.title,
+                    startAt: item.scheduledAt || item.date || null,
+                    image: poster,
+                    interestedCount: displayedInterestedCount,
+                    isNotifyMeEnabled: item.isNotifyMeEnabled,
+                  }}
+                  initialSaved={isReminderSaved}
+                  onSavedChange={setIsReminderSaved}
+                  onCountChange={setDisplayedInterestedCount}
+                  onRequireAuthAction={onRequireAuthAction}
+                />
+              </>
             )}
           </div>
 
-          <CardOverflowMenu
-            item={item}
-            onRequireAuthAction={onRequireAuthAction}
-          />
+          <CardOverflowMenu item={item} onRequireAuthAction={onRequireAuthAction} />
         </div>
       </div>
 
       {mounted && isPreviewOpen && hoverPosition
         ? createPortal(
-          <div
-            role="button"
-            tabIndex={0}
-            className="fixed z-[99999] cursor-pointer overflow-hidden rounded-[16px] border border-white/10 bg-[#181818] shadow-[0_24px_70px_rgba(0,0,0,0.95)] outline-none transition-transform duration-200"
-            style={{
-              top: hoverPosition.top,
-              left: hoverPosition.left,
-              width: hoverPosition.width,
-            }}
-            onMouseEnter={() => {
-              clearCloseTimer();
-              openPreview();
-            }}
-            onMouseLeave={scheduleClosePreview}
-            onPointerDownCapture={handlePreviewPointerDownCapture}
-            onMouseDown={(event) =>
-              handleCardMouseDown(event, playerOrDetailsHref)
-            }
-            onClick={(event) =>
-              handleCardClick(event, playerOrDetailsHref)
-            }
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
+            <div
+              role="button"
+              tabIndex={0}
+              className="fixed z-[99999] cursor-pointer overflow-hidden rounded-[16px] border border-white/10 bg-[#181818] shadow-[0_24px_70px_rgba(0,0,0,0.95)] outline-none transition-transform duration-200"
+              style={{
+                top: hoverPosition.top,
+                left: hoverPosition.left,
+                width: hoverPosition.width,
+              }}
+              onMouseEnter={() => {
+                clearCloseTimer();
+                openPreview();
+              }}
+              onMouseLeave={scheduleClosePreview}
+              onPointerDownCapture={handlePreviewPointerDownCapture}
+              onMouseDown={event => handleCardMouseDown(event, playerOrDetailsHref)}
+              onClick={event => handleCardClick(event, playerOrDetailsHref)}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
 
-              event.preventDefault();
-              event.stopPropagation();
+                event.preventDefault();
+                event.stopPropagation();
 
-              navigateOnce(playerOrDetailsHref);
-            }}
-          >
-            <div className="relative h-[205px] bg-black">
-              {previewUrl ? (
-                <PreviewVideo previewUrl={previewUrl} poster={poster} />
-              ) : (
-                <img
-                  src={poster}
-                  alt={item.title}
-                  className="h-full w-full object-cover"
-                />
-              )}
+                navigateOnce(playerOrDetailsHref);
+              }}
+            >
+              <div className="relative h-[205px] bg-black">
+                {previewUrl ? (
+                  <PreviewVideo previewUrl={previewUrl} poster={poster} />
+                ) : (
+                  <img src={poster} alt={item.title} className="h-full w-full object-cover" />
+                )}
 
-              <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
 
-              <div className="absolute left-4 top-4">
-                {item.isLive ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                    Live Now
-                  </span>
-                ) : dateLabel ? (
-                  <span className="inline-flex rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
-                    {dateLabel}
-                  </span>
-                ) : null}
+                <div className="absolute left-4 top-4">
+                  {shouldShowLive ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                      Live Now
+                    </span>
+                  ) : dateLabel ? (
+                    <span className="inline-flex rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
+                      {dateLabel}
+                    </span>
+                  ) : null}
+                </div>
               </div>
-            </div>
 
-            <div className="p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      data-ignore-card-click="true"
+                      onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        navigateOnce(playerOrDetailsHref);
+                      }}
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
+                      aria-label={
+                        shouldShowLive
+                          ? 'Watch live'
+                          : isReplayCard || isRecentLiveCard || isPaidWatchedCard
+                            ? 'Play replay'
+                            : 'Open event'
+                      }
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-ignore-card-click="true"
+                      onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onRequireAuthAction(() => onToggleMyShow(item.id));
+                      }}
+                      className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
+                      aria-label={isInMyShows ? 'Remove from My Shows' : 'Add to My Shows'}
+                    >
+                      {isInMyShows ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-ignore-card-click="true"
+                      onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onRequireAuthAction(() => onToggleLike(item.id));
+                      }}
+                      className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 transition ${
+                        isLiked
+                          ? 'border-white bg-white text-black'
+                          : 'border-white/35 bg-black/35 text-white hover:border-white hover:bg-white/10'
+                      }`}
+                      aria-label={isLiked ? 'Unlike' : 'Like'}
+                    >
+                      <ThumbsUp className="h-5 w-5" />
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     data-ignore-card-click="true"
-                    onClick={(event) => {
+                    onClick={event => {
                       event.preventDefault();
                       event.stopPropagation();
                       navigateOnce(playerOrDetailsHref);
                     }}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
-                    aria-label={
-                      item.isLive
-                        ? "Watch live"
-                        : variant === "replay"
-                          ? "Play replay"
-                          : "Open event"
-                    }
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                  </button>
-
-                  <button
-                    type="button"
-                    data-ignore-card-click="true"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onRequireAuthAction(() => onToggleMyShow(item.id));
-                    }}
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
-                    aria-label={
-                      isInMyShows
-                        ? "Remove from My Shows"
-                        : "Add to My Shows"
-                    }
+                    aria-label="More details"
                   >
-                    {isInMyShows ? (
-                      <Check className="h-5 w-5" />
-                    ) : (
-                      <Plus className="h-5 w-5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-ignore-card-click="true"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onRequireAuthAction(() => onToggleLike(item.id));
-                    }}
-                    className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 transition ${isLiked
-                      ? "border-white bg-white text-black"
-                      : "border-white/35 bg-black/35 text-white hover:border-white hover:bg-white/10"
-                      }`}
-                    aria-label={isLiked ? "Unlike" : "Like"}
-                  >
-                    <ThumbsUp className="h-5 w-5" />
+                    <ChevronDown className="h-5 w-5" />
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  data-ignore-card-click="true"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    navigateOnce(playerOrDetailsHref);
-                  }}
-                  className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
-                  aria-label="More details"
-                >
-                  <ChevronDown className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-black text-white/75">
-                <span className="rounded-md border border-white/35 px-2.5 py-1 uppercase">
-                  {typeLabel}
-                </span>
-
-                {item.quality && (
-                  <span className="rounded-md border border-white/25 px-2.5 py-1 text-xs uppercase">
-                    {item.quality}
+                <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-black text-white/75">
+                  <span className="rounded-md border border-white/35 px-2.5 py-1 uppercase">
+                    {typeLabel}
                   </span>
-                )}
 
-                <span>{item.isFree ? "Free" : "Premium"}</span>
+                  {item.quality && (
+                    <span className="rounded-md border border-white/25 px-2.5 py-1 text-xs uppercase">
+                      {item.quality}
+                    </span>
+                  )}
 
-                {item.isLive && getWatchingLabel(item) && (
-                  <span>{getWatchingLabel(item)}</span>
-                )}
+                  <span>{item.isFree ? 'Free' : 'Premium'}</span>
 
-                {variant === "replay" && (
-                  <span>{getReplayMetaLabel(item)}</span>
-                )}
+                  {shouldShowLive && getWatchingLabel(item) && (
+                    <span>{getWatchingLabel(item)}</span>
+                  )}
+
+                  {(isReplayCard || isRecentLiveCard || isPaidWatchedCard) && (
+                    <span>{getReplayMetaLabel(item)}</span>
+                  )}
+
+                  {shouldShowEventMeta && item.scheduledMetaLabel && (
+                    <span>{item.scheduledMetaLabel}</span>
+                  )}
+
+                  {shouldShowEventMeta &&
+                    eventMetaParts.map(part => <span key={part}>{part}</span>)}
+                </div>
+
+                <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
+                  {item.title}
+                </h3>
+
+                <p className="mt-3 line-clamp-2 text-base font-medium leading-7 text-white/65">
+                  {item.artist || 'Murika creator event.'}
+                </p>
+
+                <p className="mt-4 line-clamp-2 text-sm font-semibold leading-6 text-white/80">
+                  {description}
+                </p>
               </div>
-
-              <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
-                {item.title}
-              </h3>
-
-              <p className="mt-3 line-clamp-2 text-base font-medium leading-7 text-white/65">
-                {item.artist || "Murika creator event."}
-              </p>
-
-              <p className="mt-4 line-clamp-2 text-sm font-semibold leading-6 text-white/80">
-                {description}
-              </p>
-            </div>
-          </div>,
-          document.body,
-        )
+            </div>,
+            document.body
+          )
         : null}
     </>
   );
@@ -1788,13 +2134,13 @@ function RailArrow({
   isAnimating,
   onClick,
 }: {
-  direction: "left" | "right";
+  direction: 'left' | 'right';
   isScrollable: boolean;
   canScroll: boolean;
   isAnimating: boolean;
   onClick: () => void;
 }) {
-  const Icon = direction === "left" ? ChevronLeft : ChevronRight;
+  const Icon = direction === 'left' ? ChevronLeft : ChevronRight;
 
   if (!isScrollable) return null;
 
@@ -1809,25 +2155,29 @@ function RailArrow({
       }}
       aria-label={`Scroll ${direction}`}
       disabled={!canScroll || isAnimating}
-      className={`absolute top-[103px] z-[100000] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.55)] backdrop-blur transition-all duration-300 group-hover/row:opacity-100 md:top-[121px] md:inline-flex ${direction === "left" ? "left-[var(--page-gutter)]" : "right-[var(--page-gutter)]"
-        } ${canScroll
-          ? "hover:scale-105 hover:border-brand-red/60 hover:bg-brand-red/45"
-          : "cursor-not-allowed group-hover/row:opacity-35"
-        }`}
+      className={`absolute top-[103px] z-[100000] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.55)] backdrop-blur transition-all duration-300 group-hover/row:opacity-100 md:top-[121px] md:inline-flex ${
+        direction === 'left' ? 'left-[var(--page-gutter)]' : 'right-[var(--page-gutter)]'
+      } ${
+        canScroll
+          ? 'hover:scale-105 hover:border-brand-red/60 hover:bg-brand-red/45'
+          : 'cursor-not-allowed group-hover/row:opacity-35'
+      }`}
     >
       <Icon className="h-5 w-5" />
     </button>
   );
 }
 
-function RailShadow({ side, show }: { side: "left" | "right"; show: boolean }) {
+function RailShadow({ side, show }: { side: 'left' | 'right'; show: boolean }) {
   return (
     <div
-      className={`pointer-events-none absolute inset-y-0 ${side === "left"
-        ? "left-0 bg-[linear-gradient(to_right,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]"
-        : "right-0 bg-[linear-gradient(to_left,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]"
-        } z-20 hidden w-[calc(var(--page-gutter)+4rem)] transition-opacity duration-300 sm:block ${show ? "opacity-100" : "opacity-0"
-        }`}
+      className={`pointer-events-none absolute inset-y-0 ${
+        side === 'left'
+          ? 'left-0 bg-[linear-gradient(to_right,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]'
+          : 'right-0 bg-[linear-gradient(to_left,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]'
+      } z-20 hidden w-[calc(var(--page-gutter)+4rem)] transition-opacity duration-300 sm:block ${
+        show ? 'opacity-100' : 'opacity-0'
+      }`}
     />
   );
 }
@@ -1839,6 +2189,9 @@ function InlineRail({
   children,
   scrollAmount = 620,
   resetKey,
+  hasMore = false,
+  isLoadingMore = false,
+  onReachEnd,
 }: {
   title: string;
   ctaLabel?: string;
@@ -1846,6 +2199,9 @@ function InlineRail({
   children: ReactNode;
   scrollAmount?: number;
   resetKey?: string | number;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onReachEnd?: () => void;
 }) {
   const {
     railRef,
@@ -1865,7 +2221,31 @@ function InlineRail({
     handleClickCapture,
   } = useHorizontalRail(scrollAmount, [resetKey]);
 
-  const edgePadding = "var(--page-gutter)";
+  const edgePadding = 'var(--page-gutter)';
+
+  const maybeLoadMore = useCallback(() => {
+    const rail = railRef.current;
+
+    if (!rail || !hasMore || isLoadingMore || !onReachEnd) return;
+
+    const remainingScroll = rail.scrollWidth - rail.scrollLeft - rail.clientWidth;
+
+    if (remainingScroll <= 520) {
+      onReachEnd();
+    }
+  }, [hasMore, isLoadingMore, onReachEnd, railRef]);
+
+  const handleRailScroll = () => {
+    maybeLoadMore();
+  };
+
+  const handleArrowScroll = (direction: 'left' | 'right') => {
+    scroll(direction);
+
+    if (direction === 'right') {
+      window.setTimeout(maybeLoadMore, 640);
+    }
+  };
 
   return (
     <section className="group/rail relative mb-10">
@@ -1892,14 +2272,14 @@ function InlineRail({
 
       <div
         className="group/row relative w-full"
-        data-rail-interacting={isInteracting ? "true" : "false"}
+        data-rail-interacting={isInteracting ? 'true' : 'false'}
       >
         <RailArrow
           direction="left"
           isScrollable={isScrollable}
           canScroll={canScrollLeft}
           isAnimating={isAnimating}
-          onClick={() => scroll("left")}
+          onClick={() => handleArrowScroll('left')}
         />
 
         <RailArrow
@@ -1907,7 +2287,7 @@ function InlineRail({
           isScrollable={isScrollable}
           canScroll={canScrollRight}
           isAnimating={isAnimating}
-          onClick={() => scroll("right")}
+          onClick={() => handleArrowScroll('right')}
         />
 
         <RailShadow side="left" show={isScrollable && canScrollLeft} />
@@ -1915,6 +2295,7 @@ function InlineRail({
 
         <div
           ref={railRef}
+          onScroll={handleRailScroll}
           onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -1922,14 +2303,15 @@ function InlineRail({
           onPointerCancel={handlePointerCancel}
           onPointerLeave={handlePointerLeave}
           onClickCapture={handleClickCapture}
-          className={`scrollbar-hide flex gap-4 overflow-x-auto overflow-y-visible pt-2 md:gap-6 lg:pb-16 [overscroll-behavior-x:contain] [scroll-behavior:auto] [touch-action:pan-x] ${isDragging ? "cursor-grabbing select-none" : "cursor-grab"
-            }`}
+          className={`scrollbar-hide flex gap-4 overflow-x-auto overflow-y-visible pt-2 md:gap-6 lg:pb-16 [overscroll-behavior-x:contain] [scroll-behavior:auto] [touch-action:pan-x] ${
+            isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+          }`}
           style={{
             paddingLeft: edgePadding,
             paddingRight: edgePadding,
             scrollPaddingLeft: edgePadding,
             scrollPaddingRight: edgePadding,
-            WebkitOverflowScrolling: "touch",
+            WebkitOverflowScrolling: 'touch',
           }}
         >
           {children}
@@ -1949,45 +2331,77 @@ function ErrorDisplay({
   onRetry?: () => void;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col items-center rounded-xl border border-white/10 bg-white/5 p-6 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-red/20">
-        <svg
-          className="h-6 w-6 text-brand-red"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={AlertCircle}
+      actionLabel="Try again"
+      onAction={onRetry}
+      tone="error"
+    />
+  );
+}
+
+function RailUnavailableState({
+  title,
+  message,
+  icon: Icon,
+  actionLabel,
+  onAction,
+  tone = 'empty',
+}: {
+  title: string;
+  message: string;
+  icon: ComponentType<{ className?: string }>;
+  actionLabel?: string;
+  onAction?: () => void;
+  tone?: 'empty' | 'error';
+}) {
+  return (
+    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-6 py-8 shadow-[0_18px_48px_rgba(0,0,0,0.2)] backdrop-blur sm:px-8 md:py-10">
+      <div className="flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center">
+        <div
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border ${
+            tone === 'error'
+              ? 'border-primary/35 bg-primary/15 text-primary'
+              : 'border-white/15 bg-white/10 text-white'
+          }`}
         >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-          />
-        </svg>
+          <Icon className="h-6 w-6" />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h3 className="text-xl font-semibold uppercase tracking-wider text-white md:text-2xl">
+            {title}
+          </h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65 md:text-base">{message}</p>
+        </div>
+
+        {onAction && actionLabel && (
+          <button
+            type="button"
+            onClick={onAction}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90"
+          >
+            <RefreshCw className="h-4 w-4" />
+            {actionLabel}
+          </button>
+        )}
       </div>
-
-      <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
-      <p className="mb-4 text-sm text-white/70">{message}</p>
-
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg bg-brand-red px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-red/90"
-        >
-          Try Again
-        </button>
-      )}
     </div>
   );
 }
 
-function EmptyRailMessage({ message }: { message: string }) {
-  return (
-    <div className="w-full rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-white/70">
-      {message}
-    </div>
-  );
+function EmptyRailMessage({
+  title,
+  message,
+  icon,
+}: {
+  title: string;
+  message: string;
+  icon: ComponentType<{ className?: string }>;
+}) {
+  return <RailUnavailableState title={title} message={message} icon={icon} />;
 }
 
 function FeaturedArtistCard({ artist }: { artist: any }) {
@@ -2027,40 +2441,40 @@ function CircleInlineRail({
 }
 
 function PromoBanner() {
-  const t = useTranslations("browse");
+  const t = useTranslations('browse');
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
-      <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
-      <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
+    <div className="mx-auto max-w-7xl">
+      <div className="relative overflow-hidden rounded-2xl border border-white/20 bg-[linear-gradient(120deg,rgba(8,8,16,0.97)_0%,rgba(14,10,28,0.95)_42%,rgba(8,8,16,0.97)_100%)] p-8 shadow-[0_22px_50px_rgba(0,0,0,0.35)]">
+        <div className="pointer-events-none absolute inset-0 opacity-30 [background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02)_0px,rgba(255,255,255,0.02)_1px,transparent_1px,transparent_4px)]" />
+        <div className="pointer-events-none absolute -right-12 -top-12 h-60 w-60 rounded-full bg-brand-red/22 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-10 left-24 h-56 w-56 rounded-full bg-murika-purple/24 blur-2xl" />
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
-        <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
-            {t("promo.label")}
-          </p>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-primary">
+              {t('promo.label')}
+            </p>
 
-          <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
-            {t("promo.title")}
-            <br />
-            {t("promo.titleLine2")}
-          </h3>
+            <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
+              {t('promo.title')}
+              <br />
+              {t('promo.titleLine2')}
+            </h3>
 
-          <p className="mt-2 text-sm text-white/78">{t("promo.description")}</p>
-        </div>
+            <p className="mt-2 text-sm text-white/78">{t('promo.description')}</p>
+          </div>
 
-        <div className="flex flex-col items-start gap-2">
-          <button
-            type="button"
-            className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
-          >
-            {t("promo.cta")}
-          </button>
+          <div className="flex flex-col items-start gap-2">
+            <button
+              type="button"
+              className="inline-flex h-12 items-center rounded-xl border-2 border-transparent bg-primary px-6 text-sm font-medium uppercase tracking-wide text-white transition-colors hover:bg-primary/90"
+            >
+              {t('promo.cta')}
+            </button>
 
-          <p className="pl-1 text-[11px] text-white/72">
-            {t("promo.disclaimer")}
-          </p>
+            <p className="pl-1 text-[11px] text-white/72">{t('promo.disclaimer')}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -2070,24 +2484,22 @@ function PromoBanner() {
 function mapLivestreamToShowCard(ls: any): ShowCard {
   const event = ls?.event || {};
 
-  const title =
-    event.title ||
-    ls?.owner?.eventTitle ||
-    ls?.owner?.title ||
-    "Untitled Stream";
+  const title = event.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Untitled Stream';
 
   const artist = Array.isArray(event.creative_names)
-    ? event.creative_names.join(", ")
-    : event.creative_names || ls?.owner?.creative_names || "Unknown Artist";
+    ? event.creative_names.join(', ')
+    : event.creative_names || ls?.owner?.creative_names || 'Unknown Artist';
 
   const image =
     getStreamUrl(event.coverImageFileId) ||
     event.coverImageUrl ||
     ls?.owner?.coverImageUrl ||
-    "/images/hero-image.png";
+    '/images/hero-image.png';
 
   const playbackId = extractPlaybackId(ls);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+  const category =
+    extractLiveCategory(event) || extractLiveCategory(ls) || extractLiveCategory(ls?.owner);
 
   return {
     id: ls?.id || ls?.muxLiveStreamId || event.id || `stream-${title}`,
@@ -2095,12 +2507,7 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
     /**
      * Real event id only. This is used by GET /api/v1/events/{eventId}.
      */
-    eventId:
-      event?.id ||
-      ls?.eventId ||
-      ls?.event_id ||
-      ls?.owner?.eventId ||
-      ls?.owner?.event_id,
+    eventId: event?.id || ls?.eventId || ls?.event_id || ls?.owner?.eventId || ls?.owner?.event_id,
 
     /**
      * Real stream id only. This is used by watch/pay APIs.
@@ -2115,14 +2522,15 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    category,
     image,
-    badge: ls?.status === "active" ? "Live" : "Upcoming",
-    isLive: ls?.status === "active",
+    badge: ls?.status === 'active' ? 'Live' : 'Upcoming',
+    isLive: ls?.status === 'active',
     date: event.startAt
-      ? new Date(event.startAt).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      })
+      ? new Date(event.startAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        })
       : undefined,
     isFree: true,
     playbackId,
@@ -2133,15 +2541,11 @@ function mapRecordedAssetToShowCard(asset: any): ShowCard {
   const event = asset?.event || {};
   const playbackId = extractPlaybackId(asset);
 
-  const title =
-    event.title ||
-    asset?.owner?.eventTitle ||
-    asset?.owner?.title ||
-    "Recorded Replay";
+  const title = event.title || asset?.owner?.eventTitle || asset?.owner?.title || 'Recorded Replay';
 
   const artist = Array.isArray(event.creative_names)
-    ? event.creative_names.join(", ")
-    : event.creative_names || asset?.owner?.creative_names || "Murika Artist";
+    ? event.creative_names.join(', ')
+    : event.creative_names || asset?.owner?.creative_names || 'Murika Artist';
 
   const image =
     getStreamUrl(event.coverImageFileId) ||
@@ -2149,12 +2553,12 @@ function mapRecordedAssetToShowCard(asset: any): ShowCard {
     asset?.owner?.coverImageUrl ||
     (playbackId
       ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
-      : "/images/landing1.png");
+      : '/images/landing1.png');
 
   const recordingId = asset?.id || asset?.muxAssetId;
 
   return {
-    id: recordingId || asset?.liveStreamId || "asset",
+    id: recordingId || asset?.liveStreamId || 'asset',
 
     /**
      * Real event id only.
@@ -2190,52 +2594,63 @@ function mapRecordedAssetToShowCard(asset: any): ShowCard {
       asset?.stream_id ||
       undefined,
 
-    playbackKind: "replay",
+    playbackKind: 'replay',
     title,
     artist,
     image,
-    badge: "Replay",
+    badge: 'Replay',
     date: asset?.createdAt
-      ? new Date(asset.createdAt).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      })
+      ? new Date(asset.createdAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        })
       : undefined,
     isFree: true,
-    quality: asset?.duration ? `${Math.floor(asset.duration / 60)}m` : "HD",
+    quality: asset?.duration ? `${Math.floor(asset.duration / 60)}m` : 'HD',
     playbackId,
     viewCount: getViewCount(asset),
     streamedAt:
-      asset?.createdAt ||
-      asset?.readyAt ||
-      asset?.updatedAt ||
-      event.endAt ||
-      event.startAt,
+      asset?.createdAt || asset?.readyAt || asset?.updatedAt || event.endAt || event.startAt,
   };
 }
 
 function mapUpcomingToShowCard(ls: any): ShowCard {
   const event = ls?.event || {};
 
-  const title =
-    event.title ||
-    ls?.owner?.eventTitle ||
-    ls?.owner?.title ||
-    "Upcoming Stream";
+  const title = event.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Upcoming Stream';
 
   const artist = Array.isArray(event.creative_names)
-    ? event.creative_names.join(", ")
-    : event.creative_names || ls?.owner?.creative_names || "Various Artists";
+    ? event.creative_names.join(', ')
+    : event.creative_names || ls?.owner?.creative_names || 'Various Artists';
 
   const image =
     getStreamUrl(event.coverImageFileId) ||
     event.coverImageUrl ||
     ls?.owner?.coverImageUrl ||
-    "/images/hero-image.png";
+    '/images/hero-image.png';
 
   const startAt = event.startAt ? new Date(event.startAt) : null;
-  const isActuallyLive = !!startAt && startAt <= new Date();
+  const streamStatus = String(
+    ls?.status || ls?.streamStatus || ls?.stream_status || ls?.appStatus || ''
+  ).toLowerCase();
+  const isActuallyLive = ['active', 'live', 'streaming'].includes(streamStatus);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
+  const category =
+    extractLiveCategory(event) || extractLiveCategory(ls) || extractLiveCategory(ls?.owner);
+  const interestedCount =
+    extractInterestedCount(ls) ??
+    extractInterestedCount(event) ??
+    extractInterestedCount(ls?.owner) ??
+    0;
+  const isNotifyMeEnabled =
+    extractNotifyMeEnabled(ls) ??
+    extractNotifyMeEnabled(event) ??
+    extractNotifyMeEnabled(ls?.owner);
+  const scheduledAt =
+    event.startAt || ls?.startAt || ls?.scheduledAt || ls?.scheduled_at || ls?.owner?.startAt;
+  const scheduledLabel = formatScheduledLabel(scheduledAt);
+  const scheduledTimeLabel = formatScheduledTimeLabel(scheduledAt);
+  const scheduledMetaLabel = formatScheduledMetaLabel(scheduledAt);
 
   return {
     id: ls?.id || ls?.muxLiveStreamId || event.id || `upcoming-${title}`,
@@ -2243,12 +2658,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     /**
      * Real event id only. This is used by GET /api/v1/events/{eventId}.
      */
-    eventId:
-      event?.id ||
-      ls?.eventId ||
-      ls?.event_id ||
-      ls?.owner?.eventId ||
-      ls?.owner?.event_id,
+    eventId: event?.id || ls?.eventId || ls?.event_id || ls?.owner?.eventId || ls?.owner?.event_id,
 
     /**
      * Real stream id only. This is used by watch/pay APIs.
@@ -2263,23 +2673,81 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    category,
     image,
-    badge: isActuallyLive ? "Live" : "Coming Soon",
+    playbackKind: isActuallyLive ? 'live' : 'upcoming',
+    badge: isActuallyLive ? 'Live' : 'Coming Soon',
     date: startAt
-      ? startAt.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      })
+      ? startAt.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        })
       : undefined,
     isFree: true,
     isLive: isActuallyLive,
     playbackId: extractPlaybackId(ls),
     viewerCount,
+    interestedCount,
+    isNotifyMeEnabled,
+    scheduledAt,
+    scheduledLabel,
+    scheduledTimeLabel,
+    scheduledMetaLabel,
+  };
+}
+function mapRecentLivestreamToShowCard(ls: any): ShowCard {
+  const item = mapLivestreamToShowCard(ls);
+  const event = ls?.event || {};
+
+  return {
+    ...item,
+    playbackKind: 'event',
+    badge: 'Recent Live',
+    isLive: false,
+    viewCount: getViewCount(ls) ?? getViewCount(event),
+    streamedAt:
+      ls?.endedAt ||
+      ls?.ended_at ||
+      ls?.updatedAt ||
+      ls?.updated_at ||
+      event?.endAt ||
+      event?.end_at ||
+      event?.startAt ||
+      event?.start_at ||
+      ls?.createdAt,
+  };
+}
+
+function mapPaidWatchedStorageToShowCard(entry: any): ShowCard | null {
+  const streamId = entry?.streamId || entry?.id;
+  const title = entry?.title;
+
+  if (!streamId || !title) return null;
+
+  return {
+    id: String(entry?.id || streamId),
+    eventId: entry?.eventId || entry?.event_id,
+    streamRouteId: streamId,
+    playbackKind: 'event',
+    title: String(title),
+    artist: entry?.artist || 'Murika Creator',
+    image: entry?.image || '/images/hero-image.png',
+    badge: 'Paid and Watched',
+    isLive: false,
+    isFree: false,
+    playbackId: entry?.playbackId,
+    streamedAt: entry?.watchedAt || entry?.endAt || entry?.startAt,
+    date: entry?.watchedAt
+      ? new Date(entry.watchedAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        })
+      : undefined,
   };
 }
 
 export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
-  const t = useTranslations("browse");
+  const t = useTranslations('browse');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -2292,6 +2760,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [viewerCounts, setViewerCounts] = useState<Record<string, number>>({});
+  const [paidWatchedStreams, setPaidWatchedStreams] = useState<ShowCard[]>([]);
 
   const safeT = (key: string, fallback: string) => {
     try {
@@ -2316,17 +2785,24 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       pendingAfterLoginActionRef.current = action;
       setIsLoginModalOpen(true);
     },
-    [isAuthenticated],
+    [isAuthenticated]
   );
 
   const requireAuthNavigate = useCallback(
     (href: string) => {
       requireAuthAction(() => router.push(href));
     },
-    [requireAuthAction, router],
+    [requireAuthAction, router]
   );
-
   const handleLoginSuccess = useCallback(() => {
+    setIsLoginModalOpen(false);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('murika:auth-changed'));
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
+
     const pendingAction = pendingAfterLoginActionRef.current;
     pendingAfterLoginActionRef.current = null;
 
@@ -2336,94 +2812,199 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     }
 
     router.refresh();
-  }, [router]);
-
+  }, [queryClient, router]);
   const {
-    data: livestreamData,
+    data: livestreamPages,
     isLoading: isLoadingLive,
     error: livestreamError,
-  } = useSafeQuery({
-    queryKey: ["livestreams", "active"],
-    queryFn: () => getLivestreams({ page: 1, limit: 12, status: "active" }),
+    fetchNextPage: fetchNextLivePage,
+    hasNextPage: hasNextLivePage,
+    isFetchingNextPage: isFetchingNextLivePage,
+  } = useInfiniteQuery({
+    queryKey: ['livestreams', 'active', LIVE_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: LIVE_PAGE_SIZE,
+        status: 'active',
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 300000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchInterval: 300000,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const {
-    data: recordedAssets,
+    data: recordedAssetsPages,
     isLoading: isLoadingAssets,
     error: assetsError,
-  } = useSafeQuery({
-    queryKey: ["recordedAssets", "ready"],
-    queryFn: () => getRecordedAssets({ status: "ready" }),
+    fetchNextPage: fetchNextReplayPage,
+    hasNextPage: hasNextReplayPage,
+    isFetchingNextPage: isFetchingNextReplayPage,
+  } = useInfiniteQuery({
+    queryKey: ['recordedAssets', 'ready', REPLAY_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getRecordedAssets as any)({
+        page,
+        limit: REPLAY_PAGE_SIZE,
+        status: 'ready',
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 900000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const {
-    data: upcomingEvents,
+    data: recentLivePages,
+    isLoading: isLoadingRecentLive,
+    error: recentLiveError,
+    fetchNextPage: fetchNextRecentLivePage,
+    hasNextPage: hasNextRecentLivePage,
+    isFetchingNextPage: isFetchingNextRecentLivePage,
+  } = useInfiniteQuery({
+    queryKey: ['livestreams', 'ended', RECENT_LIVE_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: RECENT_LIVE_PAGE_SIZE,
+        appStatus: 'ended',
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
+    staleTime: 600000,
+    gcTime: 15 * 60_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  const {
+    data: upcomingPages,
     isLoading: isLoadingUpcoming,
     error: upcomingError,
-  } = useSafeQuery({
-    queryKey: ["upcomingEvents", "scheduled"],
-    queryFn: () =>
-      getLivestreams({ page: 1, limit: 12, appStatus: "scheduled" }),
+    fetchNextPage: fetchNextUpcomingPage,
+    hasNextPage: hasNextUpcomingPage,
+    isFetchingNextPage: isFetchingNextUpcomingPage,
+  } = useInfiniteQuery({
+    queryKey: ['upcomingEvents', 'scheduled', UPCOMING_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getLivestreams as any)({
+        page,
+        limit: UPCOMING_PAGE_SIZE,
+        appStatus: 'scheduled',
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 600000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  const { data: featuredEvents } = useSafeQuery({
-    queryKey: ["featuredArtists"],
-    queryFn: () => getFeaturedArtistLivestreams(),
+  const {
+    data: featuredArtistPages,
+    fetchNextPage: fetchNextArtistPage,
+    hasNextPage: hasNextArtistPage,
+    isFetchingNextPage: isFetchingNextArtistPage,
+  } = useInfiniteQuery({
+    queryKey: ['featuredArtists', ARTISTS_PAGE_SIZE],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => {
+      const page = Number(pageParam) || 1;
+
+      return (getFeaturedArtistLivestreams as any)({
+        page,
+        limit: ARTISTS_PAGE_SIZE,
+      });
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      getNextReplayPageParam(lastPage, allPages, allPages.length),
     staleTime: 900000,
+    gcTime: 15 * 60_000,
+    retry: 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
-  const livestreamList = Array.isArray((livestreamData as any)?.data)
-    ? (livestreamData as any).data
-    : Array.isArray(livestreamData)
-      ? livestreamData
-      : [];
+  const livestreamList = useMemo(() => {
+    return livestreamPages?.pages.flatMap(page => normalizeArray(page)) || [];
+  }, [livestreamPages]);
 
-  const recordedAssetList = Array.isArray(recordedAssets)
-    ? recordedAssets
-    : Array.isArray((recordedAssets as any)?.data)
-      ? (recordedAssets as any).data
-      : Array.isArray((recordedAssets as any)?.data?.items)
-        ? (recordedAssets as any).data.items
-        : [];
+  const recordedAssetList = useMemo(() => {
+    return recordedAssetsPages?.pages.flatMap(page => normalizeArray(page)) || [];
+  }, [recordedAssetsPages]);
 
-  const upcomingList = Array.isArray((upcomingEvents as any)?.data)
-    ? (upcomingEvents as any).data
-    : Array.isArray(upcomingEvents)
-      ? upcomingEvents
-      : [];
+  const recentLiveList = useMemo(() => {
+    return recentLivePages?.pages.flatMap(page => normalizeArray(page)) || [];
+  }, [recentLivePages]);
+
+  const upcomingList = useMemo(() => {
+    return upcomingPages?.pages.flatMap(page => normalizeArray(page)) || [];
+  }, [upcomingPages]);
 
   const mappedLivestreams: ShowCard[] = useMemo(() => {
     return livestreamList.map(mapLivestreamToShowCard).filter(Boolean);
   }, [livestreamList]);
 
   const mappedAssets: ShowCard[] = useMemo(() => {
-    return recordedAssetList
-      .filter((asset: any) => asset?.status === "ready")
-      .slice(0, 12)
+    const unique = new Map<string, ShowCard>();
+
+    recordedAssetList
+      .filter((asset: any) => !asset?.status || asset?.status === 'ready')
       .map(mapRecordedAssetToShowCard)
-      .filter(Boolean);
+      .filter(Boolean)
+      .forEach((item: ShowCard) => {
+        if (!unique.has(item.id)) unique.set(item.id, item);
+      });
+
+    return Array.from(unique.values());
   }, [recordedAssetList]);
+
+  const mappedRecentLivestreams: ShowCard[] = useMemo(() => {
+    const unique = new Map<string, ShowCard>();
+
+    recentLiveList
+      .map(mapRecentLivestreamToShowCard)
+      .filter(Boolean)
+      .forEach((item: ShowCard) => {
+        if (!unique.has(item.id)) unique.set(item.id, item);
+      });
+
+    return Array.from(unique.values());
+  }, [recentLiveList]);
 
   const mappedUpcoming: ShowCard[] = useMemo(() => {
     return upcomingList
       .filter((ls: any) => {
         const event = ls?.event || {};
-        const title =
-          event?.title || ls?.owner?.eventTitle || ls?.owner?.title || ls?.title;
+        const title = event?.title || ls?.owner?.eventTitle || ls?.owner?.title || ls?.title;
         const eventId =
-          event?.id ||
-          ls?.eventId ||
-          ls?.event_id ||
-          ls?.owner?.eventId ||
-          ls?.owner?.event_id;
+          event?.id || ls?.eventId || ls?.event_id || ls?.owner?.eventId || ls?.owner?.event_id;
 
         return Boolean(title && eventId);
       })
@@ -2431,9 +3012,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       .filter(Boolean);
   }, [upcomingList]);
 
-
   const mappedLivestreamsWithViewerCounts = useMemo(() => {
-    return mappedLivestreams.map((item) => ({
+    return mappedLivestreams.map(item => ({
       ...item,
       viewerCount:
         item.streamRouteId && viewerCounts[item.streamRouteId] !== undefined
@@ -2443,7 +3023,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, [mappedLivestreams, viewerCounts]);
 
   const mappedUpcomingWithViewerCounts = useMemo(() => {
-    return mappedUpcoming.map((item) => ({
+    return mappedUpcoming.map(item => ({
       ...item,
       viewerCount:
         item.streamRouteId && viewerCounts[item.streamRouteId] !== undefined
@@ -2453,17 +3033,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, [mappedUpcoming, viewerCounts]);
 
   const featuredArtists = useMemo(() => {
-    const events = Array.isArray(featuredEvents)
-      ? featuredEvents
-      : Array.isArray((featuredEvents as any)?.data)
-        ? (featuredEvents as any).data
-        : [];
+    const events = featuredArtistPages?.pages.flatMap(page => normalizeArray(page)) || [];
 
     const map = new Map<string, any>();
 
     events.forEach((event: any) => {
-      const profile =
-        event?.organiserProfile || event?.organizerProfile || event?.profile;
+      const profile = event?.organiserProfile || event?.organizerProfile || event?.profile;
       if (!profile?.id) return;
 
       if (!map.has(profile.id)) {
@@ -2474,23 +3049,58 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             profile.official_name ||
             event.creative_names ||
             profile.username ||
-            "Artist",
+            'Artist',
           image:
             getStreamUrl(profile.profile_image_file_id) ||
             profile.profile_image_url ||
-            "/images/hero-image.png",
+            '/images/hero-image.png',
         });
       }
     });
 
     return Array.from(map.values());
-  }, [featuredEvents]);
+  }, [featuredArtistPages]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
+
+    const syncPaidWatchedStreams = () => {
+      try {
+        const raw = localStorage.getItem(PAID_WATCHED_STREAMS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        const items = Array.isArray(parsed)
+          ? parsed.map(mapPaidWatchedStorageToShowCard).filter(Boolean)
+          : [];
+
+        setPaidWatchedStreams(items as ShowCard[]);
+      } catch {
+        setPaidWatchedStreams([]);
+      }
+    };
+
+    syncPaidWatchedStreams();
+
+    window.addEventListener('storage', syncPaidWatchedStreams);
+    window.addEventListener(
+      'murika:paid-watched-streams-updated',
+      syncPaidWatchedStreams as EventListener
+    );
+
+    return () => {
+      window.removeEventListener('storage', syncPaidWatchedStreams);
+      window.removeEventListener(
+        'murika:paid-watched-streams-updated',
+        syncPaidWatchedStreams as EventListener
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
     const syncMyShows = () => {
       try {
-        const raw = localStorage.getItem("murikaMyShows");
+        const raw = localStorage.getItem('murikaMyShows');
         const parsed = raw ? JSON.parse(raw) : [];
         setMyShows(new Set(Array.isArray(parsed) ? parsed : []));
       } catch {
@@ -2500,27 +3110,21 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
     syncMyShows();
 
-    window.addEventListener("storage", syncMyShows);
-    window.addEventListener(
-      "murika:myshows-updated",
-      syncMyShows as EventListener,
-    );
+    window.addEventListener('storage', syncMyShows);
+    window.addEventListener('murika:myshows-updated', syncMyShows as EventListener);
 
     return () => {
-      window.removeEventListener("storage", syncMyShows);
-      window.removeEventListener(
-        "murika:myshows-updated",
-        syncMyShows as EventListener,
-      );
+      window.removeEventListener('storage', syncMyShows);
+      window.removeEventListener('murika:myshows-updated', syncMyShows as EventListener);
     };
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
 
     const syncLikedShows = () => {
       try {
-        const raw = localStorage.getItem("murikaLikedShows");
+        const raw = localStorage.getItem('murikaLikedShows');
         const parsed = raw ? JSON.parse(raw) : [];
         setLikedShows(new Set(Array.isArray(parsed) ? parsed : []));
       } catch {
@@ -2530,31 +3134,24 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
     syncLikedShows();
 
-    window.addEventListener("storage", syncLikedShows);
-    window.addEventListener(
-      "murika:likedshows-updated",
-      syncLikedShows as EventListener,
-    );
+    window.addEventListener('storage', syncLikedShows);
+    window.addEventListener('murika:likedshows-updated', syncLikedShows as EventListener);
 
     return () => {
-      window.removeEventListener("storage", syncLikedShows);
-      window.removeEventListener(
-        "murika:likedshows-updated",
-        syncLikedShows as EventListener,
-      );
+      window.removeEventListener('storage', syncLikedShows);
+      window.removeEventListener('murika:likedshows-updated', syncLikedShows as EventListener);
     };
   }, []);
 
-
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
 
     const readStoredViewerCounts = () => {
       try {
-        const raw = localStorage.getItem("murikaLivestreamViewerCounts");
+        const raw = localStorage.getItem('murikaLivestreamViewerCounts');
         const parsed = raw ? JSON.parse(raw) : {};
 
-        if (parsed && typeof parsed === "object") {
+        if (parsed && typeof parsed === 'object') {
           setViewerCounts(parsed);
         }
       } catch {
@@ -2565,12 +3162,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     const handleViewerUpdate = (event: Event) => {
       const detail = (event as CustomEvent<{ streamId?: string; viewers?: number }>).detail;
 
-      if (!detail?.streamId || typeof detail.viewers !== "number") {
+      if (!detail?.streamId || typeof detail.viewers !== 'number') {
         readStoredViewerCounts();
         return;
       }
 
-      setViewerCounts((current) => ({
+      setViewerCounts(current => ({
         ...current,
         [detail.streamId as string]: detail.viewers as number,
       }));
@@ -2578,62 +3175,53 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
     readStoredViewerCounts();
 
-    window.addEventListener("storage", readStoredViewerCounts);
-    window.addEventListener(
-      "murika:livestream-viewers",
-      handleViewerUpdate as EventListener,
-    );
+    window.addEventListener('storage', readStoredViewerCounts);
+    window.addEventListener('murika:livestream-viewers', handleViewerUpdate as EventListener);
 
     return () => {
-      window.removeEventListener("storage", readStoredViewerCounts);
-      window.removeEventListener(
-        "murika:livestream-viewers",
-        handleViewerUpdate as EventListener,
-      );
+      window.removeEventListener('storage', readStoredViewerCounts);
+      window.removeEventListener('murika:livestream-viewers', handleViewerUpdate as EventListener);
     };
   }, []);
 
   useEffect(() => {
     const streamIds = [...mappedLivestreams, ...mappedUpcoming]
-      .map((item) => item.streamRouteId)
+      .map(item => item.streamRouteId)
       .filter(Boolean) as string[];
 
     if (streamIds.length === 0) return;
 
     const socket = io(getLivestreamSocketUrl(), {
-      transports: ["websocket"],
+      transports: ['websocket'],
       forceNew: true,
     });
 
-    socket.on(
-      "livestream:viewers",
-      (payload: { streamId?: string; viewers?: number }) => {
-        if (!payload?.streamId || typeof payload.viewers !== "number") return;
+    socket.on('livestream:viewers', (payload: { streamId?: string; viewers?: number }) => {
+      if (!payload?.streamId || typeof payload.viewers !== 'number') return;
 
-        setViewerCounts((current) => {
-          const next = {
-            ...current,
-            [payload.streamId as string]: payload.viewers as number,
-          };
+      setViewerCounts(current => {
+        const next = {
+          ...current,
+          [payload.streamId as string]: payload.viewers as number,
+        };
 
-          try {
-            localStorage.setItem("murikaLivestreamViewerCounts", JSON.stringify(next));
-            window.dispatchEvent(
-              new CustomEvent("murika:livestream-viewers", {
-                detail: {
-                  streamId: payload.streamId,
-                  viewers: payload.viewers,
-                },
-              }),
-            );
-          } catch {
-            // Non-critical viewer count cache.
-          }
+        try {
+          localStorage.setItem('murikaLivestreamViewerCounts', JSON.stringify(next));
+          window.dispatchEvent(
+            new CustomEvent('murika:livestream-viewers', {
+              detail: {
+                streamId: payload.streamId,
+                viewers: payload.viewers,
+              },
+            })
+          );
+        } catch {
+          // Non-critical viewer count cache.
+        }
 
-          return next;
-        });
-      },
-    );
+        return next;
+      });
+    });
 
     return () => {
       socket.disconnect();
@@ -2641,7 +3229,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, [mappedLivestreams, mappedUpcoming]);
 
   const toggleMyShow = (id: string) => {
-    setMyShows((prev) => {
+    setMyShows(prev => {
       const next = new Set(prev);
 
       if (next.has(id)) {
@@ -2650,16 +3238,16 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         next.add(id);
       }
 
-      if (typeof window !== "undefined") {
-        localStorage.setItem("murikaMyShows", JSON.stringify(Array.from(next)));
-        window.dispatchEvent(new Event("murika:myshows-updated"));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('murikaMyShows', JSON.stringify(Array.from(next)));
+        window.dispatchEvent(new Event('murika:myshows-updated'));
       }
       return next;
     });
   };
 
   const toggleLikedShow = (id: string) => {
-    setLikedShows((prev) => {
+    setLikedShows(prev => {
       const next = new Set(prev);
 
       if (next.has(id)) {
@@ -2668,12 +3256,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         next.add(id);
       }
 
-      if (typeof window !== "undefined") {
-        localStorage.setItem(
-          "murikaLikedShows",
-          JSON.stringify(Array.from(next)),
-        );
-        window.dispatchEvent(new Event("murika:likedshows-updated"));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('murikaLikedShows', JSON.stringify(Array.from(next)));
+        window.dispatchEvent(new Event('murika:likedshows-updated'));
       }
 
       return next;
@@ -2696,42 +3281,38 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       ? mappedUpcomingWithViewerCounts
       : [];
 
-  const activeHeroIndexSafe = Math.min(
-    activeHeroIndex,
-    Math.max(0, carouselItems.length - 1),
-  );
+  const activeHeroIndexSafe = Math.min(activeHeroIndex, Math.max(0, carouselItems.length - 1));
 
   const fallbackHeroItem: ShowCard = {
-    id: "murika-fallback-hero",
+    id: 'murika-fallback-hero',
     title: DEFAULT_HERO_TITLE,
     artist: DEFAULT_HERO_ARTIST,
     image: DEFAULT_HERO_IMAGE,
     isFree: true,
   };
 
-  const heroCtaItem =
-    carouselItems[Math.max(0, activeHeroIndexSafe)] || fallbackHeroItem;
+  const heroCtaItem = carouselItems[Math.max(0, activeHeroIndexSafe)] || fallbackHeroItem;
   const isFallbackHero = heroCtaItem.id === fallbackHeroItem.id;
   const heroCtaText = isFallbackHero
-    ? "Explore Murika"
+    ? 'Explore Murika'
     : heroCtaItem?.isFree
-      ? safeT("watchNow", "Watch Now")
-      : safeT("getTicket", "Get Ticket");
-  const heroCtaHref = isFallbackHero
-    ? `/${locale}/events`
-    : getShowHref(locale, heroCtaItem);
+      ? safeT('watchNow', 'Watch Now')
+      : safeT('getTicket', 'Get Ticket');
+  const heroCtaHref = isFallbackHero ? `/${locale}/events` : getShowHref(locale, heroCtaItem);
   const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
   const heroUsesImage = !!heroCtaItem?.image;
   const heroViewerCount = heroCtaItem.streamRouteId
-    ? viewerCounts[heroCtaItem.streamRouteId] ?? heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined)
-    : heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined);
+    ? (viewerCounts[heroCtaItem.streamRouteId] ??
+      heroCtaItem.viewerCount ??
+      (heroCtaItem.isLive ? 0 : undefined))
+    : (heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined));
   const heroViewerLabel = formatViewerCount(heroViewerCount);
 
   useEffect(() => {
     if (carouselItems.length <= 1) return;
 
     const interval = window.setInterval(() => {
-      setActiveHeroIndex((prev) => (prev + 1) % carouselItems.length);
+      setActiveHeroIndex(prev => (prev + 1) % carouselItems.length);
     }, 8000);
 
     return () => window.clearInterval(interval);
@@ -2749,16 +3330,16 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
+    <main className="landing-page relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
       <style jsx global>{`
-        [data-rail-interacting="true"] .murika-rail-card-media {
+        [data-rail-interacting='true'] .murika-rail-card-media {
           transform: none !important;
           box-shadow: none !important;
           z-index: auto !important;
           transition-property: none !important;
         }
 
-        [data-rail-interacting="true"] .murika-rail-card-actions {
+        [data-rail-interacting='true'] .murika-rail-card-actions {
           opacity: 0 !important;
           pointer-events: none !important;
         }
@@ -2792,13 +3373,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             type="button"
             onClick={toggleMuted}
             className="absolute bottom-8 right-6 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65 md:right-10"
-            aria-label={muted ? "Unmute video" : "Mute video"}
+            aria-label={muted ? 'Unmute video' : 'Mute video'}
           >
-            {muted ? (
-              <VolumeX className="h-5 w-5" />
-            ) : (
-              <Volume2 className="h-5 w-5" />
-            )}
+            {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
           </button>
         )}
 
@@ -2808,7 +3385,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               <div className="max-w-4xl">
                 <h1
                   className="text-xl tracking-tight text-white sm:text-2xl md:text-3xl lg:text-4xl mb-6 max-w-2xl uppercase text-left leading-[1.02]"
-                  style={{ fontFamily: "Glancyr" }}
+                  style={{ fontFamily: 'Glancyr' }}
                 >
                   {heroCtaItem.title}
                 </h1>
@@ -2845,20 +3422,16 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                   {heroCtaItem.isFree ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        requireAuthNavigate(heroCtaPlayerHref || heroCtaHref)
-                      }
+                      onClick={() => requireAuthNavigate(heroCtaPlayerHref || heroCtaHref)}
                       className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
                     >
                       <Play className="mr-2 h-4 w-4 fill-current" />
-                      {heroCtaItem.isLive ? "Watch live" : heroCtaText}
+                      {heroCtaItem.isLive ? 'Watch live' : heroCtaText}
                     </button>
                   ) : (
                     <button
                       type="button"
-                      onClick={() =>
-                        requireAuthAction(() => setIsCartOpen(true))
-                      }
+                      onClick={() => requireAuthAction(() => setIsCartOpen(true))}
                       className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
                     >
                       {heroCtaText}
@@ -2876,7 +3449,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               <div className="flex max-w-4xl items-end gap-3 overflow-x-auto pb-2 scrollbar-hide">
                 {carouselItems.slice(0, 5).map((item, index) => {
                   const isActive = index === activeHeroIndexSafe;
-                  const thumb = item.image || "/images/hero-image.png";
+                  const thumb = item.image || '/images/hero-image.png';
 
                   return (
                     <button
@@ -2887,10 +3460,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                       aria-label={`Show ${item.title}`}
                     >
                       <div
-                        className={`relative h-16 w-28 overflow-hidden rounded-md border transition-all duration-300 md:h-20 md:w-40 ${isActive
-                          ? "border-white/70 opacity-100"
-                          : "border-white/10 opacity-60 hover:opacity-90"
-                          }`}
+                        className={`relative h-16 w-28 overflow-hidden rounded-md border transition-all duration-300 md:h-20 md:w-40 ${
+                          isActive
+                            ? 'border-white/70 opacity-100'
+                            : 'border-white/10 opacity-60 hover:opacity-90'
+                        }`}
                       >
                         <img
                           src={thumb}
@@ -2908,8 +3482,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                       </div>
 
                       <div
-                        className={`mt-2 h-1 rounded-full transition-all duration-300 ${isActive ? "bg-primary" : "bg-primary/0"
-                          }`}
+                        className={`mt-2 h-1 rounded-full transition-all duration-300 ${
+                          isActive ? 'bg-primary' : 'bg-primary/0'
+                        }`}
                       />
                     </button>
                   );
@@ -2922,73 +3497,188 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
       <div className="relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <InlineRail
-          title="Live on Murika"
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          title="Live Now"
+          ctaLabel={safeT('top10.seeAll', 'View all')}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
-          resetKey={mappedLivestreamsWithViewerCounts.length}
+          resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? 'more' : 'done'}`}
+          hasMore={Boolean(hasNextLivePage)}
+          isLoadingMore={isFetchingNextLivePage}
+          onReachEnd={() => {
+            if (hasNextLivePage && !isFetchingNextLivePage) {
+              void fetchNextLivePage();
+            }
+          }}
         >
           {isLoadingLive ? (
             renderRailSkeletons()
           ) : livestreamError ? (
             <ErrorDisplay
-              title="Failed to load live streams"
-              message={
-                livestreamError instanceof Error
-                  ? livestreamError.message
-                  : "Unable to fetch live streams. Please check your connection and try again."
-              }
+              title="No one is live right now"
+              message="Check back soon or browse upcoming events below."
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["livestreams", "active"],
+                  queryKey: ['livestreams', 'active', LIVE_PAGE_SIZE],
                 })
               }
             />
           ) : mappedLivestreamsWithViewerCounts.length > 0 ? (
-            mappedLivestreamsWithViewerCounts.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                showRank
-                variant="live"
-              />
-            ))
+            <>
+              {mappedLivestreamsWithViewerCounts.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  showRank
+                  variant="live"
+                />
+              ))}
+
+              {isFetchingNextLivePage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
-            <EmptyRailMessage message="No live streams are available right now." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="No streams are live right now. New broadcasts will appear here as soon as they start."
+              icon={Radio}
+            />
           )}
         </InlineRail>
 
         <InlineRail
           title="Live Soon"
-          ctaLabel={safeT("top10.seeAll", "See all")}
+          ctaLabel={safeT('top10.seeAll', 'View all')}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
-          resetKey={mappedUpcomingWithViewerCounts.length}
+          resetKey={`${mappedUpcomingWithViewerCounts.length}-${hasNextUpcomingPage ? 'more' : 'done'}`}
+          hasMore={Boolean(hasNextUpcomingPage)}
+          isLoadingMore={isFetchingNextUpcomingPage}
+          onReachEnd={() => {
+            if (hasNextUpcomingPage && !isFetchingNextUpcomingPage) {
+              void fetchNextUpcomingPage();
+            }
+          }}
         >
           {isLoadingUpcoming ? (
             renderRailSkeletons()
           ) : upcomingError ? (
             <ErrorDisplay
-              title="Failed to load upcoming events"
-              message={
-                upcomingError instanceof Error
-                  ? upcomingError.message
-                  : "Unable to fetch upcoming events. Please try again."
-              }
+              title="Upcoming events are unavailable"
+              message="We could not refresh the schedule right now. Try again in a moment."
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["upcomingEvents", "scheduled"],
+                  queryKey: ['upcomingEvents', 'scheduled', UPCOMING_PAGE_SIZE],
                 })
               }
             />
           ) : mappedUpcomingWithViewerCounts.length > 0 ? (
-            mappedUpcomingWithViewerCounts.map((item, index) => (
+            <>
+              {mappedUpcomingWithViewerCounts.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  variant="event"
+                />
+              ))}
+
+              {isFetchingNextUpcomingPage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="No upcoming streams are scheduled yet. New announcements will appear here as soon as they are ready."
+              icon={CalendarClock}
+            />
+          )}
+        </InlineRail>
+
+ <InlineRail
+          title="Recent Live Streams"
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/recent-live`)}
+          ctaLabel={safeT('top10.seeAll', 'View all')}
+          resetKey={`${mappedRecentLivestreams.length}-${hasNextRecentLivePage ? 'more' : 'done'}`}
+          hasMore={Boolean(hasNextRecentLivePage)}
+          isLoadingMore={isFetchingNextRecentLivePage}
+          onReachEnd={() => {
+            if (hasNextRecentLivePage && !isFetchingNextRecentLivePage) {
+              void fetchNextRecentLivePage();
+            }
+          }}
+        >
+          {isLoadingRecentLive ? (
+            renderRailSkeletons()
+          ) : recentLiveError ? (
+            <ErrorDisplay
+              title="Recent live streams are unavailable"
+              message="We could not refresh recent livestreams right now. Try again in a moment."
+              onRetry={() =>
+                queryClient.invalidateQueries({
+                  queryKey: ['livestreams', 'ended', RECENT_LIVE_PAGE_SIZE],
+                })
+              }
+            />
+          ) : mappedRecentLivestreams.length > 0 ? (
+            <>
+              {mappedRecentLivestreams.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  variant="recent-live"
+                />
+              ))}
+
+              {isFetchingNextRecentLivePage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Recently ended livestreams will appear here after broadcasts finish."
+              icon={Radio}
+            />
+          )}
+        </InlineRail>
+        
+        {paidWatchedStreams.length > 0 && (
+          <InlineRail
+            title="Paid and Watched"
+            ctaLabel="Watch history"
+            ctaOnClick={() => router.push(`/${locale}/watch-history`)}
+            resetKey={`${paidWatchedStreams.length}`}
+          >
+            {paidWatchedStreams.map((item, index) => (
               <ShowRailCard
                 key={item.id}
                 item={item}
@@ -3000,64 +3690,77 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 onToggleLike={toggleLikedShow}
                 onRequireAuthNavigate={requireAuthNavigate}
                 onRequireAuthAction={requireAuthAction}
-                variant="event"
+                variant="paid-watched"
               />
-            ))
-          ) : (
-            <EmptyRailMessage message="No upcoming livestreams are available right now." />
-          )}
-        </InlineRail>
+            ))}
+          </InlineRail>
+        )}
 
         <div className="mb-10">
           <VideosOnDemandSection
             locale={locale}
             seeAllHref={`/${locale}/browse/see-all/vod`}
             title="Videos on Demand"
-            subtitle={safeT("top10.seeAll", "See all")}
-            limit={14}
+            subtitle={safeT('top10.seeAll', 'View all')}
+            limit={10}
           />
         </div>
 
         <InlineRail
           title="Recent Replays"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/replays`)}
-          ctaLabel={safeT("top10.seeAll", "See all")}
-          resetKey={mappedAssets.length}
+          ctaLabel={safeT('top10.seeAll', 'View all')}
+          resetKey={`${mappedAssets.length}-${hasNextReplayPage ? 'more' : 'done'}`}
+          hasMore={Boolean(hasNextReplayPage)}
+          isLoadingMore={isFetchingNextReplayPage}
+          onReachEnd={() => {
+            if (hasNextReplayPage && !isFetchingNextReplayPage) {
+              void fetchNextReplayPage();
+            }
+          }}
         >
           {isLoadingAssets ? (
             renderRailSkeletons()
           ) : assetsError ? (
             <ErrorDisplay
-              title="Failed to load replays"
-              message={
-                assetsError instanceof Error
-                  ? assetsError.message
-                  : "Unable to fetch recorded content. Please check your connection and try again."
-              }
+              title="Replays are unavailable"
+              message="We could not refresh recorded content right now. Try again in a moment."
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ["recordedAssets", "ready"],
+                  queryKey: ['recordedAssets', 'ready', REPLAY_PAGE_SIZE],
                 })
               }
             />
           ) : mappedAssets.length > 0 ? (
-            mappedAssets.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                variant="replay"
-              />
-            ))
+            <>
+              {mappedAssets.map((item, index) => (
+                <ShowRailCard
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  locale={locale}
+                  isInMyShows={myShows.has(item.id)}
+                  isLiked={likedShows.has(item.id)}
+                  onToggleMyShow={toggleMyShow}
+                  onToggleLike={toggleLikedShow}
+                  onRequireAuthNavigate={requireAuthNavigate}
+                  onRequireAuthAction={requireAuthAction}
+                  variant="replay"
+                />
+              ))}
+
+              {isFetchingNextReplayPage && (
+                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
           ) : (
-            <EmptyRailMessage message="No replays are available yet." />
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Replays will appear here after shows are processed and ready to watch."
+              icon={Clapperboard}
+            />
           )}
         </InlineRail>
 
@@ -3066,28 +3769,50 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           items={VENUES}
           renderItem={(venue) => <FeaturedVenueCard key={venue.id} venue={venue} />}
         /> */}
-        <CircleInlineRail
+        {/* <InlineRail
           title="Featured Artists"
-          items={featuredArtists}
-          renderItem={(artist) => (
-            <FeaturedArtistCard key={artist.id} artist={artist} />
+          ctaOnClick={() => router.push(`/${locale}/browse/see-all/artists`)}
+          ctaLabel={safeT("top10.seeAll", "See all")}
+          resetKey={`${featuredArtists.length}-${hasNextArtistPage ? "more" : "done"}`}
+          hasMore={Boolean(hasNextArtistPage)}
+          isLoadingMore={isFetchingNextArtistPage}
+          onReachEnd={() => {
+            if (hasNextArtistPage && !isFetchingNextArtistPage) {
+              void fetchNextArtistPage();
+            }
+          }}
+        >
+          {featuredArtists.length > 0 ? (
+            <>
+              {featuredArtists.map((artist) => (
+                <FeaturedArtistCard key={artist.id} artist={artist} />
+              ))}
+
+              {isFetchingNextArtistPage && (
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] md:h-32 md:w-32">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyRailMessage
+              title="Content coming soon"
+              message="Featured artists will appear here as soon as new profiles are ready to spotlight."
+              icon={Users}
+            />
           )}
-        />
+        </InlineRail> */}
         {/* <div className="px-[var(--page-gutter)]">
           <button
             type="button"
             onClick={() => router.push(`/${locale}/browse/see-all/artists`)}
             className="-mt-6 mb-10 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition hover:bg-primary/90"
           >
-            See all
+            View all
             <ArrowRight className="h-4 w-4" />
           </button>
         </div> */}
-        <div className="px-4 py-8 sm:px-6 sm:py-10 md:px-8 lg:px-16 lg:py-12">
-          <div className="w-full">
-            <PromoBanner />
-          </div>
-        </div>
+        {/* <PromoBanner /> */}
       </div>
 
       <BrowseCartOverlay
@@ -3105,8 +3830,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       <LoginModal
         isOpen={isLoginModalOpen}
         onClose={() => setIsLoginModalOpen(false)}
-        // onLoginSuccess={handleLoginSuccess}
-        onLoginSuccess={() => router.push("/en/browse")}
+        onLoginSuccess={handleLoginSuccess}
       />
     </main>
   );

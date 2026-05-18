@@ -629,6 +629,37 @@ export const getLivestreams = async (params?: {
 }
 
 
+export const notifyMeForLivestream = async (
+  streamId: string,
+): Promise<{
+  id?: string
+  notifyMeCount?: number
+  interestedCount?: number
+  isNotifyMeEnabled?: boolean
+}> => {
+  try {
+    const token = getAuthToken()
+    const response = await axios.post(
+      `${API_BASE_URL}/v1/events/livestreams/${streamId}/notify-me`,
+      {},
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    )
+
+    return response.data?.data || response.data || {}
+  } catch (error: any) {
+    if (error?.response?.data?.message) {
+      throw new Error(error.response.data.message)
+    }
+    throw error
+  }
+}
+
+
 
 /**
  * Get featured artists livestream events (public)
@@ -721,6 +752,8 @@ export const deleteEventVodAsset = async (id: string, muxAssetId: string): Promi
  * List recorded livestream assets
  */
 export const getRecordedAssets = async (params?: {
+  page?: number
+  limit?: number
   status?: string
 }): Promise<any[]> => {
   try {

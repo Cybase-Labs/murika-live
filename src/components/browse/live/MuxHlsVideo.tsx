@@ -93,7 +93,11 @@ export default function MuxHlsVideo({
             ref={videoRef}
             poster={poster}
             controls={controls}
+            controlsList="nodownload noplaybackrate noremoteplayback"
+            disablePictureInPicture
+            disableRemotePlayback
             playsInline
+            draggable={false}
             className={className}
         />
     );

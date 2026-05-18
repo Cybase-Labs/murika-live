@@ -9,9 +9,7 @@ import {
   CheckCircle2,
   DollarSign,
   Loader2,
-  MapPin,
   Plus,
-  Radio,
   Search,
   Ticket,
   Trash2,
@@ -41,6 +39,12 @@ type TicketOptionForm = {
   earlyBirdEndAt: string;
 };
 
+type EventTypeOption = {
+  id: string;
+  name?: string;
+  slug?: string;
+};
+
 const DEFAULT_TICKET: TicketOptionForm = {
   name: "",
   price: "",
@@ -61,6 +65,123 @@ function toIsoDateTime(value: string) {
   if (Number.isNaN(date.getTime())) return "";
 
   return date.toISOString();
+}
+
+function normalizeEventTypesResponse(response: any) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  return [];
+}
+
+function EventTypesPicker({
+  eventTypeSearch,
+  setEventTypeSearch,
+  filteredEventTypes,
+  selectedEventTypes,
+  selectedTypeIds,
+  isLoadingEventTypes,
+  toggleEventType,
+}: {
+  eventTypeSearch: string;
+  setEventTypeSearch: (value: string) => void;
+  filteredEventTypes: EventTypeOption[];
+  selectedEventTypes: EventTypeOption[];
+  selectedTypeIds: string[];
+  isLoadingEventTypes: boolean;
+  toggleEventType: (typeId: string) => void;
+}) {
+  return (
+    <section className="rounded-[2rem] border border-[#EAECF0] bg-white p-6 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
+            Event types
+          </p>
+          <p className="mt-2 text-sm font-semibold leading-6 text-[#606060]">
+            Search and select the type tags that best describe this event.
+          </p>
+        </div>
+
+        {selectedTypeIds.length > 0 ? (
+          <span className="shrink-0 rounded-full bg-[#f71849]/10 px-3 py-1 text-xs font-black text-[#f71849]">
+            {selectedTypeIds.length}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-3">
+        <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-3 ring-1 ring-transparent transition focus-within:ring-[#f71849]/25">
+          <Search className="h-4 w-4 shrink-0 text-[#606060]" />
+          <input
+            value={eventTypeSearch}
+            onChange={(event) => setEventTypeSearch(event.target.value)}
+            placeholder="Search event types"
+            className="w-full bg-transparent text-sm font-bold text-[#3B424E] outline-none placeholder:text-[#9CA3AF]"
+          />
+        </div>
+
+        <div className="mt-3 flex max-h-52 flex-wrap gap-2 overflow-y-auto pr-1">
+          {isLoadingEventTypes ? (
+            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-black text-[#606060]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Loading event types...
+            </span>
+          ) : filteredEventTypes.length > 0 ? (
+            filteredEventTypes.map((type) => {
+              const isSelected = selectedTypeIds.includes(type.id);
+
+              return (
+                <button
+                  key={type.id}
+                  type="button"
+                  onClick={() => toggleEventType(type.id)}
+                  className={`rounded-full px-4 py-2 text-xs font-black transition ${isSelected
+                      ? "bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
+                      : "bg-white text-[#3B424E] hover:bg-[#EAECF0]"
+                    }`}
+                >
+                  {type.name || type.slug || "Untitled"}
+                </button>
+              );
+            })
+          ) : (
+            <span className="rounded-full bg-white px-4 py-2 text-xs font-black text-[#606060]">
+              No event types found
+            </span>
+          )}
+        </div>
+      </div>
+
+      {selectedEventTypes.length > 0 ? (
+        <div className="mt-4">
+          <p className="mb-2 text-xs font-black uppercase tracking-[0.16em] text-[#606060]">
+            Selected
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {selectedEventTypes.map((type) => (
+              <span
+                key={type.id}
+                className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/10 px-3 py-1.5 text-xs font-black text-[#f71849]"
+              >
+                {type.name || type.slug || "Untitled"}
+                <button
+                  type="button"
+                  onClick={() => toggleEventType(type.id)}
+                  className="rounded-full p-0.5 transition hover:bg-[#f71849]/10"
+                  aria-label={`Remove ${type.name || "event type"}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 function CreateEventPage() {
@@ -96,10 +217,15 @@ function CreateEventPage() {
     streamPrice: "",
   });
 
-  const { data: eventTypes = [], isLoading: isLoadingEventTypes } = useQuery({
+  const { data: eventTypesResponse = [], isLoading: isLoadingEventTypes } = useQuery({
     queryKey: ["eventTypes"],
     queryFn: getAllEventTypes,
   });
+
+  const eventTypes = useMemo(
+    () => normalizeEventTypesResponse(eventTypesResponse),
+    [eventTypesResponse],
+  );
 
   const filteredEventTypes = useMemo(() => {
     const list = Array.isArray(eventTypes) ? eventTypes : [];
@@ -108,7 +234,7 @@ function CreateEventPage() {
     if (!search) return list;
 
     return list.filter((type: any) =>
-      String(type?.name || "").toLowerCase().includes(search)
+      String(type?.name || type?.slug || "").toLowerCase().includes(search),
     );
   }, [eventTypes, eventTypeSearch]);
 
@@ -131,14 +257,14 @@ function CreateEventPage() {
       toast.error(
         error?.response?.data?.message ||
         error?.message ||
-        "Failed to create event."
+        "Failed to create event.",
       );
     },
   });
 
   const updateField = <K extends keyof typeof formData>(
     key: K,
-    value: (typeof formData)[K]
+    value: (typeof formData)[K],
   ) => {
     setFormData((prev) => ({
       ...prev,
@@ -166,7 +292,7 @@ function CreateEventPage() {
     setFormData((prev) => ({
       ...prev,
       ticketOptions: prev.ticketOptions.filter(
-        (_, itemIndex) => itemIndex !== index
+        (_, itemIndex) => itemIndex !== index,
       ),
     }));
   };
@@ -174,12 +300,12 @@ function CreateEventPage() {
   const updateTicketOption = (
     index: number,
     field: keyof TicketOptionForm,
-    value: string
+    value: string,
   ) => {
     setFormData((prev) => ({
       ...prev,
       ticketOptions: prev.ticketOptions.map((ticket, itemIndex) =>
-        itemIndex === index ? { ...ticket, [field]: value } : ticket
+        itemIndex === index ? { ...ticket, [field]: value } : ticket,
       ),
     }));
   };
@@ -202,7 +328,7 @@ function CreateEventPage() {
       }));
 
       setUploadedImageUrl(
-        fileId ? `${API_BASE_URL}/v1/files/stream/id/${fileId}` : fileUrl || ""
+        fileId ? `${API_BASE_URL}/v1/files/stream/id/${fileId}` : fileUrl || "",
       );
 
       toast.success("Cover image uploaded.");
@@ -210,7 +336,7 @@ function CreateEventPage() {
       toast.error(
         error?.response?.data?.message ||
         error?.message ||
-        "Failed to upload cover image."
+        "Failed to upload cover image.",
       );
     } finally {
       setIsUploading(false);
@@ -218,7 +344,7 @@ function CreateEventPage() {
   };
 
   const handleFileSelect = async (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0];
 
@@ -247,11 +373,6 @@ function CreateEventPage() {
       toast.error("End time must be after start time.");
       return false;
     }
-
-    // if (formData.typeIds.length === 0) {
-    //   toast.error("Please select at least one event type.");
-    //   return false;
-    // }
 
     if (formData.format !== "IN_PERSON" && !formData.onlineLink.trim()) {
       toast.error("Please add the online link for virtual/hybrid events.");
@@ -289,8 +410,22 @@ function CreateEventPage() {
     return true;
   };
 
-  const buildPayload = (): CreateEventPayload & { playbackPolicy?: "signed"; livestreamPlaybackPolicy?: "signed"; playback_policy?: "signed" } => {
+  const buildPayload = (): CreateEventPayload & {
+    playbackPolicy?: "signed";
+    livestreamPlaybackPolicy?: "signed";
+    playback_policy?: "signed";
+  } => {
     const streamPrice = Number(formData.streamPrice || 0);
+    const selectedEventTypeDisciplines = selectedEventTypes
+      .map((type: any) => String(type?.name || "").trim())
+      .filter(Boolean);
+    const typedDisciplines = formData.disciplinesInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const disciplines = Array.from(
+      new Set([...selectedEventTypeDisciplines, ...typedDisciplines]),
+    );
 
     const regularTicketOptions: TicketOption[] =
       formData.ticketMode === "PAID"
@@ -330,10 +465,7 @@ function CreateEventPage() {
       ticketMode: formData.ticketMode,
       ticketOptions: regularTicketOptions,
       visibility: formData.visibility,
-      disciplines: formData.disciplinesInput
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean),
+      disciplines,
       speakers: [],
       agenda: [],
       streamPrice: formData.isLivestream ? streamPrice : undefined,
@@ -405,7 +537,7 @@ function CreateEventPage() {
               Basic information
             </p>
 
-            <h1 className="mt-2 text-4xl font-black uppercase tracking-tight text-[#3B424E]">
+            <h1 className="mt-2 text-4xl uppercase tracking-tight text-[#3B424E]">
               Create new event
             </h1>
 
@@ -490,319 +622,263 @@ function CreateEventPage() {
                         type="button"
                         onClick={() => updateField("format", format)}
                         className={`rounded-2xl border px-4 py-4 text-sm font-black transition ${formData.format === format
-                          ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
-                          : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
+                            ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
+                            : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
                           }`}
                       >
                         {format.replace("_", " ")}
                       </button>
-                    )
+                    ),
                   )}
                 </div>
               </div>
 
-              {/* <div>
-                <span className="text-sm font-black text-[#3B424E]">
-                  Event types
-                </span>
-
-                <div className="mt-2 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-3">
-                  <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-3">
-                    <Search className="h-4 w-4 text-[#606060]" />
-                    <input
-                      value={eventTypeSearch}
-                      onChange={(event) =>
-                        setEventTypeSearch(event.target.value)
-                      }
-                      placeholder="Search event types"
-                      className="w-full bg-transparent text-sm font-bold outline-none placeholder:text-[#9CA3AF]"
-                    />
-                  </div>
-
-                  <div className="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto">
-                    {isLoadingEventTypes ? (
-                      <span className="text-sm font-bold text-[#606060]">
-                        Loading event types...
-                      </span>
-                    ) : (
-                      filteredEventTypes.map((type: any) => (
-                        <button
-                          key={type.id}
-                          type="button"
-                          onClick={() => toggleEventType(type.id)}
-                          className={`rounded-full px-4 py-2 text-xs font-black transition ${formData.typeIds.includes(type.id)
-                            ? "bg-[#f71849] text-white"
-                            : "bg-white text-[#3B424E] hover:bg-[#EAECF0]"
-                            }`}
-                        >
-                          {type.name}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {selectedEventTypes.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selectedEventTypes.map((type: any) => (
-                      <span
-                        key={type.id}
-                        className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/10 px-3 py-1 text-xs font-black text-[#f71849]"
-                      >
-                        {type.name}
-                        <button
-                          type="button"
-                          onClick={() => toggleEventType(type.id)}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div> */}
-
-              <div className="flex justify-between gap-4">
-                {formData.format !== "VIRTUAL" && (
-                  <label>
-                    <span className="text-sm font-black">Location</span>
+              <div className="grid gap-4 md:grid-cols-2">
+                {formData.format !== "VIRTUAL" ? (
+                  <label className="block">
+                    <span className="text-sm font-black text-[#3B424E]">
+                      Location
+                    </span>
                     <input
                       value={formData.location}
                       onChange={(event) =>
                         updateField("location", event.target.value)
                       }
                       placeholder="Kigali Convention Centre, KG 2 Roundabout"
-                      className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none focus:border-[#f71849] focus:bg-white"
+                      className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
                     />
                   </label>
-                )}
-                <div className="flex flex-row gap-4">
-                  {formData.format !== "IN_PERSON" && (
-                    <label>
-                      <span className="text-sm font-black">Online link</span>
-                      <input
-                        value={formData.onlineLink}
-                        onChange={(event) =>
-                          updateField("onlineLink", event.target.value)
-                        }
-                        placeholder="https://zoom.us/j/..."
-                        className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none focus:border-[#f71849] focus:bg-white"
-                      />
-                    </label>
-                  )}
+                ) : null}
 
-                  <label>
-                    <span className="text-sm font-black">
-                      External registration link
+                {formData.format !== "IN_PERSON" ? (
+                  <label className="block">
+                    <span className="text-sm font-black text-[#3B424E]">
+                      Online link
                     </span>
                     <input
-                      value={formData.externalRegistrationLink}
+                      value={formData.onlineLink}
                       onChange={(event) =>
-                        updateField("externalRegistrationLink", event.target.value)
+                        updateField("onlineLink", event.target.value)
                       }
-                      placeholder="https://eventbrite.com/e/..."
-                      className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none focus:border-[#f71849] focus:bg-white"
+                      placeholder="https://zoom.us/j/..."
+                      className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
                     />
                   </label>
-                </div>
+                ) : null}
+
+                <label className="block md:col-span-2">
+                  <span className="text-sm font-black text-[#3B424E]">
+                    External registration link
+                  </span>
+                  <input
+                    value={formData.externalRegistrationLink}
+                    onChange={(event) =>
+                      updateField("externalRegistrationLink", event.target.value)
+                    }
+                    placeholder="https://eventbrite.com/e/..."
+                    className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
+                  />
+                </label>
               </div>
             </div>
           </section>
 
           <section className="rounded-[2rem] border border-[#EAECF0] bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#f71849]/10 text-[#f71849]">
+                <Video className="h-6 w-6" />
+              </div>
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
                   Livestream
                 </p>
                 <h2 className="mt-2 text-2xl font-black uppercase">
-                  Stream watch payment
+                  Streaming options
                 </h2>
-                <p className="mt-1 text-sm text-[#606060]">
-                  This amount controls only access to the livestream player.
-                  Playback policy is always signed.
+                <p className="mt-2 text-sm font-semibold leading-6 text-[#606060]">
+                  Turn this on if people should be able to watch the event live
+                  on Murika.
                 </p>
               </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    isLivestream: !prev.isLivestream,
-                    streamPrice: !prev.isLivestream ? prev.streamPrice : "",
-                    needsTechnicalSupport: !prev.isLivestream
-                      ? prev.needsTechnicalSupport
-                      : false,
-                  }))
-                }
-                className={`rounded-full px-5 py-3 text-xs font-black uppercase tracking-[0.18em] transition ${formData.isLivestream
-                  ? "bg-[#f71849] text-white"
-                  : "bg-[#F9FAFB] text-[#3B424E]"
-                  }`}
-              >
-                {formData.isLivestream ? "Enabled" : "Enable"}
-              </button>
             </div>
 
-            {formData.isLivestream && (
-              <div className="mt-6 flex gap-4 md:flex-between">
-                <label>
-                  <span className="text-sm font-black">
-                    Stream price, RWF
+            <div className="mt-6 grid gap-4">
+              <button
+                type="button"
+                onClick={() => updateField("isLivestream", !formData.isLivestream)}
+                className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${formData.isLivestream
+                    ? "border-[#f71849] bg-[#f71849]/10"
+                    : "border-[#EAECF0] bg-[#F9FAFB] hover:bg-white"
+                  }`}
+              >
+                <span>
+                  <span className="block text-sm font-black text-[#3B424E]">
+                    Enable livestream
                   </span>
-                  <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4">
-                    <DollarSign className="h-4 w-4 text-[#606060]" />
-                    <input
-                      value={formData.streamPrice}
-                      onChange={(event) =>
-                        updateField("streamPrice", event.target.value)
-                      }
-                      placeholder="0"
-                      inputMode="numeric"
-                      className="w-full bg-transparent text-sm font-bold outline-none"
-                    />
-                  </div>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateField(
-                      "needsTechnicalSupport",
-                      !formData.needsTechnicalSupport
-                    )
-                  }
-                  className={`mt-7 rounded-2xl flex items-center cursor-pointer gap-2 justify-center border px-4 py-4 text-left text-sm font-black ${formData.needsTechnicalSupport
-                    ? "border-[#f71849] bg-[#f71849]/10 text-[#f71849]"
-                    : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E]"
+                  <span className="mt-1 block text-xs font-semibold text-[#606060]">
+                    Creates stream access for this event.
+                  </span>
+                </span>
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border ${formData.isLivestream
+                      ? "border-[#f71849] bg-[#f71849] text-white"
+                      : "border-[#EAECF0] bg-white text-transparent"
                     }`}
                 >
-                  <CheckCheck className="h-5 w-5" />
-                  Need videographer technical support?
-                </button>
-              </div>
-            )}
+                  <CheckCheck className="h-4 w-4" />
+                </span>
+              </button>
+
+              {formData.isLivestream ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="block">
+                    <span className="text-sm font-black text-[#3B424E]">
+                      Watch amount
+                    </span>
+                    <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 focus-within:border-[#f71849] focus-within:bg-white">
+                      <DollarSign className="h-4 w-4 text-[#606060]" />
+                      <input
+                        value={formData.streamPrice}
+                        onChange={(event) =>
+                          updateField("streamPrice", event.target.value)
+                        }
+                        inputMode="decimal"
+                        placeholder="0"
+                        className="w-full bg-transparent text-sm outline-none"
+                      />
+                      <span className="text-xs font-black text-[#606060]">
+                        RWF
+                      </span>
+                    </div>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateField(
+                        "needsTechnicalSupport",
+                        !formData.needsTechnicalSupport,
+                      )
+                    }
+                    className={`rounded-2xl border px-4 py-4 text-left text-sm font-black transition ${formData.needsTechnicalSupport
+                        ? "border-[#f71849] bg-[#f71849] text-white"
+                        : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
+                      }`}
+                  >
+                    Need technical support
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </section>
 
           <section className="rounded-[2rem] border border-[#EAECF0] bg-white p-6 shadow-sm">
             <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
               Tickets
             </p>
-
             <h2 className="mt-2 text-2xl font-black uppercase">
-              Registration tickets
+              Ticket setup
             </h2>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {(["FREE", "PAID"] as EventTicketMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      ticketMode: mode,
-                      ticketOptions:
-                        mode === "PAID" && prev.ticketOptions.length === 0
-                          ? [{ ...DEFAULT_TICKET }]
-                          : mode === "FREE"
-                            ? []
-                            : prev.ticketOptions,
-                    }))
-                  }
-                  className={`rounded-2xl border px-4 py-4 text-sm font-black transition ${formData.ticketMode === mode
-                    ? "border-[#f71849] bg-[#f71849] text-white"
-                    : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E]"
-                    }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
-
-            {formData.ticketMode === "PAID" && (
-              <div className="mt-5 space-y-4">
-                {formData.ticketOptions.map((ticket, index) => (
-                  <div
-                    key={index}
-                    className="rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-4"
+            <div className="mt-6 grid gap-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["FREE", "PAID"] as EventTicketMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => updateField("ticketMode", mode)}
+                    className={`rounded-2xl border px-4 py-4 text-sm font-black transition ${formData.ticketMode === mode
+                        ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
+                        : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
+                      }`}
                   >
-                    <div className="mb-4 flex items-center justify-between">
-                      <p className="text-sm font-black">Ticket {index + 1}</p>
-                      <button
-                        type="button"
-                        onClick={() => removeTicketOption(index)}
-                        className="rounded-full bg-white p-2 text-[#f71849]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <input
-                        value={ticket.name}
-                        onChange={(event) =>
-                          updateTicketOption(index, "name", event.target.value)
-                        }
-                        placeholder="General admission"
-                        className="rounded-xl border border-[#EAECF0] bg-white px-4 py-3 text-sm font-bold outline-none"
-                      />
-
-                      <input
-                        value={ticket.price}
-                        onChange={(event) =>
-                          updateTicketOption(index, "price", event.target.value)
-                        }
-                        placeholder="5000"
-                        inputMode="numeric"
-                        className="rounded-xl border border-[#EAECF0] bg-white px-4 py-3 text-sm font-bold outline-none"
-                      />
-
-                      <input
-                        value={ticket.currency}
-                        onChange={(event) =>
-                          updateTicketOption(
-                            index,
-                            "currency",
-                            event.target.value
-                          )
-                        }
-                        placeholder="RWF"
-                        className="rounded-xl border border-[#EAECF0] bg-white px-4 py-3 text-sm font-bold outline-none"
-                      />
-
-                      <input
-                        value={ticket.seatsLimit}
-                        onChange={(event) =>
-                          updateTicketOption(
-                            index,
-                            "seatsLimit",
-                            event.target.value
-                          )
-                        }
-                        placeholder="Seats limit"
-                        inputMode="numeric"
-                        className="rounded-xl border border-[#EAECF0] bg-white px-4 py-3 text-sm font-bold outline-none"
-                      />
-                    </div>
-                  </div>
+                    {mode}
+                  </button>
                 ))}
-
-                <button
-                  type="button"
-                  onClick={addTicketOption}
-                  className="inline-flex items-center gap-2 rounded-full border border-[#EAECF0] bg-white px-5 py-3 text-sm font-black"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add ticket
-                </button>
               </div>
-            )}
+
+              {formData.ticketMode === "PAID" ? (
+                <div className="grid gap-4">
+                  {formData.ticketOptions.map((ticket, index) => (
+                    <div
+                      key={index}
+                      className="rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-4"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-black text-[#3B424E]">
+                          Ticket option {index + 1}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => removeTicketOption(index)}
+                          className="rounded-full bg-white p-2 text-[#f71849] transition hover:bg-[#f71849]/10"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="mt-4 grid gap-4 md:grid-cols-2">
+                        <input
+                          value={ticket.name}
+                          onChange={(event) =>
+                            updateTicketOption(index, "name", event.target.value)
+                          }
+                          placeholder="General admission"
+                          className="rounded-2xl border border-[#EAECF0] bg-white px-4 py-4 text-sm outline-none focus:border-[#f71849]"
+                        />
+                        <input
+                          value={ticket.price}
+                          onChange={(event) =>
+                            updateTicketOption(index, "price", event.target.value)
+                          }
+                          placeholder="Price"
+                          inputMode="decimal"
+                          className="rounded-2xl border border-[#EAECF0] bg-white px-4 py-4 text-sm outline-none focus:border-[#f71849]"
+                        />
+                        <input
+                          value={ticket.seatsLimit}
+                          onChange={(event) =>
+                            updateTicketOption(
+                              index,
+                              "seatsLimit",
+                              event.target.value,
+                            )
+                          }
+                          placeholder="Seats limit"
+                          inputMode="numeric"
+                          className="rounded-2xl border border-[#EAECF0] bg-white px-4 py-4 text-sm outline-none focus:border-[#f71849]"
+                        />
+                        <input
+                          type="datetime-local"
+                          value={ticket.earlyBirdEndAt}
+                          onChange={(event) =>
+                            updateTicketOption(
+                              index,
+                              "earlyBirdEndAt",
+                              event.target.value,
+                            )
+                          }
+                          className="rounded-2xl border border-[#EAECF0] bg-white px-4 py-4 text-sm outline-none focus:border-[#f71849]"
+                        />
+                      </div>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={addTicketOption}
+                    className="inline-flex w-fit items-center gap-2 rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-5 py-3 text-sm font-black text-[#3B424E] transition hover:bg-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add ticket option
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </section>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
           <section className="rounded-[2rem] border border-[#EAECF0] bg-white p-6 shadow-sm">
             <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
               Cover image
@@ -835,55 +911,53 @@ function CreateEventPage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
-              className="mt-4 w-full rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-5 py-3 text-sm font-black"
+              className="mt-4 w-full rounded-full border border-[#EAECF0] bg-[#F9FAFB] px-5 py-3 text-sm font-black transition hover:bg-white disabled:opacity-60"
             >
               {isUploading ? "Uploading..." : "Choose image"}
             </button>
           </section>
 
+          <EventTypesPicker
+            eventTypeSearch={eventTypeSearch}
+            setEventTypeSearch={setEventTypeSearch}
+            filteredEventTypes={filteredEventTypes}
+            selectedEventTypes={selectedEventTypes}
+            selectedTypeIds={formData.typeIds}
+            isLoadingEventTypes={isLoadingEventTypes}
+            toggleEventType={toggleEventType}
+          />
+
           <section className="rounded-[2rem] border border-[#EAECF0] bg-white p-6 shadow-sm">
             <label>
-              <span className="text-sm font-black">Capacity</span>
+              <span className="text-sm font-black text-[#3B424E]">Capacity</span>
               <input
                 value={formData.capacity}
-                onChange={(event) =>
-                  updateField("capacity", event.target.value)
-                }
+                onChange={(event) => updateField("capacity", event.target.value)}
                 inputMode="numeric"
-                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none"
+                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
               />
             </label>
 
             <label className="mt-4 block">
-              <span className="text-sm font-black">Visibility</span>
+              <span className="text-sm font-black text-[#3B424E]">
+                Visibility
+              </span>
               <select
                 value={formData.visibility}
                 onChange={(event) =>
                   updateField("visibility", event.target.value as EventVisibility)
                 }
-                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none"
+                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
               >
                 <option value="PUBLIC">Public</option>
                 <option value="PRIVATE">Private</option>
               </select>
             </label>
 
-            <label className="mt-4 block">
-              <span className="text-sm font-black">Disciplines</span>
-              <input
-                value={formData.disciplinesInput}
-                onChange={(event) =>
-                  updateField("disciplinesInput", event.target.value)
-                }
-                placeholder="Music, Film, Design"
-                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none"
-              />
-            </label>
-
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black text-white shadow-lg shadow-[#f71849]/20 disabled:opacity-60"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1642] disabled:opacity-60"
             >
               {createMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

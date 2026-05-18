@@ -20,6 +20,14 @@
 
 @import "tailwindcss";
 
+.irembopay-button-clicked {
+  opacity: 1 !important;
+}
+
+.irembopay-primary-cta {
+  color: #fff !important;
+}
+
 @theme {
   --font-blocklyn: var(--font-blocklyn), "Blocklyn", sans-serif;
   --font-heading: var(--font-heading), "Vortania", sans-serif;
@@ -446,6 +454,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.landing-page h1,
+.landing-page h2,
+.landing-page h3,
+.landing-page h4,
+.landing-page h5,
+.landing-page h6 {
+  font-family: var(--font-heading), "Vortania", sans-serif;
+}
+
 /* All headings use Vortania font */
 h1,
 h2,
@@ -453,7 +470,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: var(--font-heading), 'Vortania', sans-serif;
+  font-family: var(--font-heading), "Vortania", sans-serif;
 }
 
 /* Bottom sheet scroll styling */
