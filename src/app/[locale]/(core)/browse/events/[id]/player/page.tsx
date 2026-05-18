@@ -24,6 +24,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import Hls from 'hls.js'
+import LiveStreamCaptureProtection from '@/components/media/LiveStreamCaptureProtection'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -555,20 +556,25 @@ function PlayerShell({ event, playbackUrl, autoplay }: { event: any; playbackUrl
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (
-        <div
-            ref={wrapperRef}
-            className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black select-none"
-            onMouseMove={resetHideTimer}
-            onTouchStart={resetHideTimer}
-            style={{ cursor: controlsVisible ? 'default' : 'none' }}
-        >
+        <LiveStreamCaptureProtection className="h-full w-full">
+            <div
+                ref={wrapperRef}
+                className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black select-none"
+                onMouseMove={resetHideTimer}
+                onTouchStart={resetHideTimer}
+                style={{ cursor: controlsVisible ? 'default' : 'none' }}
+            >
             {/* Video */}
             <video
                 ref={videoRef}
                 className={['absolute inset-0 h-full w-full object-cover transition-opacity duration-200', hasFirstFrame ? 'opacity-100' : 'opacity-0'].join(' ')}
                 autoPlay={autoplay}
                 muted={isMuted}
+                controlsList="nodownload noplaybackrate noremoteplayback"
+                disablePictureInPicture
+                disableRemotePlayback
                 playsInline
+                draggable={false}
                 onClick={togglePlay}
                 onDoubleClick={toggleFullscreen}
             />
@@ -785,7 +791,8 @@ function PlayerShell({ event, playbackUrl, autoplay }: { event: any; playbackUrl
                     </div>
                 </div>
             </div>
-        </div>
+            </div>
+        </LiveStreamCaptureProtection>
     )
 }
 

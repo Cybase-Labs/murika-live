@@ -767,7 +767,7 @@ const CreativeSupporterPersonalInfo = forwardRef((
     setBannerImageToCrop(objectUrl);
     setShowBannerCropModal(true);
     console.log('💼 [CreativeSupporterPersonalInfo] Banner image to crop:', bannerImageToCrop);
-    
+
     // Reset input
     if (bannerInputRef.current) bannerInputRef.current.value = '';
   };
@@ -1247,7 +1247,7 @@ const CreativeSupporterPersonalInfo = forwardRef((
           </div>
         )}
       </div>
- {/* Selected Titles Display */}
+      {/* Selected Titles Display */}
       {selectedTitleIds.length > 0 && (
         <div>
           <div className="flex flex-wrap gap-2">
