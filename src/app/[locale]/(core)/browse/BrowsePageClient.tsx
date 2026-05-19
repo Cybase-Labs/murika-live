@@ -3296,6 +3296,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       : safeT('getTicket', 'Get Ticket');
   const heroCtaHref = isFallbackHero ? `/${locale}/events` : getShowHref(locale, heroCtaItem);
   const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
+  const heroIsUpcoming =
+    !isFallbackHero && (heroCtaItem.playbackKind === 'upcoming' || !heroCtaItem.isLive);
   const heroUsesImage = !!heroCtaItem?.image;
   const heroViewerCount = heroCtaItem.streamRouteId
     ? (viewerCounts[heroCtaItem.streamRouteId] ??
@@ -3415,7 +3417,29 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 )}
 
                 <div className="mt-8 flex flex-wrap items-center gap-4">
-                  {heroCtaItem.isFree ? (
+                  {heroIsUpcoming ? (
+                    <>
+                      <div className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+                        <CalendarClock className="mr-2 h-4 w-4" />
+                        Coming Soon
+                      </div>
+
+                      <StreamNotifyButton
+                        target={{
+                          id: heroCtaItem.id,
+                          streamId: heroCtaItem.streamRouteId,
+                          title: heroCtaItem.title,
+                          startAt: heroCtaItem.scheduledAt || heroCtaItem.date,
+                          image: heroCtaItem.image,
+                          interestedCount: heroCtaItem.interestedCount,
+                          isNotifyMeEnabled: heroCtaItem.isNotifyMeEnabled,
+                        }}
+                        variant="hero"
+                        onRequireAuthAction={requireAuthAction}
+                        stopPropagation={false}
+                      />
+                    </>
+                  ) : heroCtaItem.isFree ? (
                     <button
                       type="button"
                       onClick={() => requireAuthNavigate(heroCtaPlayerHref || heroCtaHref)}
