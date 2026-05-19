@@ -1,6 +1,13 @@
 'use client';
 
 import { API_BASE_URL } from '@/config/api';
+import {
+  MIKE_KAYIHURA_EVENT_DESCRIPTION,
+  MIKE_KAYIHURA_EVENT_TITLE,
+  MIKE_KAYIHURA_ORGANIZER_NAME,
+  MIKE_KAYIHURA_PROFILE_IMAGE_URL,
+  isMikeKayihuraStream,
+} from '@/config/mikeKayihuraStream';
 import { FormEvent, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -971,6 +978,10 @@ function savePaidWatchedStream(item: {
 }
 
 function getOrganizerName(event?: EventDetails | null) {
+  if (isMikeKayihuraStream(event?.id || event?.eventId, event?.eventId)) {
+    return MIKE_KAYIHURA_ORGANIZER_NAME;
+  }
+
   return (
     normalizeCreativeNames(event?.creative_names) ||
     event?.organiserProfile?.displayName ||
@@ -980,11 +991,25 @@ function getOrganizerName(event?: EventDetails | null) {
 }
 
 function getOrganizerAvatar(event?: EventDetails | null) {
+  if (isMikeKayihuraStream(event?.id || event?.eventId, event?.eventId)) {
+    return MIKE_KAYIHURA_PROFILE_IMAGE_URL;
+  }
+
   return (
     event?.organiserProfile?.avatarUrl ||
     event?.organiserProfile?.profileImageUrl ||
     '/images/hero-image.png'
   );
+}
+
+function getEventDescription(event?: EventDetails | null) {
+  if (event?.description) return event.description;
+
+  if (isMikeKayihuraStream(event?.id || event?.eventId, event?.eventId)) {
+    return MIKE_KAYIHURA_EVENT_DESCRIPTION;
+  }
+
+  return '';
 }
 
 function getStreamPrice(event?: EventDetails | null) {
@@ -1431,7 +1456,7 @@ function PaymentGate({
           </h1>
 
           <p className="mt-6 max-w-3xl text-base leading-8 text-white/55 md:text-lg">
-            {event.description ||
+            {getEventDescription(event) ||
               'Complete your stream payment to unlock the livestream player and start watching.'}
           </p>
 
@@ -2768,6 +2793,7 @@ function StreamUnavailableHero({
   const organizerName = getOrganizerName(event || null);
   const organizerAvatar = getOrganizerAvatar(event || null);
   const title = event?.title || 'Event unavailable';
+  const eventDescription = getEventDescription(event || null);
   const shouldOfferReminder =
     badge === 'Not live yet' ||
     /not available for watching yet|not live yet|check back/i.test(description || '');
@@ -2806,6 +2832,12 @@ function StreamUnavailableHero({
             </span>
           </div>
 
+          {eventDescription && (
+            <p className="mt-6 max-w-3xl text-base leading-7 text-white/80 md:text-lg">
+              {eventDescription}
+            </p>
+          )}
+
           <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
             {description ||
               'This livestream is not yet available. Please check back later when the event goes live.'}
@@ -2839,7 +2871,7 @@ function PlaybackStatusScreen({
 }) {
   const poster = getEventCover(event || null);
   const title = event?.title || 'Livestream';
-  const description = event?.description || '';
+  const description = getEventDescription(event || null);
   const viewerLabel = formatViewerCount(viewerCount);
 
   return (
@@ -3162,14 +3194,31 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       eventFromWatch,
       eventFromError
     );
-
-    return (
+    const isMikeStream = isMikeKayihuraStream(streamId, resolvedEventId || mergedEvent?.eventId);
+    const baseEvent: EventDetails =
       mergedEvent || {
         id: resolvedEventId || streamId,
         title: isReplayAssetRoute ? 'Recorded Replay' : 'Livestream',
         isLivestream: !isReplayAssetRoute,
-      }
-    );
+      };
+
+    if (!isMikeStream) return baseEvent;
+
+    return {
+      ...baseEvent,
+      title:
+        !baseEvent.title || baseEvent.title === 'Livestream'
+          ? MIKE_KAYIHURA_EVENT_TITLE
+          : baseEvent.title,
+      description: baseEvent.description || MIKE_KAYIHURA_EVENT_DESCRIPTION,
+      creative_names: baseEvent.creative_names || MIKE_KAYIHURA_ORGANIZER_NAME,
+      organiserProfile: {
+        ...(baseEvent.organiserProfile || {}),
+        displayName: baseEvent.organiserProfile?.displayName || MIKE_KAYIHURA_ORGANIZER_NAME,
+        profileImageUrl:
+          baseEvent.organiserProfile?.profileImageUrl || MIKE_KAYIHURA_PROFILE_IMAGE_URL,
+      },
+    };
   }, [
     event,
     eventFromLivestreamInfo,
