@@ -126,7 +126,7 @@ export default function EventViewerExperience({ event, locale }: Props) {
       return '#';
     }
 
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title || 'Event')}&dates=${formattedStart}/${formattedEnd}&details=${encodeURIComponent(`Watch ${event.artist || 'Artist'} Live Now`)}&location=${encodeURIComponent(event.venue || 'Online')}`;
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title || 'Event')}&dates=${formattedStart}/${formattedEnd}&details=${encodeURIComponent(`Watch ${event.artist || 'Artist'} Live on Murika`)}&location=${encodeURIComponent(event.venue || 'Online')}`;
   }, [event.title, event.artist, event.venue, event.startAt]);
 
   return (
@@ -141,7 +141,7 @@ export default function EventViewerExperience({ event, locale }: Props) {
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-brand-red/60 bg-brand-red/20 px-3 py-1 text-xs font-bold uppercase tracking-wide text-brand-red">
-              Live now
+              Live on Murika
             </span>
           )}
         </div>

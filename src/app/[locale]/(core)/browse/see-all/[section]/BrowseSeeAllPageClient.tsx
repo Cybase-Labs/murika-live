@@ -7,11 +7,7 @@ import { CalendarDays, Film, Loader2, Radio, Sparkles, UserRound, Video } from '
 import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
-import {
-  getFeaturedArtistLivestreams,
-  getLivestreams,
-  getRecordedAssets,
-} from '@/services/events';
+import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
 import { listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import BrowseSeeAllCard, { BrowseSeeAllCardItem } from '../../BrowseSeeAllCard';
@@ -37,7 +33,7 @@ const SECTION_CONFIG: Record<
   }
 > = {
   live: {
-    title: 'Live Now',
+    title: 'Live on Murika',
     eyebrow: 'Now streaming',
     description: 'Watch creators and events currently broadcasting on Murika.',
     icon: Radio,
@@ -770,10 +766,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     () => (isUpcomingSection ? items.slice(0, 5) : []),
     [isUpcomingSection, items]
   );
-  const activeHeroIndexSafe = Math.min(
-    activeHeroIndex,
-    Math.max(0, upcomingHeroItems.length - 1)
-  );
+  const activeHeroIndexSafe = Math.min(activeHeroIndex, Math.max(0, upcomingHeroItems.length - 1));
   const activeUpcomingHeroItem = upcomingHeroItems[activeHeroIndexSafe] || null;
 
   useEffect(() => {
@@ -1008,7 +1001,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-                {items.map((item: BrowseSeeAllCardItem) => (
+                {items.map((item: BrowseSeeAllCardItem) =>
                   sectionKey === 'upcoming' ? (
                     <LiveSoonEventCard
                       key={`${sectionKey}-${item.id}`}
@@ -1025,7 +1018,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                       onPreviewItem={setHeroItem}
                     />
                   )
-                ))}
+                )}
               </div>
 
               <div ref={loadMoreRef} className="h-12 w-full" />

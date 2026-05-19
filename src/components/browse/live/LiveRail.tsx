@@ -27,7 +27,7 @@ function normalizeStreams(data: any): LiveStream[] {
 
 export default function LiveRail({
   locale,
-  title = 'Live Now',
+  title = 'Live on Murika',
   appStatus,
   status,
   seeAllHref,

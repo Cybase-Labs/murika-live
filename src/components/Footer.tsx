@@ -43,7 +43,7 @@ const SOCIAL_LINKS = [
 ];
 
 function ExploreIcon({ name }: { name: string }) {
-  const className = "h-4 w-4 text-gray-400 transition group-hover:text-[#f71849]";
+  const className = 'h-4 w-4 text-gray-400 transition group-hover:text-[#f71849]';
 
   switch (name) {
     case 'live':
@@ -62,7 +62,7 @@ function ExploreIcon({ name }: { name: string }) {
 }
 
 function SocialIcon({ name }: { name: string }) {
-  const className = "h-4 w-4";
+  const className = 'h-4 w-4';
 
   switch (name) {
     case 'instagram':
@@ -83,7 +83,7 @@ export default function Footer() {
   const buildPath = (path: string) => `/${locale}${path}`;
 
   const exploreLinks = [
-    { label: 'Watch live now', href: buildPath('/browse/see-all/live'), icon: 'live' },
+    { label: 'Watch Live on Murika', href: buildPath('/browse/see-all/live'), icon: 'live' },
     { label: 'Upcoming events', href: buildPath('/browse/see-all/upcoming'), icon: 'upcoming' },
     { label: 'Watch replays', href: buildPath('/browse/see-all/replays'), icon: 'replays' },
     { label: 'Go live as a creator', href: buildPath('/streamer/studio'), icon: 'creator' },
@@ -132,7 +132,8 @@ export default function Footer() {
               <Logo width={132} height={88} />
             </Link>
             <p className="mt-5 max-w-md text-base font-medium leading-7 text-black">
-              A home for live creative moments, community broadcasts, and replay-worthy performances.
+              A home for live creative moments, community broadcasts, and replay-worthy
+              performances.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
@@ -215,7 +216,9 @@ export default function Footer() {
                     </span>
                     <span className="min-w-0">
                       <span className="block font-black text-[#171717]">{label}</span>
-                      <span className="block truncate text-xs font-semibold text-gray-500">{handle}</span>
+                      <span className="block truncate text-xs font-semibold text-gray-500">
+                        {handle}
+                      </span>
                     </span>
                   </span>
                   <span className="px-2 text-xs font-black text-primary">{action}</span>
@@ -228,10 +231,18 @@ export default function Footer() {
         <div className="mt-12 flex flex-col gap-4 border-t border-gray-200 pt-6 text-[15px] font-medium text-black md:flex-row md:items-center md:justify-between">
           <p>© 2026 Murika Live. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link href={buildPath('/terms')} className="transition hover:text-[#171717]">Terms</Link>
-            <Link href={buildPath('/privacy-policy')} className="transition hover:text-[#171717]">Privacy</Link>
-            <Link href={buildPath('/faq')} className="transition hover:text-[#171717]">Creator guidelines</Link>
-            <Link href={buildPath('/contact-us')} className="transition hover:text-[#171717]">Support</Link>
+            <Link href={buildPath('/terms')} className="transition hover:text-[#171717]">
+              Terms
+            </Link>
+            <Link href={buildPath('/privacy-policy')} className="transition hover:text-[#171717]">
+              Privacy
+            </Link>
+            <Link href={buildPath('/faq')} className="transition hover:text-[#171717]">
+              Creator guidelines
+            </Link>
+            <Link href={buildPath('/contact-us')} className="transition hover:text-[#171717]">
+              Support
+            </Link>
           </div>
         </div>
       </div>

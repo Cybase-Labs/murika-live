@@ -3298,6 +3298,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
   const heroIsUpcoming =
     !isFallbackHero && (heroCtaItem.playbackKind === 'upcoming' || !heroCtaItem.isLive);
+  const heroScheduleLabel =
+    heroCtaItem.scheduledMetaLabel ||
+    formatScheduledMetaLabel(heroCtaItem.scheduledAt || heroCtaItem.date) ||
+    'Coming Soon';
   const heroUsesImage = !!heroCtaItem?.image;
   const heroViewerCount = heroCtaItem.streamRouteId
     ? (viewerCounts[heroCtaItem.streamRouteId] ??
@@ -3419,9 +3423,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 <div className="mt-8 flex flex-wrap items-center gap-4">
                   {heroIsUpcoming ? (
                     <>
-                      <div className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+                      <div className="inline-flex h-14 items-center justify-center rounded-full border border-[#f98d21]/45 bg-[#f98d21] px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(249,141,33,0.28)]">
                         <CalendarClock className="mr-2 h-4 w-4" />
-                        Coming Soon
+                        {heroScheduleLabel}
                       </div>
 
                       <StreamNotifyButton
