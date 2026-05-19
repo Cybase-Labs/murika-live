@@ -12,8 +12,7 @@
 // import { DollarSign, Wallet, Briefcase, MapPin } from 'lucide-react';
 // import RichTextEditor from '@/components/editor/RichTextEditor';
 
-// const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-// type EmploymentType = 'full-time' | 'part-time' | 'contract' | 'internship';
+// // type EmploymentType = 'full-time' | 'part-time' | 'contract' | 'internship';
 // type WorkArrangement = 'onsite' | 'hybrid' | 'remote';
 // type HiringType = 'creative-hub' | 'individual';
 // type BudgetFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
@@ -1397,6 +1396,7 @@
 // }
 'use client';
 
+import { API_BASE_URL } from '@/config/api';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
@@ -1418,7 +1418,6 @@ import { calculateJobDurationDates, enumToCamelCase } from '@/lib/utils';
 import RichTextEditor from '@/components/editor/RichTextEditor';
 import toast from 'react-hot-toast';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 type EmploymentType = 'full-time' | 'part-time' | 'contract' | 'internship';
 type WorkArrangement = 'onsite' | 'hybrid' | 'remote';

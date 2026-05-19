@@ -1,5 +1,6 @@
 'use client';
 
+import { API_BASE_URL } from '@/config/api';
 import { useEffect } from 'react';
 
 const IREMBO_PAY_PUBLIC_KEY = process.env.NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY || '';
@@ -47,10 +48,9 @@ export function getIremboPayCallbackUrl() {
   if (explicitUrl) return explicitUrl;
 
   const base =
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL ||
-    'https://api.develop.murika.rw/api';
+    API_BASE_URL;
   const cleanBase = base.replace(/\/+$/, '');
 
   if (cleanBase.endsWith('/api/v1')) {
