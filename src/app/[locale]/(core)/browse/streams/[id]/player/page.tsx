@@ -143,6 +143,7 @@ function getPlaybackLockKey(streamId: string) {
 const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
 const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 3_000;
 const PAYMENT_CONFIRMATION_MAX_POLLS = 20;
+const STREAM_NOT_VIEWABLE_YET = 'The stream is not available for viewing yet';
 
 function getDuplicatePlaybackMessage() {
   return 'This stream is already playing in another tab or device. Close the other playback session and refresh this page.';
@@ -2794,9 +2795,16 @@ function StreamUnavailableHero({
   const organizerAvatar = getOrganizerAvatar(event || null);
   const title = event?.title || 'Event unavailable';
   const eventDescription = getEventDescription(event || null);
+  const shouldShowStatusDescription =
+    Boolean(description) &&
+    !/stream is not available for watching yet|stream is not available for viewing yet/i.test(
+      description || ''
+    );
   const shouldOfferReminder =
     badge === 'Not live yet' ||
-    /not available for watching yet|not live yet|check back/i.test(description || '');
+    /not available for watching yet|not available for viewing yet|not live yet|check back/i.test(
+      description || ''
+    );
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-black text-white">
@@ -2838,13 +2846,14 @@ function StreamUnavailableHero({
             </p>
           )}
 
-          <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
-            {description ||
-              'This livestream is not yet available. Please check back later when the event goes live.'}
-          </p>
+          {shouldShowStatusDescription && (
+            <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
+              {description}
+            </p>
+          )}
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            {actionLabel !== 'Stream unavailable' && (
+            {actionLabel !== 'Stream unavailable' && actionLabel !== STREAM_NOT_VIEWABLE_YET && (
               <div className="inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-black text-black shadow-2xl">
                 {actionLabel}
               </div>
@@ -3825,14 +3834,14 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     return (
       <StreamUnavailableHero
         event={displayEvent}
-        badge={isReplayAssetRoute ? 'Replay unavailable' : 'Stream unavailable'}
+        badge={isReplayAssetRoute ? 'Replay unavailable' : STREAM_NOT_VIEWABLE_YET}
         description={
           getApiErrorMessage(watchQuery.error) ||
           (isReplayAssetRoute
             ? 'We could not load this recorded replay right now. Please try again later.'
             : 'We could not load the livestream right now. Please try again later.')
         }
-        actionLabel={isReplayAssetRoute ? 'Replay unavailable' : 'Stream unavailable'}
+        actionLabel={isReplayAssetRoute ? 'Replay unavailable' : STREAM_NOT_VIEWABLE_YET}
       />
     );
   }
