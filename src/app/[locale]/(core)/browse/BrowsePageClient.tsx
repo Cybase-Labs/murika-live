@@ -1,5 +1,6 @@
 'use client';
 
+import { API_BASE_URL } from '@/config/api';
 import {
   useCallback,
   useEffect,
@@ -47,11 +48,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStreamUrl } from '@/utils/fileStreaming';
-import {
-  getFeaturedArtistLivestreams,
-  getLivestreams,
-  getRecordedAssets,
-} from '@/services/events';
+import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
 import BrowseCartOverlay from '@/components/BrowseCartOverlay';
 import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
@@ -61,9 +58,8 @@ import { getAuthToken } from '@/services/auth';
 import { io } from 'socket.io-client';
 
 const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'https://api.develop.murika.rw/api';
+  API_BASE_URL;
 
 function getLivestreamSocketUrl() {
   const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
@@ -1862,7 +1858,7 @@ function ShowRailCard({
           {shouldShowLive ? (
             <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-[0_10px_20px_rgba(0,0,0,0.22)] backdrop-blur-md">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-              Live Now
+              Live on Murika
             </span>
           ) : dateLabel ? (
             <div className="absolute left-2.5 top-2.5">
@@ -1998,7 +1994,7 @@ function ShowRailCard({
                   {shouldShowLive ? (
                     <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
                       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                      Live Now
+                      Live on Murika
                     </span>
                   ) : dateLabel ? (
                     <span className="inline-flex rounded-xl bg-[#ff1f5a] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff1f5a]/25">
@@ -3497,7 +3493,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
       <div className="relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <InlineRail
-          title="Live Now"
+          title="Live on Murika"
           ctaLabel={safeT('top10.seeAll', 'View all')}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
           resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? 'more' : 'done'}`}
@@ -3613,7 +3609,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           )}
         </InlineRail>
 
- <InlineRail
+        <InlineRail
           title="Recent Live Streams"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/recent-live`)}
           ctaLabel={safeT('top10.seeAll', 'View all')}
@@ -3670,7 +3666,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             />
           )}
         </InlineRail>
-        
+
         {paidWatchedStreams.length > 0 && (
           <InlineRail
             title="Paid and Watched"

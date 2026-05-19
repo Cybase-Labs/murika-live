@@ -1,4 +1,5 @@
 'use client'
+import { API_BASE_URL } from '@/config/api';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -26,7 +27,6 @@ import { CardsGridSkeleton } from '@/components/common/skeleton'
 import axios from 'axios'
 import { getAuthToken } from '@/services/auth'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
 
 const fetchEvents = async ({ pageParam = 1, queryKey }: any) => {
   const [_, filters] = queryKey

@@ -1,8 +1,9 @@
 import axios from 'axios'
 import { getAuthToken } from './auth'
 import { apiClient } from './profile'
+import { API_BASE_URL } from '@/config/api'
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+export { API_BASE_URL }
 
 const buildMuxWhipUrl = (streamKey?: string) => {
   if (!streamKey) return ''

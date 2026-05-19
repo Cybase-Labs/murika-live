@@ -1,5 +1,6 @@
 'use client';
 
+import { API_BASE_URL } from '@/config/api';
 import { FormEvent, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -36,9 +37,8 @@ import {
 import { getAuthToken } from '@/services/auth';
 
 const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'https://api.develop.murika.rw/api';
+  API_BASE_URL;
 type StreamPaymentProvider = 'irembo' | 'mobile_money';
 const STREAM_PAYMENT_PROVIDER: StreamPaymentProvider =
   process.env.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER === 'mobile_money' ? 'mobile_money' : 'irembo';

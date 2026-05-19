@@ -1,9 +1,9 @@
+import { API_BASE_URL } from '@/config/api';
 // src/services/vod.ts
 
 import axios from "axios";
 import { getAuthToken } from "@/services/auth";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 const vodApi = axios.create({
   baseURL: `${API_BASE_URL}/v1/events/videos`,

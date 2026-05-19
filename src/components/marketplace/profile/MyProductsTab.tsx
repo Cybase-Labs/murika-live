@@ -2,6 +2,7 @@
 
 "use client";
 
+import { API_FILE_URL } from "@/config/api";
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -72,7 +73,7 @@ const FALLBACK_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "One Size"];
 
 const FILES_API_BASE_URL =
   process.env.NEXT_PUBLIC_FILES_API_BASE_URL ||
-  "https://files-api.develop.murika.rw/api";
+  API_FILE_URL;
 
 const emptyForm: ProductForm = {
   title: "",
