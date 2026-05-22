@@ -1,7 +1,7 @@
+import { API_BASE_URL } from '@/config/api';
 import axios from 'axios'
 import { getAuthToken } from './auth'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
 
 // Types
 export interface Category {

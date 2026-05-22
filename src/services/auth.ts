@@ -1,8 +1,8 @@
+import { API_BASE_URL } from '@/config/api';
 import axios, { AxiosError } from 'axios';
 import { shouldRedirectToLogin } from '@/utils/publicRoutes';
 import { isTokenExpired } from '@/utils/tokenUtils';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 // Global flag to prevent interceptors from refreshing tokens during logout
 let _isLoggingOut = false;

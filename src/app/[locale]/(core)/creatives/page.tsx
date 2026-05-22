@@ -17,9 +17,9 @@ import FilterBar from '@/components/FilterBar'
 import { getStreamUrl } from '@/utils/portfolioHelpers'
 import { CREATIVES_CARD_COLORS } from '@/constants/creativeCardColors'
 import { ProfessionalCategory } from '@/services/categories.service'
+import { API_BASE_URL, API_FILE_URL } from '@/config/api'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
-const FILE_BASE_URL = process.env.NEXT_PUBLIC_API_FILE_URL
+const FILE_BASE_URL = API_FILE_URL
 
 const INITIAL_FETCH_LIMIT = 20
 const INITIAL_DISPLAY_COUNT = 12

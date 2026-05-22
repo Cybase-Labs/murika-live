@@ -366,8 +366,6 @@ function CreativeHubProfilePage() {
         throw new Error('Invalid file upload response. Could not find file ID.');
       }
 
-      // Construct URL using file ID (format: /v1/files/{fileId})
-      const fileBaseUrl = process.env.NEXT_PUBLIC_API_FILE_URL;
       const imageUrl = getStreamUrl(fileId);
 
 

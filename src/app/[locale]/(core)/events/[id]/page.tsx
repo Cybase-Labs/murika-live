@@ -1,4 +1,5 @@
 'use client'
+import { API_BASE_URL } from '@/config/api';
 
 import React, { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -22,7 +23,6 @@ import toast from 'react-hot-toast'
 import { CardsGridSkeleton, EventGridSkeleton } from '@/components/common/skeleton'
 import { getStreamUrl } from '@/utils/fileStreaming'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
 const getEventCoverStreamUrl = (fileId?: string | null): string | null => {
   if (!fileId) return null
   if (API_BASE_URL) return `${API_BASE_URL}/v1/files/stream/id/${fileId}`

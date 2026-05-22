@@ -2,10 +2,9 @@
 
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CalendarClock, Check, MoreVertical } from "lucide-react";
-import toast from "react-hot-toast";
+import { CalendarClock, MoreVertical } from "lucide-react";
 
-import { notifyMeForLivestream } from "@/services/events";
+import StreamNotifyButton, { isStreamReminderSaved } from "@/components/browse/StreamNotifyButton";
 import type { BrowseSeeAllCardItem } from "./BrowseSeeAllCard";
 
 type Props = {
@@ -53,120 +52,6 @@ function formatInterestedCount(count: number) {
   return `${label} interested`;
 }
 
-function isReminderSaved(itemId: string) {
-  if (typeof window === "undefined") return false;
-
-  try {
-    const rawReminders = window.localStorage.getItem("murikaStreamReminders");
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-
-    if (
-      reminderList.some((reminder: any) =>
-        typeof reminder === "string" ? reminder === itemId : reminder?.id === itemId,
-      )
-    ) {
-      return true;
-    }
-
-    const rawNotifyShows = window.localStorage.getItem("murikaNotifyMeShows");
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-
-    return Array.isArray(notifyShows) && notifyShows.includes(itemId);
-  } catch {
-    return false;
-  }
-}
-
-function saveReminder(item: BrowseSeeAllCardItem) {
-  if (typeof window === "undefined") return;
-
-  try {
-    const rawReminders = window.localStorage.getItem("murikaStreamReminders");
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-    const filteredReminders = reminderList.filter((reminder: any) =>
-      typeof reminder === "string" ? reminder !== item.id : reminder?.id !== item.id,
-    );
-
-    window.localStorage.setItem(
-      "murikaStreamReminders",
-      JSON.stringify([
-        ...filteredReminders,
-        {
-          id: item.id,
-          title: item.title || "Livestream",
-          startAt: item.date || null,
-          savedAt: new Date().toISOString(),
-        },
-      ]),
-    );
-
-    const rawNotifyShows = window.localStorage.getItem("murikaNotifyMeShows");
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-    const nextNotifyShows = new Set(Array.isArray(notifyShows) ? notifyShows : []);
-    nextNotifyShows.add(item.id);
-    window.localStorage.setItem(
-      "murikaNotifyMeShows",
-      JSON.stringify(Array.from(nextNotifyShows)),
-    );
-  } catch {
-    // Non-critical client reminder preference.
-  }
-}
-
-async function enableNotification(item: BrowseSeeAllCardItem) {
-  if (typeof window === "undefined") return;
-
-  let response:
-    | {
-      notifyMeCount?: number;
-      interestedCount?: number;
-      isNotifyMeEnabled?: boolean;
-    }
-    | undefined;
-
-  if (item.streamRouteId) {
-    response = await notifyMeForLivestream(item.streamRouteId);
-  }
-
-  try {
-    let permission: NotificationPermission | "unsupported" = "unsupported";
-
-    if ("Notification" in window) {
-      permission =
-        Notification.permission === "default"
-          ? await Notification.requestPermission()
-          : Notification.permission;
-    }
-
-    if (permission === "granted") {
-      new Notification("Reminder enabled", {
-        body: `${item.title || "This livestream"} is saved in your reminders.`,
-        icon: item.image || DEFAULT_IMAGE,
-      });
-    }
-
-    toast.success("We will remind you when this stream is ready.");
-  } catch {
-    toast.success("Reminder saved.");
-  }
-
-  saveReminder(item);
-  return response;
-}
-
-function isUnauthorizedError(error: any) {
-  const status =
-    error?.response?.status ||
-    error?.response?.data?.statusCode ||
-    error?.status ||
-    error?.statusCode;
-  const message = String(error?.message || error?.response?.data?.message || "").toLowerCase();
-
-  return Number(status) === 401 || message.includes("unauthorized");
-}
-
 export default function LiveSoonEventCard({
   item,
   locale,
@@ -175,7 +60,6 @@ export default function LiveSoonEventCard({
 }: Props) {
   const router = useRouter();
   const [isSaved, setIsSaved] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [displayedInterestedCount, setDisplayedInterestedCount] = useState(
     item.interestedCount ?? 0,
   );
@@ -186,7 +70,7 @@ export default function LiveSoonEventCard({
   const poster = item.image || DEFAULT_IMAGE;
 
   useEffect(() => {
-    const reminderSaved = Boolean(item.isNotifyMeEnabled) || isReminderSaved(item.id);
+    const reminderSaved = Boolean(item.isNotifyMeEnabled) || isStreamReminderSaved(item.id);
 
     setIsSaved(reminderSaved);
     setDisplayedInterestedCount(item.interestedCount ?? 0);
@@ -202,46 +86,6 @@ export default function LiveSoonEventCard({
     event.preventDefault();
     event.stopPropagation();
     openEvent();
-  };
-
-  const handleNotifyClick = (event: ReactMouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (isSaved || isSaving) return;
-
-    const runNotify = () => {
-      setIsSaving(true);
-
-      void enableNotification(item)
-        .then((response) => {
-          const nextCount = response?.interestedCount ?? response?.notifyMeCount;
-
-          setIsSaved(true);
-          setDisplayedInterestedCount((count) =>
-            typeof nextCount === "number" ? nextCount : count + 1,
-          );
-        })
-        .catch((error) => {
-          if (isUnauthorizedError(error)) {
-            toast.error("Please log in to turn on notifications.");
-            onRequireAuthAction?.(runNotify);
-            return;
-          }
-
-          toast.error(error?.message || "Could not turn on notifications.");
-        })
-        .finally(() => {
-          setIsSaving(false);
-        });
-    };
-
-    if (onRequireAuthAction) {
-      onRequireAuthAction(runNotify);
-      return;
-    }
-
-    runNotify();
   };
 
   return (
@@ -295,21 +139,21 @@ export default function LiveSoonEventCard({
             <span className="truncate">{formatInterestedCount(displayedInterestedCount)}</span>
           </div>
 
-          <button
-            type="button"
-            data-ignore-card-click="true"
-            aria-pressed={isSaved}
-            disabled={isSaving || isSaved}
-            onClick={handleNotifyClick}
-            className={`relative z-30 mt-3 inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
-              isSaved
-                ? "cursor-default bg-[#aee50b] text-black"
-                : "cursor-pointer bg-white/10 text-white hover:bg-white/18"
-            } disabled:opacity-95`}
-          >
-            {isSaved ? <Check className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
-            {isSaving ? "Saving..." : isSaved ? "Notification on" : "Notify me"}
-          </button>
+          <StreamNotifyButton
+            target={{
+              id: item.id,
+              streamId: item.streamRouteId,
+              title: item.title,
+              startAt: item.date || null,
+              image: poster,
+              interestedCount: displayedInterestedCount,
+              isNotifyMeEnabled: item.isNotifyMeEnabled,
+            }}
+            initialSaved={isSaved}
+            onSavedChange={setIsSaved}
+            onCountChange={setDisplayedInterestedCount}
+            onRequireAuthAction={onRequireAuthAction}
+          />
         </div>
 
         <div className="relative z-[80] shrink-0">

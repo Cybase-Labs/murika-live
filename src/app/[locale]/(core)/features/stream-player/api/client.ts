@@ -1,10 +1,10 @@
 import { getAuthToken } from "@/services/auth";
+import { API_BASE_URL } from "@/config/api";
 
 const RAW_API_BASE_URL =
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL ||
-    "";
+    API_BASE_URL;
 
 function buildApiUrl(path: string) {
     const cleanBase = RAW_API_BASE_URL.replace(/\/+$/, "");

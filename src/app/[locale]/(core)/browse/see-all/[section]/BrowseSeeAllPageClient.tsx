@@ -2,17 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Bell, CalendarDays, Check, Film, Loader2, Radio, Sparkles, UserRound, Video } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { CalendarDays, Film, Loader2, Radio, Sparkles, UserRound, Video } from 'lucide-react';
 
 import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
-import {
-  getFeaturedArtistLivestreams,
-  getLivestreams,
-  getRecordedAssets,
-  notifyMeForLivestream,
-} from '@/services/events';
+import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
+import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
 import { listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import BrowseSeeAllCard, { BrowseSeeAllCardItem } from '../../BrowseSeeAllCard';
@@ -38,7 +33,7 @@ const SECTION_CONFIG: Record<
   }
 > = {
   live: {
-    title: 'Live Now',
+    title: 'Live on Murika',
     eyebrow: 'Now streaming',
     description: 'Watch creators and events currently broadcasting on Murika.',
     icon: Radio,
@@ -303,6 +298,36 @@ function getArtistName(source: any) {
   return 'Murika Creator';
 }
 
+function getOrganiserProfileImage(source: any) {
+  const event = source?.event || source || {};
+  const profile =
+    event?.organiserProfile ||
+    event?.organizerProfile ||
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.profile ||
+    {};
+
+  const fileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    profile?.profileImageFileID ||
+    profile?.avatar_file_id ||
+    profile?.avatarFileId;
+  const streamedImage = fileId ? getStreamUrl(fileId) : '';
+
+  return (
+    streamedImage ||
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    profile?.avatar_url ||
+    profile?.avatarUrl ||
+    ''
+  );
+}
+
 function extractViewerCount(source: any) {
   const possibleValues = [
     source?.viewerCount,
@@ -393,111 +418,6 @@ function formatHeroDate(value?: string) {
   }).format(date);
 }
 
-function saveHeroReminder(item: BrowseSeeAllCardItem) {
-  if (typeof window === 'undefined') return;
-
-  try {
-    const rawReminders = window.localStorage.getItem('murikaStreamReminders');
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-    const filteredReminders = reminderList.filter((reminder: any) =>
-      typeof reminder === 'string' ? reminder !== item.id : reminder?.id !== item.id
-    );
-
-    window.localStorage.setItem(
-      'murikaStreamReminders',
-      JSON.stringify([
-        ...filteredReminders,
-        {
-          id: item.id,
-          title: item.title || 'Livestream',
-          startAt: item.date || null,
-          savedAt: new Date().toISOString(),
-        },
-      ])
-    );
-
-    const rawNotifyShows = window.localStorage.getItem('murikaNotifyMeShows');
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-    const nextNotifyShows = new Set(Array.isArray(notifyShows) ? notifyShows : []);
-    nextNotifyShows.add(item.id);
-    window.localStorage.setItem(
-      'murikaNotifyMeShows',
-      JSON.stringify(Array.from(nextNotifyShows))
-    );
-  } catch {
-    // Non-critical client reminder preference.
-  }
-}
-
-function readHeroReminderSaved(itemId?: string) {
-  if (!itemId || typeof window === 'undefined') return false;
-
-  try {
-    const rawReminders = window.localStorage.getItem('murikaStreamReminders');
-    const reminders = rawReminders ? JSON.parse(rawReminders) : [];
-    const reminderList = Array.isArray(reminders) ? reminders : [];
-
-    if (
-      reminderList.some((reminder: any) =>
-        typeof reminder === 'string' ? reminder === itemId : reminder?.id === itemId
-      )
-    ) {
-      return true;
-    }
-
-    const rawNotifyShows = window.localStorage.getItem('murikaNotifyMeShows');
-    const notifyShows = rawNotifyShows ? JSON.parse(rawNotifyShows) : [];
-
-    return Array.isArray(notifyShows) && notifyShows.includes(itemId);
-  } catch {
-    return false;
-  }
-}
-
-function isUnauthorizedError(error: any) {
-  const status =
-    error?.response?.status ||
-    error?.response?.data?.statusCode ||
-    error?.status ||
-    error?.statusCode;
-  const message = String(error?.message || error?.response?.data?.message || '').toLowerCase();
-
-  return Number(status) === 401 || message.includes('unauthorized');
-}
-
-async function enableHeroNotification(item: BrowseSeeAllCardItem) {
-  if (typeof window === 'undefined') return;
-
-  if (item.streamRouteId) {
-    await notifyMeForLivestream(item.streamRouteId);
-  }
-
-  try {
-    let permission: NotificationPermission | 'unsupported' = 'unsupported';
-
-    if ('Notification' in window) {
-      permission =
-        Notification.permission === 'default'
-          ? await Notification.requestPermission()
-          : Notification.permission;
-    }
-
-    if (permission === 'granted') {
-      new Notification('Reminder enabled', {
-        body: `${item.title || 'This livestream'} is saved in your reminders.`,
-        icon: item.image || FALLBACK_IMAGE,
-      });
-    }
-
-    toast.success('We will remind you when this stream is ready.');
-  } catch {
-    toast.success('Reminder saved.');
-  }
-
-  saveHeroReminder(item);
-}
-
 function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
@@ -515,6 +435,7 @@ function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
       ls?.muxLiveStreamId,
     title,
     artist: getArtistName(ls),
+    ownerImage: getOrganiserProfileImage(ls),
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
     date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
@@ -529,6 +450,7 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
     event?.title || ls?.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Upcoming Stream';
+  const scheduledAt = event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
 
   return {
     id: String(ls?.id || ls?.muxLiveStreamId || event?.id || title),
@@ -542,9 +464,11 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
       ls?.muxLiveStreamId,
     title,
     artist: getArtistName(ls),
+    ownerImage: getOrganiserProfileImage(ls),
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
-    date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
+    date: scheduledAt,
+    scheduledAt,
     isLive: false,
     playbackId: extractPlaybackId(ls),
     viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
@@ -554,12 +478,46 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   };
 }
 
+function getRecordingIdFromLivestream(ls: any) {
+  const values = [
+    ls?.recordingId,
+    ls?.recording_id,
+    ls?.assetId,
+    ls?.asset_id,
+    ls?.activeAssetId,
+    ls?.active_asset_id,
+    ls?.muxAssetId,
+    ls?.mux_asset_id,
+    ls?.latestAssetId,
+    ls?.latest_asset_id,
+    ls?.asset?.id,
+    ls?.asset?.muxAssetId,
+    ls?.activeAsset?.id,
+    ls?.activeAsset?.muxAssetId,
+    ls?.recording?.id,
+    ls?.recording?.muxAssetId,
+    Array.isArray(ls?.recentAssetIds) ? ls.recentAssetIds[0] : undefined,
+    Array.isArray(ls?.recent_asset_ids) ? ls.recent_asset_ids[0] : undefined,
+    Array.isArray(ls?.assets) ? ls.assets[0]?.id || ls.assets[0]?.muxAssetId : undefined,
+    Array.isArray(ls?.recordings)
+      ? ls.recordings[0]?.id || ls.recordings[0]?.muxAssetId
+      : undefined,
+  ];
+
+  const recordingId = values.find(value => typeof value === 'string' && value.trim());
+
+  return recordingId ? String(recordingId) : undefined;
+}
+
 function mapRecentLiveToCard(ls: any): BrowseSeeAllCardItem {
   const item = mapLivestreamToCard(ls);
   const event = ls?.event || {};
+  const recordingId = getRecordingIdFromLivestream(ls);
 
   return {
     ...item,
+    recordingId,
+    muxAssetId: ls?.muxAssetId || ls?.mux_asset_id || item.muxAssetId,
     isLive: false,
     date:
       ls?.endedAt ||
@@ -588,18 +546,22 @@ function mapRecentLiveToCard(ls: any): BrowseSeeAllCardItem {
 
 function mapReplayToCard(source: any): BrowseSeeAllCardItem {
   const title = source?.title || source?.owner?.title || source?.event?.title || 'Replay';
+  const recordingId =
+    source?.id || source?.assetId || source?.asset_id || source?.recordingId || source?.muxAssetId;
 
   return {
-    id: String(source?.id || source?.assetId || source?.asset_id || source?.recordingId || title),
+    id: String(recordingId || title),
     eventId: source?.eventId || source?.event_id || source?.event?.id || source?.owner?.eventId,
+    recordingId,
+    muxAssetId: source?.muxAssetId || source?.mux_asset_id,
     streamRouteId:
       source?.liveStreamId ||
       source?.live_stream_id ||
       source?.streamId ||
-      source?.stream_id ||
-      source?.id,
+      source?.stream_id,
     title,
     artist: getArtistName(source),
+    ownerImage: getOrganiserProfileImage(source),
     description:
       source?.description || source?.owner?.description || source?.event?.description || '',
     image: getImageFromSource(source),
@@ -871,16 +833,12 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const [heroItem, setHeroItem] = useState<BrowseSeeAllCardItem | null>(null);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [isHeroReminderSaved, setIsHeroReminderSaved] = useState(false);
-  const [isHeroReminderSaving, setIsHeroReminderSaving] = useState(false);
   const isUpcomingSection = sectionKey === 'upcoming';
   const upcomingHeroItems = useMemo(
     () => (isUpcomingSection ? items.slice(0, 5) : []),
     [isUpcomingSection, items]
   );
-  const activeHeroIndexSafe = Math.min(
-    activeHeroIndex,
-    Math.max(0, upcomingHeroItems.length - 1)
-  );
+  const activeHeroIndexSafe = Math.min(activeHeroIndex, Math.max(0, upcomingHeroItems.length - 1));
   const activeUpcomingHeroItem = upcomingHeroItems[activeHeroIndexSafe] || null;
 
   useEffect(() => {
@@ -954,37 +912,9 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
   useEffect(() => {
     setIsHeroReminderSaved(
-      Boolean(displayHeroItem?.isNotifyMeEnabled) || readHeroReminderSaved(displayHeroItem?.id)
+      Boolean(displayHeroItem?.isNotifyMeEnabled) || isStreamReminderSaved(displayHeroItem?.id)
     );
-    setIsHeroReminderSaving(false);
   }, [displayHeroItem?.id, displayHeroItem?.isNotifyMeEnabled]);
-
-  const handleHeroNotifyMe = () => {
-    if (!displayHeroItem || isHeroReminderSaved || isHeroReminderSaving) return;
-
-    const runHeroNotify = () => {
-      setIsHeroReminderSaving(true);
-
-      void enableHeroNotification(displayHeroItem)
-        .then(() => {
-          setIsHeroReminderSaved(true);
-        })
-        .catch(error => {
-          if (isUnauthorizedError(error)) {
-            toast.error('Please log in to turn on notifications.');
-            requireAuthAction(runHeroNotify);
-            return;
-          }
-
-          toast.error(error?.message || 'Could not turn on notifications.');
-        })
-        .finally(() => {
-          setIsHeroReminderSaving(false);
-        });
-    };
-
-    requireAuthAction(runHeroNotify);
-  };
 
   return (
     <main className="min-h-screen bg-[#05050b] text-white">
@@ -1023,7 +953,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                     <span className="inline-flex items-center gap-2">
                       <span className="h-9 w-9 overflow-hidden rounded-full border border-white/20 bg-white/10">
                         <img
-                          src={displayHeroItem.image || FALLBACK_IMAGE}
+                          src={displayHeroItem.ownerImage || FALLBACK_IMAGE}
                           alt={heroArtist}
                           className="h-full w-full object-cover"
                         />
@@ -1041,27 +971,27 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                 )}
 
                 {isUpcomingSection && displayHeroItem && (
-                  <button
-                    type="button"
-                    onClick={handleHeroNotifyMe}
-                    disabled={isHeroReminderSaving || isHeroReminderSaved}
+                  <StreamNotifyButton
+                    variant="hero"
+                    target={{
+                      id: displayHeroItem.id,
+                      streamId: displayHeroItem.streamRouteId,
+                      title: displayHeroItem.title,
+                      startAt: displayHeroItem.date || null,
+                      image: displayHeroItem.image || FALLBACK_IMAGE,
+                      interestedCount: displayHeroItem.interestedCount,
+                      isNotifyMeEnabled: displayHeroItem.isNotifyMeEnabled,
+                    }}
+                    initialSaved={isHeroReminderSaved}
+                    onSavedChange={setIsHeroReminderSaved}
+                    onRequireAuthAction={requireAuthAction}
+                    iconClassName="mr-2 h-4 w-4"
                     className={`mt-8 inline-flex h-14 items-center justify-center rounded-full px-8 text-base font-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition ${
                       isHeroReminderSaved
                         ? 'cursor-default bg-[#aee50b] text-black'
                         : 'cursor-pointer bg-white text-black hover:bg-white/90'
                     } disabled:opacity-95`}
-                  >
-                    {isHeroReminderSaved ? (
-                      <Check className="mr-2 h-4 w-4" />
-                    ) : (
-                      <Bell className="mr-2 h-4 w-4" />
-                    )}
-                    {isHeroReminderSaving
-                      ? 'Saving...'
-                      : isHeroReminderSaved
-                        ? 'Notification on'
-                        : 'Notify me'}
-                  </button>
+                  />
                 )}
               </div>
             </div>
@@ -1143,7 +1073,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-                {items.map((item: BrowseSeeAllCardItem) => (
+                {items.map((item: BrowseSeeAllCardItem) =>
                   sectionKey === 'upcoming' ? (
                     <LiveSoonEventCard
                       key={`${sectionKey}-${item.id}`}
@@ -1160,7 +1090,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                       onPreviewItem={setHeroItem}
                     />
                   )
-                ))}
+                )}
               </div>
 
               <div ref={loadMoreRef} className="h-12 w-full" />
