@@ -1,5 +1,7 @@
+import { API_BASE_URL, API_FILE_URL } from '@/config/api'
+
 export const getStreamUrl = (fileId?: string | null, filename?: string | null): string | null => {
-  const baseUrl = process.env.NEXT_PUBLIC_API_FILE_URL || process.env.NEXT_PUBLIC_API_BASE_URL
+  const baseUrl = API_FILE_URL || API_BASE_URL
   if (!baseUrl) return null
 
   if (fileId) {

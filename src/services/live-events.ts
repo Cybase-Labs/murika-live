@@ -1,10 +1,12 @@
 import axios from "axios";
+import { API_BASE_URL } from "@/config/api";
 
-const API_BASE_URL =
-    process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.develop.murika.rw";
+const API_V1_BASE_URL = API_BASE_URL.replace(/\/$/, "").endsWith("/api")
+    ? `${API_BASE_URL.replace(/\/$/, "")}/v1`
+    : `${API_BASE_URL.replace(/\/$/, "")}/api/v1`;
 
 const api = axios.create({
-    baseURL: `${API_BASE_URL.replace(/\/$/, "")}/api/v1`,
+    baseURL: API_V1_BASE_URL,
     headers: {
         Accept: "application/json",
         "Content-Type": "application/json",

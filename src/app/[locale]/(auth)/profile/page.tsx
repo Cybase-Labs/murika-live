@@ -1,4 +1,5 @@
 "use client";
+import { API_BASE_URL } from '@/config/api';
 import dynamic from "next/dynamic";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -477,8 +478,7 @@ function ProfilePage() {
   const [showVerificationRequestsModal, setShowVerificationRequestsModal] =
     useState(false);
   const [showResumeModal, setShowResumeModal] = useState(false);
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-  const [profileData, setProfileData] = useState({
+    const [profileData, setProfileData] = useState({
     name: "",
     username: "",
     stageName: "",
