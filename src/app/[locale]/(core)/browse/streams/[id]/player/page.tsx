@@ -1,5 +1,13 @@
 'use client';
 
+import { API_BASE_URL } from '@/config/api';
+import {
+  MIKE_KAYIHURA_EVENT_DESCRIPTION,
+  MIKE_KAYIHURA_EVENT_TITLE,
+  MIKE_KAYIHURA_ORGANIZER_NAME,
+  MIKE_KAYIHURA_PROFILE_IMAGE_URL,
+  isMikeKayihuraStream,
+} from '@/config/mikeKayihuraStream';
 import { FormEvent, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -36,9 +44,8 @@ import {
 import { getAuthToken } from '@/services/auth';
 
 const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'https://api.develop.murika.rw/api';
+  API_BASE_URL;
 type StreamPaymentProvider = 'irembo' | 'mobile_money';
 const STREAM_PAYMENT_PROVIDER: StreamPaymentProvider =
   process.env.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER === 'mobile_money' ? 'mobile_money' : 'irembo';
@@ -136,6 +143,7 @@ function getPlaybackLockKey(streamId: string) {
 const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
 const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 3_000;
 const PAYMENT_CONFIRMATION_MAX_POLLS = 20;
+const STREAM_NOT_VIEWABLE_YET = 'The stream is not available for viewing yet';
 
 function getDuplicatePlaybackMessage() {
   return 'This stream is already playing in another tab or device. Close the other playback session and refresh this page.';
@@ -971,6 +979,10 @@ function savePaidWatchedStream(item: {
 }
 
 function getOrganizerName(event?: EventDetails | null) {
+  if (isMikeKayihuraStream(event?.id || event?.eventId, event?.eventId)) {
+    return MIKE_KAYIHURA_ORGANIZER_NAME;
+  }
+
   return (
     normalizeCreativeNames(event?.creative_names) ||
     event?.organiserProfile?.displayName ||
@@ -980,11 +992,25 @@ function getOrganizerName(event?: EventDetails | null) {
 }
 
 function getOrganizerAvatar(event?: EventDetails | null) {
+  if (isMikeKayihuraStream(event?.id || event?.eventId, event?.eventId)) {
+    return MIKE_KAYIHURA_PROFILE_IMAGE_URL;
+  }
+
   return (
     event?.organiserProfile?.avatarUrl ||
     event?.organiserProfile?.profileImageUrl ||
     '/images/hero-image.png'
   );
+}
+
+function getEventDescription(event?: EventDetails | null) {
+  if (event?.description) return event.description;
+
+  if (isMikeKayihuraStream(event?.id || event?.eventId, event?.eventId)) {
+    return MIKE_KAYIHURA_EVENT_DESCRIPTION;
+  }
+
+  return '';
 }
 
 function getStreamPrice(event?: EventDetails | null) {
@@ -1431,7 +1457,7 @@ function PaymentGate({
           </h1>
 
           <p className="mt-6 max-w-3xl text-base leading-8 text-white/55 md:text-lg">
-            {event.description ||
+            {getEventDescription(event) ||
               'Complete your stream payment to unlock the livestream player and start watching.'}
           </p>
 
@@ -2768,9 +2794,17 @@ function StreamUnavailableHero({
   const organizerName = getOrganizerName(event || null);
   const organizerAvatar = getOrganizerAvatar(event || null);
   const title = event?.title || 'Event unavailable';
+  const eventDescription = getEventDescription(event || null);
+  const shouldShowStatusDescription =
+    Boolean(description) &&
+    !/stream is not available for watching yet|stream is not available for viewing yet/i.test(
+      description || ''
+    );
   const shouldOfferReminder =
     badge === 'Not live yet' ||
-    /not available for watching yet|not live yet|check back/i.test(description || '');
+    /not available for watching yet|not available for viewing yet|not live yet|check back/i.test(
+      description || ''
+    );
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-black text-white">
@@ -2806,13 +2840,20 @@ function StreamUnavailableHero({
             </span>
           </div>
 
-          <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
-            {description ||
-              'This livestream is not yet available. Please check back later when the event goes live.'}
-          </p>
+          {eventDescription && (
+            <p className="mt-6 max-w-3xl text-base leading-7 text-white/80 md:text-lg">
+              {eventDescription}
+            </p>
+          )}
+
+          {shouldShowStatusDescription && (
+            <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
+              {description}
+            </p>
+          )}
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            {actionLabel !== 'Stream unavailable' && (
+            {actionLabel !== 'Stream unavailable' && actionLabel !== STREAM_NOT_VIEWABLE_YET && (
               <div className="inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-black text-black shadow-2xl">
                 {actionLabel}
               </div>
@@ -2839,7 +2880,7 @@ function PlaybackStatusScreen({
 }) {
   const poster = getEventCover(event || null);
   const title = event?.title || 'Livestream';
-  const description = event?.description || '';
+  const description = getEventDescription(event || null);
   const viewerLabel = formatViewerCount(viewerCount);
 
   return (
@@ -3162,14 +3203,31 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       eventFromWatch,
       eventFromError
     );
-
-    return (
+    const isMikeStream = isMikeKayihuraStream(streamId, resolvedEventId || mergedEvent?.eventId);
+    const baseEvent: EventDetails =
       mergedEvent || {
         id: resolvedEventId || streamId,
         title: isReplayAssetRoute ? 'Recorded Replay' : 'Livestream',
         isLivestream: !isReplayAssetRoute,
-      }
-    );
+      };
+
+    if (!isMikeStream) return baseEvent;
+
+    return {
+      ...baseEvent,
+      title:
+        !baseEvent.title || baseEvent.title === 'Livestream'
+          ? MIKE_KAYIHURA_EVENT_TITLE
+          : baseEvent.title,
+      description: baseEvent.description || MIKE_KAYIHURA_EVENT_DESCRIPTION,
+      creative_names: baseEvent.creative_names || MIKE_KAYIHURA_ORGANIZER_NAME,
+      organiserProfile: {
+        ...(baseEvent.organiserProfile || {}),
+        displayName: baseEvent.organiserProfile?.displayName || MIKE_KAYIHURA_ORGANIZER_NAME,
+        profileImageUrl:
+          baseEvent.organiserProfile?.profileImageUrl || MIKE_KAYIHURA_PROFILE_IMAGE_URL,
+      },
+    };
   }, [
     event,
     eventFromLivestreamInfo,
@@ -3776,14 +3834,14 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     return (
       <StreamUnavailableHero
         event={displayEvent}
-        badge={isReplayAssetRoute ? 'Replay unavailable' : 'Stream unavailable'}
+        badge={isReplayAssetRoute ? 'Replay unavailable' : STREAM_NOT_VIEWABLE_YET}
         description={
           getApiErrorMessage(watchQuery.error) ||
           (isReplayAssetRoute
             ? 'We could not load this recorded replay right now. Please try again later.'
             : 'We could not load the livestream right now. Please try again later.')
         }
-        actionLabel={isReplayAssetRoute ? 'Replay unavailable' : 'Stream unavailable'}
+        actionLabel={isReplayAssetRoute ? 'Replay unavailable' : STREAM_NOT_VIEWABLE_YET}
       />
     );
   }

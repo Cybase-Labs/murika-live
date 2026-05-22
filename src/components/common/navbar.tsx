@@ -102,7 +102,7 @@ export default function Header() {
     () => [
       {
         key: 'live',
-        label: 'Live Now',
+        label: 'Live on Murika',
         path: '/browse/see-all/live',
         icon: Radio,
       },
