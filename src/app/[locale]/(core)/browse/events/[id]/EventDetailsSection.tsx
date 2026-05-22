@@ -5,8 +5,58 @@ type Props = {
   event: any // Using any to support the enriched API object
 }
 
+function getOrganiserProfile(event: any) {
+  return (
+    event?.organiserProfile ||
+    event?.organizerProfile ||
+    event?.organiser_profile ||
+    event?.organizer_profile ||
+    null
+  )
+}
+
+function getOrganiserImageUrl(event: any) {
+  const profile = getOrganiserProfile(event)
+  const profileFileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    profile?.profileImageFileID ||
+    profile?.avatar_file_id ||
+    profile?.avatarFileId
+  const legacyFileId = event?.organiserPicture || event?.organizerPicture
+  const streamedImage = profileFileId ? getStreamUrl(profileFileId) : null
+
+  return (
+    streamedImage ||
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    profile?.avatar_url ||
+    profile?.avatarUrl ||
+    (legacyFileId ? getStreamUrl(legacyFileId) : null)
+  )
+}
+
+function getOrganiserName(event: any) {
+  const profile = getOrganiserProfile(event)
+
+  return (
+    profile?.official_name ||
+    profile?.officialName ||
+    profile?.stage_name ||
+    profile?.stageName ||
+    profile?.displayName ||
+    profile?.name ||
+    event?.organiserName ||
+    event?.organizerName ||
+    event?.creative_names ||
+    event?.creativeNames ||
+    ''
+  )
+}
+
 export default function EventDetailsSection({ event }: Props) {
-  const organiserImageUrl = event.organiserPicture ? getStreamUrl(event.organiserPicture) : null
+  const organiserImageUrl = getOrganiserImageUrl(event)
+  const organiserName = getOrganiserName(event)
   const livestream = event?.livestream || null
   const liveStatus = livestream?.appStatus || livestream?.status || null
   const playbackPolicy = livestream?.playbackPolicy || null
@@ -31,7 +81,7 @@ export default function EventDetailsSection({ event }: Props) {
             <p className="font-body text-base leading-relaxed text-white/80 md:text-lg">{event.description}</p>
             
             {/* Organiser Section */}
-            {(event.organiserName || organiserImageUrl) && (
+            {(organiserName || organiserImageUrl) && (
               <div className="mt-8 rounded-3xl border border-white/5 bg-white/5 p-6 backdrop-blur-sm">
                 <h3 className="mb-4 text-xs font-black uppercase tracking-widest text-white/40">Organised By</h3>
                 <div className="flex items-center gap-4">
@@ -39,14 +89,14 @@ export default function EventDetailsSection({ event }: Props) {
                     <div className="relative h-14 w-14 overflow-hidden rounded-full border-2 border-brand-red/30 shadow-lg">
                       <Image 
                         src={organiserImageUrl} 
-                        alt={event.organiserName || 'Organiser'} 
+                        alt={organiserName || 'Organiser'}
                         fill 
                         className="object-cover"
                       />
                     </div>
                   )}
                   <div>
-                    <p className="text-xl font-bold text-white">{event.organiserName || 'Official Murika Partner'}</p>
+                    <p className="text-xl font-bold text-white">{organiserName || 'Official Murika Partner'}</p>
                     <p className="text-xs text-brand-red font-bold uppercase tracking-wide">Verified Organiser</p>
                   </div>
                 </div>

@@ -88,6 +88,7 @@ type ShowCard = {
   playbackKind?: 'live' | 'upcoming' | 'replay' | 'event';
   title: string;
   artist: string;
+  ownerImage?: string;
   category?: string;
   image: string;
   badge?: string;
@@ -559,6 +560,37 @@ function extractLiveCategory(source: any) {
   return undefined;
 }
 
+function getOrganiserProfileImage(source: any) {
+  const event = source?.event || source || {};
+  const profile =
+    event?.organiserProfile ||
+    event?.organizerProfile ||
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.profile ||
+    {};
+
+  const fileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    profile?.profileImageFileID ||
+    profile?.avatar_file_id ||
+    profile?.avatarFileId;
+
+  const streamedImage = fileId ? getStreamUrl(fileId) : '';
+
+  return (
+    streamedImage ||
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    profile?.avatar_url ||
+    profile?.avatarUrl ||
+    ''
+  );
+}
+
 function formatViewerCount(count?: number) {
   if (typeof count !== 'number' || !Number.isFinite(count)) return '';
 
@@ -707,27 +739,50 @@ function getPlayerHref(locale: string, item: ShowCard) {
     params.set('eventId', item.eventId);
   }
 
+  params.set('title', item.title);
+  params.set('artist', item.artist);
+
+  if (item.image) {
+    params.set('image', item.image);
+  }
+
+  if (item.scheduledAt) {
+    params.set('startAt', item.scheduledAt);
+  }
+
   /**
    * RECENT REPLAYS:
    * Recorded assets must open the player with source=asset.
    * The player should then call:
-   * GET /api/v1/events/assets/{recordingId}
+   * GET /api/v1/events/assets/{recordingId}/watch
    *
    * recordingId can be:
    * - asset.id
    * - asset.muxAssetId
    */
   if (item.playbackKind === 'replay' || item.badge === 'Replay') {
-    const recordingId = item.recordingId || item.muxAssetId || item.id;
+    const recordingId = item.recordingId || item.muxAssetId;
 
     if (recordingId) {
       params.set('source', 'asset');
+      if (item.streamRouteId) {
+        params.set('streamId', item.streamRouteId);
+      }
       return `/${locale}/browse/streams/${recordingId}/player?${params.toString()}`;
+    }
+
+    if (item.badge === 'Recent Live') {
+      return null;
     }
   }
 
+  if (item.playbackKind === 'upcoming') {
+    params.set('source', 'upcoming');
+    return `/${locale}/browse/streams/${item.streamRouteId || item.eventId || item.id}/player?${params.toString()}`;
+  }
+
   /**
-   * LIVE / UPCOMING:
+   * LIVE:
    * Use real stream id for:
    * GET /api/v1/events/streams/{streamId}/watch
    * POST /api/v1/events/streams/{streamId}/pay
@@ -2518,6 +2573,7 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    ownerImage: getOrganiserProfileImage(ls),
     category,
     image,
     badge: ls?.status === 'active' ? 'Live' : 'Upcoming',
@@ -2593,6 +2649,7 @@ function mapRecordedAssetToShowCard(asset: any): ShowCard {
     playbackKind: 'replay',
     title,
     artist,
+    ownerImage: getOrganiserProfileImage(asset),
     image,
     badge: 'Replay',
     date: asset?.createdAt
@@ -2608,6 +2665,37 @@ function mapRecordedAssetToShowCard(asset: any): ShowCard {
     streamedAt:
       asset?.createdAt || asset?.readyAt || asset?.updatedAt || event.endAt || event.startAt,
   };
+}
+
+function getRecordingIdFromLivestream(ls: any) {
+  const values = [
+    ls?.recordingId,
+    ls?.recording_id,
+    ls?.assetId,
+    ls?.asset_id,
+    ls?.activeAssetId,
+    ls?.active_asset_id,
+    ls?.muxAssetId,
+    ls?.mux_asset_id,
+    ls?.latestAssetId,
+    ls?.latest_asset_id,
+    ls?.asset?.id,
+    ls?.asset?.muxAssetId,
+    ls?.activeAsset?.id,
+    ls?.activeAsset?.muxAssetId,
+    ls?.recording?.id,
+    ls?.recording?.muxAssetId,
+    Array.isArray(ls?.recentAssetIds) ? ls.recentAssetIds[0] : undefined,
+    Array.isArray(ls?.recent_asset_ids) ? ls.recent_asset_ids[0] : undefined,
+    Array.isArray(ls?.assets) ? ls.assets[0]?.id || ls.assets[0]?.muxAssetId : undefined,
+    Array.isArray(ls?.recordings)
+      ? ls.recordings[0]?.id || ls.recordings[0]?.muxAssetId
+      : undefined,
+  ];
+
+  const recordingId = values.find(value => typeof value === 'string' && value.trim());
+
+  return recordingId ? String(recordingId) : undefined;
 }
 
 function mapUpcomingToShowCard(ls: any): ShowCard {
@@ -2669,6 +2757,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
 
     title,
     artist,
+    ownerImage: getOrganiserProfileImage(ls),
     category,
     image,
     playbackKind: isActuallyLive ? 'live' : 'upcoming',
@@ -2694,10 +2783,13 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
 function mapRecentLivestreamToShowCard(ls: any): ShowCard {
   const item = mapLivestreamToShowCard(ls);
   const event = ls?.event || {};
+  const recordingId = getRecordingIdFromLivestream(ls);
 
   return {
     ...item,
-    playbackKind: 'event',
+    recordingId,
+    muxAssetId: ls?.muxAssetId || ls?.mux_asset_id || item.muxAssetId,
+    playbackKind: recordingId ? 'replay' : 'event',
     badge: 'Recent Live',
     isLive: false,
     viewCount: getViewCount(ls) ?? getViewCount(event),
@@ -2727,6 +2819,7 @@ function mapPaidWatchedStorageToShowCard(entry: any): ShowCard | null {
     playbackKind: 'event',
     title: String(title),
     artist: entry?.artist || 'Murika Creator',
+    ownerImage: entry?.ownerImage || entry?.organiserImage || entry?.artistImage,
     image: entry?.image || '/images/hero-image.png',
     badge: 'Paid and Watched',
     isLive: false,
@@ -3395,7 +3488,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20 bg-white/10">
                     <img
-                      src={heroCtaItem.image || DEFAULT_HERO_IMAGE}
+                      src={heroCtaItem.ownerImage || DEFAULT_HERO_IMAGE}
                       alt={heroCtaItem.artist}
                       className="h-full w-full object-cover"
                     />

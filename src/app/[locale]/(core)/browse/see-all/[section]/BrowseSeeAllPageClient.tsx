@@ -298,6 +298,36 @@ function getArtistName(source: any) {
   return 'Murika Creator';
 }
 
+function getOrganiserProfileImage(source: any) {
+  const event = source?.event || source || {};
+  const profile =
+    event?.organiserProfile ||
+    event?.organizerProfile ||
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.profile ||
+    {};
+
+  const fileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    profile?.profileImageFileID ||
+    profile?.avatar_file_id ||
+    profile?.avatarFileId;
+  const streamedImage = fileId ? getStreamUrl(fileId) : '';
+
+  return (
+    streamedImage ||
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    profile?.avatar_url ||
+    profile?.avatarUrl ||
+    ''
+  );
+}
+
 function extractViewerCount(source: any) {
   const possibleValues = [
     source?.viewerCount,
@@ -405,6 +435,7 @@ function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
       ls?.muxLiveStreamId,
     title,
     artist: getArtistName(ls),
+    ownerImage: getOrganiserProfileImage(ls),
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
     date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
@@ -419,6 +450,7 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
     event?.title || ls?.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Upcoming Stream';
+  const scheduledAt = event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
 
   return {
     id: String(ls?.id || ls?.muxLiveStreamId || event?.id || title),
@@ -432,9 +464,11 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
       ls?.muxLiveStreamId,
     title,
     artist: getArtistName(ls),
+    ownerImage: getOrganiserProfileImage(ls),
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
-    date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
+    date: scheduledAt,
+    scheduledAt,
     isLive: false,
     playbackId: extractPlaybackId(ls),
     viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
@@ -444,12 +478,46 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   };
 }
 
+function getRecordingIdFromLivestream(ls: any) {
+  const values = [
+    ls?.recordingId,
+    ls?.recording_id,
+    ls?.assetId,
+    ls?.asset_id,
+    ls?.activeAssetId,
+    ls?.active_asset_id,
+    ls?.muxAssetId,
+    ls?.mux_asset_id,
+    ls?.latestAssetId,
+    ls?.latest_asset_id,
+    ls?.asset?.id,
+    ls?.asset?.muxAssetId,
+    ls?.activeAsset?.id,
+    ls?.activeAsset?.muxAssetId,
+    ls?.recording?.id,
+    ls?.recording?.muxAssetId,
+    Array.isArray(ls?.recentAssetIds) ? ls.recentAssetIds[0] : undefined,
+    Array.isArray(ls?.recent_asset_ids) ? ls.recent_asset_ids[0] : undefined,
+    Array.isArray(ls?.assets) ? ls.assets[0]?.id || ls.assets[0]?.muxAssetId : undefined,
+    Array.isArray(ls?.recordings)
+      ? ls.recordings[0]?.id || ls.recordings[0]?.muxAssetId
+      : undefined,
+  ];
+
+  const recordingId = values.find(value => typeof value === 'string' && value.trim());
+
+  return recordingId ? String(recordingId) : undefined;
+}
+
 function mapRecentLiveToCard(ls: any): BrowseSeeAllCardItem {
   const item = mapLivestreamToCard(ls);
   const event = ls?.event || {};
+  const recordingId = getRecordingIdFromLivestream(ls);
 
   return {
     ...item,
+    recordingId,
+    muxAssetId: ls?.muxAssetId || ls?.mux_asset_id || item.muxAssetId,
     isLive: false,
     date:
       ls?.endedAt ||
@@ -478,18 +546,22 @@ function mapRecentLiveToCard(ls: any): BrowseSeeAllCardItem {
 
 function mapReplayToCard(source: any): BrowseSeeAllCardItem {
   const title = source?.title || source?.owner?.title || source?.event?.title || 'Replay';
+  const recordingId =
+    source?.id || source?.assetId || source?.asset_id || source?.recordingId || source?.muxAssetId;
 
   return {
-    id: String(source?.id || source?.assetId || source?.asset_id || source?.recordingId || title),
+    id: String(recordingId || title),
     eventId: source?.eventId || source?.event_id || source?.event?.id || source?.owner?.eventId,
+    recordingId,
+    muxAssetId: source?.muxAssetId || source?.mux_asset_id,
     streamRouteId:
       source?.liveStreamId ||
       source?.live_stream_id ||
       source?.streamId ||
-      source?.stream_id ||
-      source?.id,
+      source?.stream_id,
     title,
     artist: getArtistName(source),
+    ownerImage: getOrganiserProfileImage(source),
     description:
       source?.description || source?.owner?.description || source?.event?.description || '',
     image: getImageFromSource(source),
@@ -881,7 +953,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                     <span className="inline-flex items-center gap-2">
                       <span className="h-9 w-9 overflow-hidden rounded-full border border-white/20 bg-white/10">
                         <img
-                          src={displayHeroItem.image || FALLBACK_IMAGE}
+                          src={displayHeroItem.ownerImage || FALLBACK_IMAGE}
                           alt={heroArtist}
                           className="h-full w-full object-cover"
                         />

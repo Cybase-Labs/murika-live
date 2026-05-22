@@ -161,6 +161,10 @@ type Props = {
     streamId?: string;
     eventId?: string;
     source?: string;
+    title?: string;
+    artist?: string;
+    image?: string;
+    startAt?: string;
   }>;
 };
 
@@ -189,9 +193,18 @@ type EventDetails = {
   organiserProfile?: {
     displayName?: string;
     name?: string;
+    official_name?: string;
+    stage_name?: string;
     avatarUrl?: string;
+    avatar_file_id?: string;
+    avatarFileId?: string;
+    profile_image_file_id?: string;
+    profile_image_url?: string;
+    avatar_url?: string;
+    profileImageFileId?: string;
     profileImageUrl?: string;
   };
+  organizerProfile?: EventDetails['organiserProfile'];
   ticketOptions?: Array<{
     id?: string;
     name?: string;
@@ -281,11 +294,13 @@ type StreamWatchResponse = {
   payment?: {
     hasPaid?: boolean;
     status?: string;
+    paymentId?: string;
+    payment_id?: string;
     message?: string;
     providerMessage?: string;
     failureReason?: string;
     reason?: string;
-  };
+  } | null;
   [key: string]: any;
 };
 
@@ -483,8 +498,8 @@ function getLivestreamEventInfo(eventId: string) {
   return apiFetch<any>(`/v1/events/${eventId}/livestream/eventInfo`);
 }
 
-function getRecordedLivestreamAsset(assetId: string) {
-  return apiFetch<RecordedLivestreamAsset>(`/v1/events/assets/${assetId}`);
+function watchRecordedLivestreamAsset(assetId: string) {
+  return apiFetch<StreamWatchResponse>(`/v1/events/assets/${assetId}/watch`);
 }
 
 function getAssetPlaybackId(asset?: RecordedLivestreamAsset | null) {
@@ -507,23 +522,49 @@ function getAssetPlaybackId(asset?: RecordedLivestreamAsset | null) {
   return publicPlayback?.id || signedPlayback?.id || playbackIds?.[0]?.id || '';
 }
 
-function buildRecordedReplayWatchData(asset: RecordedLivestreamAsset): StreamWatchResponse {
+function getRouteEventFallback(
+  query?: Props['searchParams'] extends Promise<infer Search> ? Search : never,
+  fallbackId?: string
+): EventDetails {
+  return {
+    id: query?.eventId || fallbackId || 'livestream',
+    eventId: query?.eventId,
+    title: query?.title || 'Livestream',
+    description: '',
+    startAt: query?.startAt,
+    coverImageUrl: query?.image,
+    creative_names: query?.artist || 'Murika Creator',
+    status: 'scheduled',
+    isLivestream: true,
+    streamPrice: 0,
+    ticketOptions: [],
+  };
+}
+
+function buildRecordedReplayWatchData(
+  watchResponse: StreamWatchResponse,
+  assetId: string,
+  fallbackEvent?: EventDetails
+): StreamWatchResponse {
+  const asset: RecordedLivestreamAsset = watchResponse.asset || {};
+  const hasPaymentField = Object.prototype.hasOwnProperty.call(watchResponse, 'payment');
   const playbackId = getAssetPlaybackId(asset);
-  const event = asset.event || {};
-  const eventTitle = event.title || 'Recorded Replay';
+  const event = watchResponse.event || asset.event || fallbackEvent || {};
+  const eventTitle = event.title || fallbackEvent?.title || 'Recorded Replay';
   const coverImageUrl =
     event.coverImageUrl ||
     (event.coverImageFileId ? buildApiUrl(`/v1/files/stream/id/${event.coverImageFileId}`) : '') ||
+    fallbackEvent?.coverImageUrl ||
     (playbackId
       ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
       : '/images/hero-image.png');
 
   const replayEvent: EventDetails = {
-    id: event.id || event.eventId || asset.id || asset.muxAssetId || 'replay',
-    eventId: event.eventId || event.id || asset.id || asset.muxAssetId,
+    id: event.id || event.eventId || asset.id || asset.muxAssetId || assetId || 'replay',
+    eventId: event.eventId || event.id || fallbackEvent?.eventId || asset.id || asset.muxAssetId,
     title: eventTitle,
     description: event.description || '',
-    startAt: event.startAt || asset.createdAt,
+    startAt: event.startAt || asset.createdAt || fallbackEvent?.startAt,
     endAt: event.endAt || asset.updatedAt,
     coverImageUrl,
     coverImageFileId: event.coverImageFileId,
@@ -538,19 +579,29 @@ function buildRecordedReplayWatchData(asset: RecordedLivestreamAsset): StreamWat
   };
 
   return {
-    playbackUrl: playbackId ? `https://stream.mux.com/${playbackId}.m3u8` : '',
-    playbackPolicy: asset.playbackPolicy || 'public',
+    ...watchResponse,
+    playbackUrl:
+      watchResponse.playbackUrl ||
+      watchResponse.hlsUrl ||
+      watchResponse.streamUrl ||
+      watchResponse.url ||
+      (playbackId ? `https://stream.mux.com/${playbackId}.m3u8` : ''),
+    playbackPolicy: watchResponse.playbackPolicy || asset.playbackPolicy || 'signed',
     playbackId,
     isLive: false,
     isReplay: true,
-    status: asset.status || 'ready',
+    status: watchResponse.status || asset.status || 'ready',
     eventId: replayEvent.id,
     event: replayEvent,
     asset,
-    payment: {
-      hasPaid: true,
-      status: 'SUCCESS',
-    },
+    payment: hasPaymentField
+      ? watchResponse.payment
+      : watchResponse.playbackUrl || watchResponse.hlsUrl || watchResponse.streamUrl || watchResponse.url
+        ? {
+            hasPaid: true,
+            status: 'SUCCESS',
+          }
+        : null,
   };
 }
 
@@ -936,6 +987,25 @@ function getEventCover(event?: EventDetails | null) {
   return '/images/hero-image.png';
 }
 
+function getOrganiserProfileImage(event?: EventDetails | null) {
+  const profile = event?.organiserProfile || event?.organizerProfile;
+  const fileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    profile?.avatar_file_id ||
+    profile?.avatarFileId;
+  const streamedImage = fileId ? buildApiUrl(`/v1/files/stream/id/${fileId}`) : '';
+
+  return (
+    streamedImage ||
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    profile?.avatar_url ||
+    profile?.avatarUrl ||
+    ''
+  );
+}
+
 function savePaidWatchedStream(item: {
   streamId: string;
   event?: EventDetails | null;
@@ -960,6 +1030,7 @@ function savePaidWatchedStream(item: {
             eventId: event.id || event.eventId || '',
             title: event.title || 'Livestream',
             artist: getOrganizerName(event),
+            ownerImage: getOrganiserProfileImage(event),
             image: getEventCover(event),
             playbackId: item.playbackId || '',
             watchedAt: new Date().toISOString(),
@@ -985,8 +1056,14 @@ function getOrganizerName(event?: EventDetails | null) {
 
   return (
     normalizeCreativeNames(event?.creative_names) ||
+    event?.organizerProfile?.displayName ||
+    event?.organizerProfile?.name ||
+    event?.organizerProfile?.official_name ||
+    event?.organizerProfile?.stage_name ||
     event?.organiserProfile?.displayName ||
     event?.organiserProfile?.name ||
+    event?.organiserProfile?.official_name ||
+    event?.organiserProfile?.stage_name ||
     'Murika'
   );
 }
@@ -996,11 +1073,7 @@ function getOrganizerAvatar(event?: EventDetails | null) {
     return MIKE_KAYIHURA_PROFILE_IMAGE_URL;
   }
 
-  return (
-    event?.organiserProfile?.avatarUrl ||
-    event?.organiserProfile?.profileImageUrl ||
-    '/images/hero-image.png'
-  );
+  return getOrganiserProfileImage(event) || '/images/hero-image.png';
 }
 
 function getEventDescription(event?: EventDetails | null) {
@@ -1120,6 +1193,30 @@ function getApiErrorStatus(error: any) {
 
 function getApiErrorMessage(error: any) {
   return error?.response?.data?.message || error?.data?.message || error?.message || '';
+}
+
+function getWatchResponseMessage(watchData?: StreamWatchResponse | null) {
+  return (
+    watchData?.message ||
+    watchData?.payment?.message ||
+    watchData?.payment?.providerMessage ||
+    watchData?.payment?.failureReason ||
+    watchData?.payment?.reason ||
+    ''
+  );
+}
+
+function isRecordedAssetPaymentRequired(watchData?: StreamWatchResponse | null) {
+  if (!watchData?.isReplay) return false;
+  if (watchData.payment == null) return true;
+
+  const message = getWatchResponseMessage(watchData).toLowerCase();
+
+  return (
+    message.includes('payment required') ||
+    message.includes('required to watch') ||
+    message.includes('pay')
+  );
 }
 
 function isPaymentRequiredError(error: any) {
@@ -1392,6 +1489,8 @@ function PaymentGate({
   paymentStatusLabel,
   paymentError,
   paymentButtonLabel,
+  paymentRequiredMessage,
+  accessLabel = 'Livestream access',
   hasPaymentStarted,
   provider,
   onStartPayment,
@@ -1402,6 +1501,8 @@ function PaymentGate({
   paymentStatusLabel?: string;
   paymentError?: string;
   paymentButtonLabel?: string;
+  paymentRequiredMessage?: string;
+  accessLabel?: string;
   hasPaymentStarted?: boolean;
   provider: StreamPaymentProvider;
   onStartPayment: (phone?: string) => void;
@@ -1411,12 +1512,17 @@ function PaymentGate({
   const poster = getEventCover(event);
   const priceLabel = getPaymentPriceLabel(event);
   const isIrembo = provider === 'irembo';
-  const paymentActionLabel =
-    priceLabel !== 'Payment required'
+  const paymentActionLabel = paymentRequiredMessage
+    ? paymentRequiredMessage
+    : priceLabel !== 'Payment required'
       ? `Pay ${priceLabel} ${isIrembo ? 'with IremboPay' : 'to watch'}`
       : isIrembo
         ? 'Pay with IremboPay'
         : 'Pay to watch';
+  const requiredCopy =
+    paymentRequiredMessage ||
+    getEventDescription(event) ||
+    'Complete your stream payment to unlock the player and start watching.';
 
   const submit = (eventForm: FormEvent<HTMLFormElement>) => {
     eventForm.preventDefault();
@@ -1457,8 +1563,7 @@ function PaymentGate({
           </h1>
 
           <p className="mt-6 max-w-3xl text-base leading-8 text-white/55 md:text-lg">
-            {getEventDescription(event) ||
-              'Complete your stream payment to unlock the livestream player and start watching.'}
+            {requiredCopy}
           </p>
 
           <div className="mt-8 grid max-w-3xl gap-4 sm:grid-cols-3">
@@ -1475,7 +1580,7 @@ function PaymentGate({
               <p className="mt-4 text-xs font-black uppercase tracking-[0.22em] text-white/35">
                 Access
               </p>
-              <p className="mt-2 text-sm font-black text-white/75">Livestream access</p>
+              <p className="mt-2 text-sm font-black text-white/75">{accessLabel}</p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur">
@@ -1484,7 +1589,7 @@ function PaymentGate({
                 Status
               </p>
               <p className="mt-2 text-sm font-black text-white/75">
-                {paymentStatusLabel || 'Payment required'}
+                {paymentStatusLabel || paymentRequiredMessage || 'Payment required'}
               </p>
             </div>
           </div>
@@ -1506,7 +1611,7 @@ function PaymentGate({
 
             <div className="absolute bottom-6 left-6">
               <p className="text-xs font-black uppercase tracking-[0.28em] text-white/55">
-                Stream access
+                {accessLabel}
               </p>
 
               <p className="mt-1 text-4xl font-black tracking-tight text-white">{priceLabel}</p>
@@ -2854,7 +2959,7 @@ function StreamUnavailableHero({
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {actionLabel !== 'Stream unavailable' && actionLabel !== STREAM_NOT_VIEWABLE_YET && (
-              <div className="inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-black text-black shadow-2xl">
+              <div className="inline-flex items-center gap-3 rounded-full bg-murika-orange px-7 py-4 text-sm font-black text-black shadow-2xl">
                 {actionLabel}
               </div>
             )}
@@ -3044,6 +3149,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const router = useRouter();
 
   const isReplayAssetRoute = query?.source === 'asset';
+  const isUpcomingRoute = query?.source === 'upcoming';
 
   const [accessGranted, setAccessGranted] = useState(false);
   const [paidWatchData, setPaidWatchData] = useState<StreamWatchResponse | null>(null);
@@ -3098,7 +3204,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   }, [router]);
 
   const routeStreamId = id;
-  const streamId = query?.streamId || routeStreamId;
+  const routeAssetId = routeStreamId;
+  const streamId = isReplayAssetRoute ? routeAssetId : query?.streamId || routeStreamId;
   const initialEventId = query?.eventId || '';
   const isAuthenticated = Boolean(authToken);
 
@@ -3141,11 +3248,16 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       isReplayAssetRoute ? 'recorded-asset-watch' : 'stream-watch-payment-access',
       streamId,
       isReplayAssetRoute,
+      isUpcomingRoute,
     ],
     queryFn: async () => {
       if (isReplayAssetRoute) {
-        const asset = await getRecordedLivestreamAsset(streamId);
-        return buildRecordedReplayWatchData(asset);
+        const watchResponse = await watchRecordedLivestreamAsset(routeAssetId);
+        return buildRecordedReplayWatchData(
+          watchResponse,
+          routeAssetId,
+          getRouteEventFallback(query, routeAssetId)
+        );
       }
 
       return getStreamWatchAccess(streamId, {
@@ -3154,7 +3266,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         userHint: authUserHintRef.current,
       });
     },
-    enabled: Boolean(streamId) && isAuthenticated,
+    enabled: Boolean(streamId) && isAuthenticated && !isUpcomingRoute,
     retry: false,
     staleTime: Infinity,
     gcTime: 5 * 60 * 1000,
@@ -3172,7 +3284,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const eventQuery = useQuery({
     queryKey: ['public-event-details', resolvedEventId, query?.token],
     queryFn: () => getPublicEventById(resolvedEventId, query?.token),
-    enabled: Boolean(resolvedEventId) && !isReplayAssetRoute,
+    enabled: Boolean(resolvedEventId) && !isReplayAssetRoute && !isUpcomingRoute,
     retry: false,
     staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -3183,7 +3295,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const livestreamInfoQuery = useQuery({
     queryKey: ['livestream-event-info', resolvedEventId],
     queryFn: () => getLivestreamEventInfo(resolvedEventId),
-    enabled: Boolean(resolvedEventId) && isAuthenticated && !isReplayAssetRoute,
+    enabled: Boolean(resolvedEventId) && isAuthenticated && !isReplayAssetRoute && !isUpcomingRoute,
     retry: false,
     staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -3195,6 +3307,11 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const eventFromLivestreamInfo = getEventFromLivestreamInfo(livestreamInfoQuery.data);
   const eventFromWatch = getEventFromWatchData(watchData);
   const eventFromError = getEventFromApiError(watchQuery.error);
+  const watchResponseMessage = getWatchResponseMessage(watchData);
+  const watchPayment = getWatchPayment(watchData);
+  const watchPaymentId = watchPayment?.paymentId || '';
+  const watchPaymentHasAccess = hasPaidFromWatchApi(watchData);
+  const watchPaymentPending = Boolean(watchPayment) && !watchPaymentHasAccess;
 
   const displayEvent: EventDetails = useMemo(() => {
     const mergedEvent = mergeEventDetails(
@@ -3210,6 +3327,10 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         title: isReplayAssetRoute ? 'Recorded Replay' : 'Livestream',
         isLivestream: !isReplayAssetRoute,
       };
+
+    if (isUpcomingRoute && !mergedEvent) {
+      return getRouteEventFallback(query, streamId);
+    }
 
     if (!isMikeStream) return baseEvent;
 
@@ -3236,20 +3357,38 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     resolvedEventId,
     streamId,
     isReplayAssetRoute,
+    isUpcomingRoute,
+    query,
   ]);
 
   const effectiveStreamId = streamId;
+  const paymentStreamId =
+    isReplayAssetRoute
+      ? query?.streamId ||
+        watchData?.asset?.liveStreamId ||
+        watchData?.asset?.live_stream_id ||
+        watchData?.asset?.liveStream?.id ||
+        watchData?.asset?.streamId ||
+        watchData?.asset?.stream_id ||
+        ''
+      : effectiveStreamId;
+  const replayPaymentRequired =
+    isReplayAssetRoute && !paidWatchData && isRecordedAssetPaymentRequired(watchData);
   const watchPaymentRequired =
-    !isReplayAssetRoute && !paidWatchData && isPaymentRequiredError(watchQuery.error);
+    replayPaymentRequired ||
+    (!isReplayAssetRoute && !paidWatchData && isPaymentRequiredError(watchQuery.error));
   const playbackUrl = getPlaybackUrl(watchData);
   const sessionId = getWatchSessionId(watchData);
   const isLive = isStreamLive(watchData);
 
-  const userHasPaid =
-    isReplayAssetRoute || accessGranted || hasPaidFromWatchApi(watchData) || Boolean(playbackUrl);
+  const userHasPaid = isReplayAssetRoute
+    ? accessGranted || Boolean(paidWatchData) || watchPaymentHasAccess
+    : accessGranted || watchPaymentHasAccess || (!watchPaymentPending && Boolean(playbackUrl));
 
   const eventNeedsPayment =
     !isReplayAssetRoute && (watchPaymentRequired || requiresStreamPayment(displayEvent || null));
+  const shouldShowPaymentGate =
+    watchPaymentRequired || watchPaymentPending || (eventNeedsPayment && !userHasPaid);
 
   const resolvedViewerCount =
     viewerCount ??
@@ -3353,6 +3492,12 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
     if (!playbackUrl) {
       setPlaybackActive(false);
+      return;
+    }
+
+    if (isReplayAssetRoute && !userHasPaid) {
+      setPlaybackActive(false);
+      setActivePlaybackUrl('');
       return;
     }
 
@@ -3495,22 +3640,41 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     hardStopPlayback,
     keepPlaybackActive,
     isReplayAssetRoute,
+    userHasPaid,
   ]);
 
+  useEffect(() => {
+    if (accessGranted || !watchPaymentId) return;
+
+    setPaymentId(currentPaymentId => currentPaymentId || watchPaymentId);
+  }, [accessGranted, watchPaymentId]);
+
   const fetchPlaybackAfterSuccessfulPayment = useCallback(async () => {
-    const endpoint = `/v1/events/streams/${effectiveStreamId}/watch`;
+    const endpoint = isReplayAssetRoute
+      ? `/v1/events/assets/${routeAssetId}/watch`
+      : `/v1/events/streams/${effectiveStreamId}/watch`;
     let freshWatchData: StreamWatchResponse;
 
     try {
-      freshWatchData = await getStreamWatchAccess(effectiveStreamId, {
-        clientPlaybackId: playbackClientIdRef.current,
-        deviceId: playbackDeviceIdRef.current,
-        userHint: authUserHintRef.current,
-      });
+      if (isReplayAssetRoute) {
+        const watchResponse = await watchRecordedLivestreamAsset(routeAssetId);
+        freshWatchData = buildRecordedReplayWatchData(
+          watchResponse,
+          routeAssetId,
+          displayEvent
+        );
+      } else {
+        freshWatchData = await getStreamWatchAccess(effectiveStreamId, {
+          clientPlaybackId: playbackClientIdRef.current,
+          deviceId: playbackDeviceIdRef.current,
+          userHint: authUserHintRef.current,
+        });
+      }
     } catch (error: any) {
       logPaymentDebug('backend watch access error after payment', {
         endpoint,
-        streamId: effectiveStreamId,
+        streamId: isReplayAssetRoute ? undefined : effectiveStreamId,
+        assetId: isReplayAssetRoute ? routeAssetId : undefined,
         status: error?.status || error?.response?.status,
         data: error?.data || error?.response?.data,
         message: error?.message,
@@ -3530,7 +3694,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
     if (!freshPlaybackUrl) {
       setPaymentError(
-        'Payment was confirmed, but the livestream access is not ready yet. Please check again.'
+        getWatchResponseMessage(freshWatchData) ||
+          `Payment was confirmed, but the ${isReplayAssetRoute ? 'recording' : 'livestream'} access is not ready yet. Please check again.`
       );
       return false;
     }
@@ -3540,9 +3705,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setPaymentStatusLabel('Payment confirmed');
     setPaymentError('');
 
-    queryClient.setQueryData(['stream-watch-payment-access', effectiveStreamId], freshWatchData);
     queryClient.setQueryData(
-      ['stream-watch-payment-access', effectiveStreamId, false],
+      [
+        isReplayAssetRoute ? 'recorded-asset-watch' : 'stream-watch-payment-access',
+        isReplayAssetRoute ? routeAssetId : effectiveStreamId,
+        isReplayAssetRoute,
+        false,
+      ],
       freshWatchData
     );
 
@@ -3550,7 +3719,14 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setPlayerRenderKey(current => current + 1);
     refreshAndRedirectToPlayer();
     return true;
-  }, [effectiveStreamId, queryClient, refreshAndRedirectToPlayer]);
+  }, [
+    displayEvent,
+    effectiveStreamId,
+    isReplayAssetRoute,
+    queryClient,
+    refreshAndRedirectToPlayer,
+    routeAssetId,
+  ]);
 
   const pollPaymentOnce = useCallback(
     async (idToPoll: string): Promise<'success' | 'failed' | 'pending'> => {
@@ -3648,8 +3824,12 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
   const startPayment = useCallback(
     async (phone?: string) => {
-      if (!effectiveStreamId) {
-        toast.error('Stream payment is not available for this event yet.');
+      const paymentReferenceId = isReplayAssetRoute ? paymentStreamId : effectiveStreamId;
+
+      if (!paymentReferenceId) {
+        toast.error(
+          `${isReplayAssetRoute ? 'Recording' : 'Stream'} payment is not available for this event yet.`
+        );
         return;
       }
 
@@ -3666,20 +3846,23 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
           throw new Error('Please enter your payment phone number.');
         }
 
-        const payment = await payForLivestream(effectiveStreamId, {
+        const paymentBody = {
           provider: STREAM_PAYMENT_PROVIDER,
           paymentProvider: STREAM_PAYMENT_PROVIDER,
           payment_provider: STREAM_PAYMENT_PROVIDER,
           ...(STREAM_PAYMENT_PROVIDER === 'irembo' ? getIremboPayCallbackPayload() : {}),
           ...(paymentPhone ? { phone: paymentPhone } : {}),
-        });
+        };
+
+        const payment = await payForLivestream(paymentReferenceId, paymentBody);
 
         const createdPaymentId = getPaymentId(payment);
 
         logPaymentDebug('backend create payment response', {
-          endpoint: `/v1/events/streams/${effectiveStreamId}/pay`,
+          endpoint: `/v1/events/streams/${paymentReferenceId}/pay`,
           paymentId: createdPaymentId,
-          streamId: effectiveStreamId,
+          streamId: paymentReferenceId,
+          assetId: isReplayAssetRoute ? routeAssetId : undefined,
           provider: STREAM_PAYMENT_PROVIDER,
           response: payment,
         });
@@ -3757,7 +3940,14 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         setPaymentButtonLabel('Checking payment...');
       }
     },
-    [effectiveStreamId, pollPaymentOnce, pollPaymentUntilResolved]
+    [
+      effectiveStreamId,
+      isReplayAssetRoute,
+      paymentStreamId,
+      pollPaymentOnce,
+      pollPaymentUntilResolved,
+      routeAssetId,
+    ]
   );
 
   const handleLoginSuccess = useCallback(() => {
@@ -3773,13 +3963,15 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
           isReplayAssetRoute ? 'recorded-asset-watch' : 'stream-watch-payment-access',
           streamId,
           isReplayAssetRoute,
+          isUpcomingRoute,
         ],
       });
     }
-  }, [isReplayAssetRoute, queryClient, streamId]);
+  }, [isReplayAssetRoute, isUpcomingRoute, queryClient, streamId]);
 
   const shouldRequireLogin =
-    !isAuthenticated || Boolean(watchQuery.error && isUnauthorizedError(watchQuery.error));
+    !isUpcomingRoute &&
+    (!isAuthenticated || Boolean(watchQuery.error && isUnauthorizedError(watchQuery.error)));
 
   useEffect(() => {
     if (shouldRequireLogin) {
@@ -3803,14 +3995,22 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     return <PlaybackStatusScreen event={displayEvent} viewerCount={resolvedViewerCount} />;
   }
 
-  if (watchPaymentRequired) {
+  if (shouldShowPaymentGate) {
     return (
       <PaymentGate
         event={displayEvent}
         isVerifying={isVerifyingPayment}
-        paymentStatusLabel={paymentStatusLabel || 'Payment required'}
+        paymentStatusLabel={
+          paymentStatusLabel ||
+          watchResponseMessage ||
+          (watchPaymentPending ? 'Payment pending' : 'Payment required')
+        }
         paymentError={paymentError}
         paymentButtonLabel={paymentButtonLabel}
+        paymentRequiredMessage={
+          watchResponseMessage || (watchPaymentPending ? 'Complete payment to unlock the player.' : '')
+        }
+        accessLabel={isReplayAssetRoute ? 'Recording access' : 'Livestream access'}
         hasPaymentStarted={Boolean(paymentId)}
         provider={STREAM_PAYMENT_PROVIDER}
         onStartPayment={startPayment}
@@ -3846,22 +4046,6 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (eventNeedsPayment && !userHasPaid) {
-    return (
-      <PaymentGate
-        event={displayEvent}
-        isVerifying={isVerifyingPayment}
-        paymentStatusLabel={paymentStatusLabel || 'Payment required'}
-        paymentError={paymentError}
-        paymentButtonLabel={paymentButtonLabel}
-        hasPaymentStarted={Boolean(paymentId)}
-        provider={STREAM_PAYMENT_PROVIDER}
-        onStartPayment={startPayment}
-        onVerify={checkPaymentWithPollApi}
-      />
-    );
-  }
-
   if (isReplayAssetRoute && !playbackUrl) {
     return (
       <StreamUnavailableHero
@@ -3874,12 +4058,14 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   }
 
   if (!isReplayAssetRoute && (!isLive || !playbackUrl)) {
+    const liveAtLabel = formatDate(displayEvent?.startAt);
+
     return (
       <StreamUnavailableHero
         event={displayEvent}
         badge="Not live yet"
-        description="This livestream is not live yet. Please check back when the event starts."
-        actionLabel="Not live yet"
+        description={`This livestream is not available yet. It will be live ${liveAtLabel}.`}
+        actionLabel={liveAtLabel}
       />
     );
   }

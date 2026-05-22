@@ -36,9 +36,12 @@ export type BrowseSeeAllCardItem = {
   id: string;
   eventId?: string;
   streamRouteId?: string;
+  recordingId?: string;
+  muxAssetId?: string;
   videoId?: string;
   title: string;
   artist: string;
+  ownerImage?: string;
   description?: string;
   image: string;
   date?: string;
@@ -51,6 +54,7 @@ export type BrowseSeeAllCardItem = {
   interestedCount?: number;
   isNotifyMeEnabled?: boolean;
   streamedAt?: string;
+  scheduledAt?: string;
   type?: 'live' | 'upcoming' | 'recent-live' | 'replay' | 'vod' | 'artist';
 };
 
@@ -181,15 +185,40 @@ function getPlayerHref(locale: string, item: BrowseSeeAllCardItem) {
     params.set('eventId', item.eventId);
   }
 
-  if (item.type === 'upcoming' && item.eventId) {
-    return `/${locale}/browse/events/${item.eventId}`;
+  params.set('title', item.title);
+  params.set('artist', item.artist);
+
+  if (item.image) {
+    params.set('image', item.image);
   }
 
-  if ((item.type === 'live' || item.type === 'recent-live') && item.streamRouteId) {
+  if (item.scheduledAt || item.date) {
+    params.set('startAt', item.scheduledAt || item.date || '');
+  }
+
+  if (item.type === 'upcoming') {
+    params.set('source', 'upcoming');
+    return `/${locale}/browse/streams/${item.streamRouteId || item.eventId || item.id}/player?${params.toString()}`;
+  }
+
+  if (item.type === 'recent-live') {
+    const recordingId = item.recordingId || item.muxAssetId;
+
+    if (recordingId) {
+      params.set('source', 'asset');
+      if (item.streamRouteId) {
+        params.set('streamId', item.streamRouteId);
+      }
+      return `/${locale}/browse/streams/${recordingId}/player?${params.toString()}`;
+    }
+  }
+
+  if (item.type === 'live' && item.streamRouteId) {
     return `/${locale}/browse/streams/${item.streamRouteId}/player?${params.toString()}`;
   }
 
-  if (item.type === 'replay' && item.streamRouteId) {
+  if (item.type === 'replay') {
+    const recordingId = item.recordingId || item.muxAssetId || item.streamRouteId;
     const replayParams = new URLSearchParams({
       autoplay: '1',
       source: 'asset',
@@ -199,7 +228,19 @@ function getPlayerHref(locale: string, item: BrowseSeeAllCardItem) {
       replayParams.set('eventId', item.eventId);
     }
 
-    return `/${locale}/browse/streams/${item.streamRouteId}/player?${replayParams.toString()}`;
+    replayParams.set('title', item.title);
+    replayParams.set('artist', item.artist);
+
+    if (item.image) {
+      replayParams.set('image', item.image);
+    }
+
+    if (recordingId) {
+      if (item.streamRouteId && item.streamRouteId !== recordingId) {
+        replayParams.set('streamId', item.streamRouteId);
+      }
+      return `/${locale}/browse/streams/${recordingId}/player?${replayParams.toString()}`;
+    }
   }
 
   if (item.eventId) {
