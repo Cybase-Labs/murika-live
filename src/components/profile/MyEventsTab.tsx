@@ -1,4 +1,5 @@
 'use client'
+import { API_BASE_URL } from '@/config/api';
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,7 +15,6 @@ import { getStreamUrl } from '@/utils/fileStreaming'
 import { getLivestreamEventInfo } from '@/services/events'
 import Modal from '@/components/ui/Modal'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
 const EVENTS_PAGE_SIZE = 8
 // ─── API helpers ─────────────────────────────────────────────────────────────
 

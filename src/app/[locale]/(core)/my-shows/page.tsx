@@ -1,20 +1,20 @@
-'use client'
+'use client';
 
-import { useEffect, useMemo, useState } from 'react'
-import Image from 'next/image'
-import Link from 'next/link'
-import { CalendarDays, Check } from 'lucide-react'
-import { useLocale } from 'next-intl'
+import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { CalendarDays, Check } from 'lucide-react';
+import { useLocale } from 'next-intl';
 
 type MyShowItem = {
-  id: string
-  title: string
-  artist: string
-  image: string
-  date?: string
-  access?: string
-  badge?: string
-}
+  id: string;
+  title: string;
+  artist: string;
+  image: string;
+  date?: string;
+  access?: string;
+  badge?: string;
+};
 
 const MY_SHOWS_CATALOG: Record<string, MyShowItem> = {
   '1': {
@@ -22,7 +22,7 @@ const MY_SHOWS_CATALOG: Record<string, MyShowItem> = {
     title: 'Design Systems Live Critique',
     artist: 'Murika Studio',
     image: '/images/hero-image.png',
-    badge: 'Live Now',
+    badge: 'Live on Murika',
     access: 'All Access',
     date: 'Apr 18',
   },
@@ -31,7 +31,7 @@ const MY_SHOWS_CATALOG: Record<string, MyShowItem> = {
     title: 'Creative Leadership AMA',
     artist: 'Aline Nshimiyimana',
     image: '/images/events-knowledgehub.jpeg',
-    badge: 'Live Now',
+    badge: 'Live on Murika',
     access: 'All Access',
     date: 'Apr 21',
   },
@@ -76,7 +76,7 @@ const MY_SHOWS_CATALOG: Record<string, MyShowItem> = {
     title: 'Motion Graphics Office Hours',
     artist: 'Pixel Craft Team',
     image: '/images/art-image-2.png',
-    badge: 'Live Now',
+    badge: 'Live on Murika',
     access: 'All Access',
     date: 'Apr 29',
   },
@@ -103,81 +103,85 @@ const MY_SHOWS_CATALOG: Record<string, MyShowItem> = {
     title: 'AI Tools for Creative Workflow',
     artist: 'Future Makers Hub',
     image: '/images/general/portfolio.jpeg',
-    badge: 'Live Now',
+    badge: 'Live on Murika',
     access: 'All Access',
     date: 'May 4',
   },
-}
+};
 
 function normalizeShowId(id: string) {
-  return id.startsWith('ls') ? `${Math.min(10, Number(id.slice(2)) + 1)}` : id
+  return id.startsWith('ls') ? `${Math.min(10, Number(id.slice(2)) + 1)}` : id;
 }
 
 function getBadgeClass(status: string) {
   switch (status) {
-    case 'Live Now':
-      return 'bg-brand-red text-white'
+    case 'Live on Murika':
+      return 'bg-brand-red text-white';
     case 'Premiere':
-      return 'bg-murika-yellow text-black'
+      return 'bg-murika-yellow text-black';
     case 'Replay':
-      return 'bg-murika-purple text-white'
+      return 'bg-murika-purple text-white';
     case 'New':
-      return 'bg-white text-black'
+      return 'bg-white text-black';
     default:
-      return 'bg-white/15 text-white'
+      return 'bg-white/15 text-white';
   }
 }
 
 export default function MyShowsPage() {
-  const locale = useLocale()
-  const [savedShowIds, setSavedShowIds] = useState<string[]>([])
+  const locale = useLocale();
+  const [savedShowIds, setSavedShowIds] = useState<string[]>([]);
 
   useEffect(() => {
     const syncMyShows = () => {
       try {
-        const raw = localStorage.getItem('murikaMyShows')
-        const parsed = raw ? JSON.parse(raw) : []
-        const ids = Array.isArray(parsed) ? parsed.map((id) => normalizeShowId(String(id))) : []
-        setSavedShowIds(Array.from(new Set(ids)))
+        const raw = localStorage.getItem('murikaMyShows');
+        const parsed = raw ? JSON.parse(raw) : [];
+        const ids = Array.isArray(parsed) ? parsed.map(id => normalizeShowId(String(id))) : [];
+        setSavedShowIds(Array.from(new Set(ids)));
       } catch {
-        setSavedShowIds([])
+        setSavedShowIds([]);
       }
-    }
+    };
 
-    syncMyShows()
-    window.addEventListener('storage', syncMyShows)
-    window.addEventListener('murika:myshows-updated', syncMyShows as EventListener)
+    syncMyShows();
+    window.addEventListener('storage', syncMyShows);
+    window.addEventListener('murika:myshows-updated', syncMyShows as EventListener);
 
     return () => {
-      window.removeEventListener('storage', syncMyShows)
-      window.removeEventListener('murika:myshows-updated', syncMyShows as EventListener)
-    }
-  }, [])
+      window.removeEventListener('storage', syncMyShows);
+      window.removeEventListener('murika:myshows-updated', syncMyShows as EventListener);
+    };
+  }, []);
 
   const items = useMemo(
-    () => savedShowIds.map((id) => MY_SHOWS_CATALOG[id]).filter(Boolean),
+    () => savedShowIds.map(id => MY_SHOWS_CATALOG[id]).filter(Boolean),
     [savedShowIds]
-  )
+  );
 
   const removeFromMyShows = (id: string) => {
-    setSavedShowIds((prev) => {
-      const next = prev.filter((showId) => showId !== id)
-      localStorage.setItem('murikaMyShows', JSON.stringify(next))
-      window.dispatchEvent(new Event('murika:myshows-updated'))
-      return next
-    })
-  }
+    setSavedShowIds(prev => {
+      const next = prev.filter(showId => showId !== id);
+      localStorage.setItem('murikaMyShows', JSON.stringify(next));
+      window.dispatchEvent(new Event('murika:myshows-updated'));
+      return next;
+    });
+  };
 
   return (
     <main className="min-h-screen bg-[#020202] px-4 pb-20 pt-28 text-white md:px-8 lg:px-16">
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-12">
-          <h1 className="font-heading text-4xl font-black uppercase tracking-tight md:text-6xl">My Shows</h1>
+          <h1 className="font-heading text-4xl font-black uppercase tracking-tight md:text-6xl">
+            My Shows
+          </h1>
         </header>
 
         <section>
           <div className="mb-6 flex items-center justify-between gap-4">
-            <h2 className="font-body text-xl font-semibold text-white md:text-2xl">Live & Upcoming</h2>
+            <h2 className="font-body text-xl font-semibold text-white md:text-2xl">
+              Live & Upcoming
+            </h2>
             <button
               type="button"
               className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/25"
@@ -199,57 +203,77 @@ export default function MyShowsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {items.map((item) => {
-                const detailSuffix = item.badge === 'Replay' ? '?source=asset' : ''
+              {items.map(item => {
+                const detailSuffix = item.badge === 'Replay' ? '?source=asset' : '';
                 return (
-                <article key={item.id} className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-[0_14px_30px_rgba(0,0,0,0.45)]">
-                  <Link href={`/${locale}/browse/events/${item.id}${detailSuffix}`} className="block">
-                    <div className="relative h-[420px] overflow-hidden">
-                      <Image
-                        src={item.image}
-                        alt={item.title}
-                        fill
-                        className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                        sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                  <article
+                    key={item.id}
+                    className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-[0_14px_30px_rgba(0,0,0,0.45)]"
+                  >
+                    <Link
+                      href={`/${locale}/browse/events/${item.id}${detailSuffix}`}
+                      className="block"
+                    >
+                      <div className="relative h-[420px] overflow-hidden">
+                        <Image
+                          src={item.image}
+                          alt={item.title}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                          sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
-                      <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2 text-[10px] font-bold md:text-[11px]">
-                        {item.badge && (
-                          <span className={`rounded-md border border-white/20 px-2.5 py-1 uppercase tracking-wide shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm ${getBadgeClass(item.badge)}`}>
-                            {item.badge}
-                          </span>
-                        )}
-                        {item.date && <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">{item.date}</span>}
-                        {item.access && <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">{item.access}</span>}
+                        <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2 text-[10px] font-bold md:text-[11px]">
+                          {item.badge && (
+                            <span
+                              className={`rounded-md border border-white/20 px-2.5 py-1 uppercase tracking-wide shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm ${getBadgeClass(item.badge)}`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                          {item.date && (
+                            <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">
+                              {item.date}
+                            </span>
+                          )}
+                          {item.access && (
+                            <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">
+                              {item.access}
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={event => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            removeFromMyShows(item.id);
+                          }}
+                          aria-label="Remove from My Shows"
+                          className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/50 text-white backdrop-blur-sm transition hover:bg-white/65"
+                        >
+                          <Check className="h-5 w-5" />
+                        </button>
+
+                        <div className="absolute bottom-0 left-0 right-0 z-20 p-5 md:p-4">
+                          <h3 className="font-heading text-3xl font-black uppercase leading-none text-white md:text-4xl">
+                            {item.artist}
+                          </h3>
+                          <p className="mt-2 line-clamp-2 font-body text-2xl font-bold uppercase leading-tight text-white/95 md:text-3xl">
+                            {item.title}
+                          </p>
+                        </div>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.preventDefault()
-                          event.stopPropagation()
-                          removeFromMyShows(item.id)
-                        }}
-                        aria-label="Remove from My Shows"
-                        className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/50 text-white backdrop-blur-sm transition hover:bg-white/65"
-                      >
-                        <Check className="h-5 w-5" />
-                      </button>
-
-                      <div className="absolute bottom-0 left-0 right-0 z-20 p-5 md:p-4">
-                        <h3 className="font-heading text-3xl font-black uppercase leading-none text-white md:text-4xl">{item.artist}</h3>
-                        <p className="mt-2 line-clamp-2 font-body text-2xl font-bold uppercase leading-tight text-white/95 md:text-3xl">{item.title}</p>
-                      </div>
-                    </div>
-                  </Link>
-                </article>
-                )
+                    </Link>
+                  </article>
+                );
               })}
             </div>
           )}
         </section>
       </div>
     </main>
-  )
+  );
 }

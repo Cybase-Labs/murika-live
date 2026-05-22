@@ -47,6 +47,21 @@ type EventTypeOption = {
   slug?: string;
 };
 
+type UpdateEventPayload = Partial<CreateEventPayload> & {
+  playbackPolicy?: "signed";
+  playback_policy?: "signed";
+  stream_price?: number;
+  livestreamPrice?: number;
+  livestream_price?: number;
+  livestream?: {
+    streamPrice?: number;
+    stream_price?: number;
+    price?: number;
+    playbackPolicy?: "signed";
+    playback_policy?: "signed";
+  };
+};
+
 const DEFAULT_TICKET: TicketOptionForm = {
   name: "",
   price: "",
@@ -94,6 +109,19 @@ function getCoverPreviewFromFileId(fileId?: string | null) {
   if (!fileId) return "";
 
   return `${API_BASE_URL}/v1/files/stream/id/${fileId}`;
+}
+
+function getEventStreamPrice(event: any) {
+  return (
+    event?.streamPrice ??
+    event?.stream_price ??
+    event?.livestreamPrice ??
+    event?.livestream_price ??
+    event?.livestream?.streamPrice ??
+    event?.livestream?.stream_price ??
+    event?.livestream?.price ??
+    ""
+  );
 }
 
 function getEventTypeIds(event: any, eventTypes: any[] = []): string[] {
@@ -278,6 +306,7 @@ function EditEventPage() {
   const locale = useLocale();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hydratedEventRef = useRef("");
 
   const eventId = String(params?.id || params?.eventId || "");
 
@@ -349,6 +378,11 @@ function EditEventPage() {
 
   useEffect(() => {
     if (!event) return;
+    const hydrationKey = String(event.id || eventId);
+
+    if (hydratedEventRef.current === hydrationKey) return;
+
+    hydratedEventRef.current = hydrationKey;
 
     const preview = event.coverImageUrl || getCoverPreviewFromFileId(event.coverImageFileId);
 
@@ -384,12 +418,13 @@ function EditEventPage() {
       disciplinesInput: getEventDisciplines(event),
       isLivestream: Boolean(event.isLivestream),
       needsTechnicalSupport: Boolean(event.needsTechnicalSupport),
-      streamPrice: String(event.streamPrice ?? ""),
+      streamPrice: String(getEventStreamPrice(event)),
     });
-  }, [event, eventTypes]);
+  }, [event, eventId, eventTypes]);
 
   const updateMutation = useMutation({
-    mutationFn: (payload: Partial<CreateEventPayload>) => updateEvent(eventId, payload),
+    mutationFn: (payload: UpdateEventPayload) =>
+      updateEvent(eventId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["event", eventId] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
@@ -560,7 +595,7 @@ function EditEventPage() {
     return true;
   };
 
-  const buildPayload = (): Partial<CreateEventPayload> => {
+  const buildPayload = (): UpdateEventPayload => {
     const streamPrice = Number(formData.streamPrice || 0);
     const selectedEventTypeDisciplines = selectedEventTypes
       .map((type: any) => String(type?.name || "").trim())
@@ -599,7 +634,9 @@ function EditEventPage() {
         formData.format !== "IN_PERSON" ? cleanText(formData.onlineLink) : "",
       externalRegistrationLink: cleanText(formData.externalRegistrationLink),
       isLivestream: formData.isLivestream,
+      playbackPolicy: formData.isLivestream ? "signed" : undefined,
       livestreamPlaybackPolicy: formData.isLivestream ? "signed" : undefined,
+      playback_policy: formData.isLivestream ? "signed" : undefined,
       needsTechnicalSupport: formData.isLivestream
         ? formData.needsTechnicalSupport
         : false,
@@ -613,6 +650,18 @@ function EditEventPage() {
       speakers: [],
       agenda: [],
       streamPrice: formData.isLivestream ? streamPrice : undefined,
+      stream_price: formData.isLivestream ? streamPrice : undefined,
+      livestreamPrice: formData.isLivestream ? streamPrice : undefined,
+      livestream_price: formData.isLivestream ? streamPrice : undefined,
+      livestream: formData.isLivestream
+        ? {
+          streamPrice,
+          stream_price: streamPrice,
+          price: streamPrice,
+          playbackPolicy: "signed",
+          playback_policy: "signed",
+        }
+        : undefined,
     };
   };
 
@@ -927,12 +976,15 @@ function EditEventPage() {
                     <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 focus-within:border-[#f71849] focus-within:bg-white">
                       <DollarSign className="h-4 w-4 text-[#606060]" />
                       <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        placeholder="0"
                         value={formData.streamPrice}
                         onChange={(event) =>
                           updateField("streamPrice", event.target.value)
                         }
                         inputMode="decimal"
-                        placeholder="0"
                         className="w-full bg-transparent text-sm outline-none"
                       />
                       <span className="text-xs font-black text-[#606060]">
