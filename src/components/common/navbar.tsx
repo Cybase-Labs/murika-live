@@ -142,12 +142,13 @@ export default function Header() {
 
   const isHomePage = pathname === `/${locale}` || pathname === `/${locale}/`;
   const isBrowseExperienceRoute = /^\/[^/]+\/browse(\/|$)/.test(pathname || '');
+  const isWatchHistoryRoute = pathname === `/${locale}/watch-history`;
 
   const isPlayerRoute =
     /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || '') ||
     /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(pathname || '');
 
-  const useTransparentHeader = isHomePage || isBrowseExperienceRoute;
+  const useTransparentHeader = isHomePage || isBrowseExperienceRoute || isWatchHistoryRoute;
   const shouldHideSiteChrome = isPlayerRoute;
 
   const checkAuth = useCallback(async () => {
@@ -511,8 +512,8 @@ export default function Header() {
     : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16';
 
   const desktopNavLinkClass = useTransparentHeader
-    ? 'inline-flex items-center text-white/75 gap-1 text-sm font-medium hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors'
-    : 'font-bold tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849]';
+    ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none text-white/75 text-[12px] font-black hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors xl:text-[13px] 2xl:text-sm'
+    : 'inline-flex shrink-0 items-center whitespace-nowrap leading-none text-[12px] font-black tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849] xl:text-[13px] 2xl:text-sm';
 
   const activeDesktopNavLinkClass = useTransparentHeader
     ? 'text-white underline underline-offset-4 decoration-[#f71849]'
@@ -533,16 +534,16 @@ export default function Header() {
   return (
     <>
       <header className={headerClassName} style={{ fontFamily: NAV_FONT_FAMILY }}>
-        <div className="mx-auto hidden w-full max-w-7xl items-center justify-between md:flex">
+        <div className="mx-auto hidden w-full max-w-7xl items-center justify-between gap-4 md:flex">
           <Link
             href={buildPath('/')}
             className="shrink-0 text-xl font-bold tracking-tight text-[#f71849] transition hover:opacity-80 md:text-2xl"
             aria-label="Murika home"
           >
-            <Logo width={150} height={100} />
+            <Logo width={140} height={94} />
           </Link>
 
-          <nav className="hidden flex-1 items-center justify-center gap-8 px-6 lg:flex">
+          <nav className="hidden min-w-0 flex-1 flex-nowrap items-center justify-center gap-4 px-2 lg:flex xl:gap-5 2xl:gap-7">
             {browseNavItems.map(item => (
               <Link
                 key={item.key}
