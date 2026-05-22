@@ -294,6 +294,8 @@ type StreamWatchResponse = {
   payment?: {
     hasPaid?: boolean;
     status?: string;
+    paymentId?: string;
+    payment_id?: string;
     message?: string;
     providerMessage?: string;
     failureReason?: string;
@@ -3306,6 +3308,10 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const eventFromWatch = getEventFromWatchData(watchData);
   const eventFromError = getEventFromApiError(watchQuery.error);
   const watchResponseMessage = getWatchResponseMessage(watchData);
+  const watchPayment = getWatchPayment(watchData);
+  const watchPaymentId = watchPayment?.paymentId || '';
+  const watchPaymentHasAccess = hasPaidFromWatchApi(watchData);
+  const watchPaymentPending = Boolean(watchPayment) && !watchPaymentHasAccess;
 
   const displayEvent: EventDetails = useMemo(() => {
     const mergedEvent = mergeEventDetails(
@@ -3376,11 +3382,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const isLive = isStreamLive(watchData);
 
   const userHasPaid = isReplayAssetRoute
-    ? accessGranted || Boolean(paidWatchData) || hasPaidFromWatchApi(watchData)
-    : accessGranted || hasPaidFromWatchApi(watchData) || Boolean(playbackUrl);
+    ? accessGranted || Boolean(paidWatchData) || watchPaymentHasAccess
+    : accessGranted || watchPaymentHasAccess || (!watchPaymentPending && Boolean(playbackUrl));
 
   const eventNeedsPayment =
     !isReplayAssetRoute && (watchPaymentRequired || requiresStreamPayment(displayEvent || null));
+  const shouldShowPaymentGate =
+    watchPaymentRequired || watchPaymentPending || (eventNeedsPayment && !userHasPaid);
 
   const resolvedViewerCount =
     viewerCount ??
@@ -3634,6 +3642,12 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     isReplayAssetRoute,
     userHasPaid,
   ]);
+
+  useEffect(() => {
+    if (accessGranted || !watchPaymentId) return;
+
+    setPaymentId(currentPaymentId => currentPaymentId || watchPaymentId);
+  }, [accessGranted, watchPaymentId]);
 
   const fetchPlaybackAfterSuccessfulPayment = useCallback(async () => {
     const endpoint = isReplayAssetRoute
@@ -3981,15 +3995,21 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     return <PlaybackStatusScreen event={displayEvent} viewerCount={resolvedViewerCount} />;
   }
 
-  if (watchPaymentRequired) {
+  if (shouldShowPaymentGate) {
     return (
       <PaymentGate
         event={displayEvent}
         isVerifying={isVerifyingPayment}
-        paymentStatusLabel={paymentStatusLabel || watchResponseMessage || 'Payment required'}
+        paymentStatusLabel={
+          paymentStatusLabel ||
+          watchResponseMessage ||
+          (watchPaymentPending ? 'Payment pending' : 'Payment required')
+        }
         paymentError={paymentError}
         paymentButtonLabel={paymentButtonLabel}
-        paymentRequiredMessage={watchResponseMessage}
+        paymentRequiredMessage={
+          watchResponseMessage || (watchPaymentPending ? 'Complete payment to unlock the player.' : '')
+        }
         accessLabel={isReplayAssetRoute ? 'Recording access' : 'Livestream access'}
         hasPaymentStarted={Boolean(paymentId)}
         provider={STREAM_PAYMENT_PROVIDER}
@@ -4022,24 +4042,6 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
             : 'We could not load the livestream right now. Please try again later.')
         }
         actionLabel={isReplayAssetRoute ? 'Replay unavailable' : STREAM_NOT_VIEWABLE_YET}
-      />
-    );
-  }
-
-  if (eventNeedsPayment && !userHasPaid) {
-    return (
-      <PaymentGate
-        event={displayEvent}
-        isVerifying={isVerifyingPayment}
-        paymentStatusLabel={paymentStatusLabel || watchResponseMessage || 'Payment required'}
-        paymentError={paymentError}
-        paymentButtonLabel={paymentButtonLabel}
-        paymentRequiredMessage={watchResponseMessage}
-        accessLabel={isReplayAssetRoute ? 'Recording access' : 'Livestream access'}
-        hasPaymentStarted={Boolean(paymentId)}
-        provider={STREAM_PAYMENT_PROVIDER}
-        onStartPayment={startPayment}
-        onVerify={checkPaymentWithPollApi}
       />
     );
   }
