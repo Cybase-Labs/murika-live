@@ -109,6 +109,19 @@ export type VodPayment = {
   createdAt: string;
 };
 
+export type VodPaymentProvider = "irembo" | "mobile_money";
+
+export type PayVodPayload = {
+  phone?: string;
+  provider?: VodPaymentProvider;
+  paymentProvider?: VodPaymentProvider;
+  payment_provider?: VodPaymentProvider;
+  callbackUrl?: string;
+  callback_url?: string;
+  webhookUrl?: string;
+  webhook_url?: string;
+};
+
 function unwrap<T>(response: any): T {
   return response.data?.data ?? response.data;
 }
@@ -179,9 +192,28 @@ export async function createVodMetadata(payload: CreateVodMetadataPayload) {
   return unwrap<VodVideo>(response);
 }
 
-export async function listVodVideos() {
-  const response = await vodApi.get("/all");
-  return unwrap<VodVideo[]>(response);
+export async function listVodVideos(): Promise<VodVideo[]>;
+export async function listVodVideos(params: {
+  page?: number;
+  limit?: number;
+  status?: string;
+}): Promise<any>;
+export async function listVodVideos(params?: any): Promise<any> {
+  const hasExplicitPagination =
+    params &&
+    (typeof params.page !== "undefined" ||
+      typeof params.limit !== "undefined" ||
+      typeof params.status !== "undefined");
+
+  const response = await vodApi.get("/all", {
+    params: {
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
+      status: params?.status,
+    },
+  });
+
+  return hasExplicitPagination ? response.data : unwrap<VodVideo[]>(response);
 }
 
 export async function getOpenVodVideo(videoId: string) {
@@ -209,8 +241,9 @@ export async function getVodPlayback(videoId: string) {
   return unwrap<VodPlayback>(response);
 }
 
-export async function payForVodVideo(videoId: string, phone: string) {
-  const response = await vodApi.post(`/${videoId}/pay`, { phone });
+export async function payForVodVideo(videoId: string, payload: string | PayVodPayload) {
+  const body = typeof payload === "string" ? { phone: payload } : payload;
+  const response = await vodApi.post(`/${videoId}/pay`, body);
   return response.data?.data ?? response.data;
 }
 

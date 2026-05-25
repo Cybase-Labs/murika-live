@@ -756,24 +756,26 @@ export const getRecordedAssets = async (params?: {
   page?: number
   limit?: number
   status?: string
-}): Promise<any[]> => {
+}): Promise<any> => {
   try {
     const token = getAuthToken()
     const response = await axios.get(`${API_BASE_URL}/v1/events/assets`, {
       params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
         status: params?.status,
       },
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     })
 
-    // Handle API response structure: { statusCode, message, data }
+    // Preserve pagination fields: { data, page, limit, total, totalPages, hasNextPage, ... }.
     const apiResponse = response.data
     if (apiResponse.statusCode === 200 && apiResponse.data) {
-      return apiResponse.data
+      return apiResponse
     }
 
     // Fallback for different response structure
-    return apiResponse.data || []
+    return apiResponse || { data: [] }
   } catch (error: any) {
     console.error('Failed to fetch recorded assets:', error)
     // Return structured error
