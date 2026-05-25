@@ -461,7 +461,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
     staleTime: 1000 * 60,
   });
 
-  const allVideos = videosQuery.data || [];
+  const allVideos = (videosQuery.data || []) as VodVideo[];
 
   const myVideos = useMemo(() => {
     return allVideos.filter((video) => isMyVideo(video, profile));
