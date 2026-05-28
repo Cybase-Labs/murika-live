@@ -1006,10 +1006,44 @@ function getOrganiserProfileImage(event?: EventDetails | null) {
   );
 }
 
+function getRecordingIdFromWatchData(watchData?: StreamWatchResponse | null) {
+  const data = watchData as any;
+  const values = [
+    data?.recordingId,
+    data?.recording_id,
+    data?.assetId,
+    data?.asset_id,
+    data?.activeAssetId,
+    data?.active_asset_id,
+    data?.muxAssetId,
+    data?.mux_asset_id,
+    Array.isArray(data?.recentAssetIds) ? data.recentAssetIds[0] : undefined,
+    Array.isArray(data?.recent_asset_ids) ? data.recent_asset_ids[0] : undefined,
+    data?.asset?.id,
+    data?.asset?.muxAssetId,
+    data?.asset?.mux_asset_id,
+    data?.livestream?.activeAssetId,
+    data?.livestream?.active_asset_id,
+    Array.isArray(data?.livestream?.recentAssetIds)
+      ? data.livestream.recentAssetIds[0]
+      : undefined,
+    data?.liveStream?.activeAssetId,
+    data?.liveStream?.active_asset_id,
+    Array.isArray(data?.liveStream?.recentAssetIds)
+      ? data.liveStream.recentAssetIds[0]
+      : undefined,
+  ];
+
+  const recordingId = values.find(value => typeof value === 'string' && value.trim());
+
+  return recordingId ? String(recordingId) : '';
+}
+
 function savePaidWatchedStream(item: {
   streamId: string;
   event?: EventDetails | null;
   playbackId?: string;
+  recordingId?: string;
 }) {
   if (typeof window === 'undefined' || !item.streamId || !item.event) return;
 
@@ -1033,6 +1067,8 @@ function savePaidWatchedStream(item: {
             ownerImage: getOrganiserProfileImage(event),
             image: getEventCover(event),
             playbackId: item.playbackId || '',
+            recordingId: item.recordingId || '',
+            assetId: item.recordingId || '',
             watchedAt: new Date().toISOString(),
             startAt: event.startAt || '',
             endAt: event.endAt || '',
@@ -1537,7 +1573,7 @@ function PaymentGate({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#05050b] text-white">
-      <Header />
+      <Header forceShow />
 
       <img
         src={poster}
@@ -1548,7 +1584,7 @@ function PaymentGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 md:px-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
+      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 pb-10 pt-28 md:px-10 md:pt-32 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -1721,7 +1757,7 @@ function LoginRequiredGate({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#05050b] text-white">
-      <Header />
+      <Header forceShow />
 
       <img
         src={poster}
@@ -1732,7 +1768,7 @@ function LoginRequiredGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 md:px-10">
+      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 pb-10 pt-28 md:px-10 md:pt-32">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -2913,7 +2949,7 @@ function StreamUnavailableHero({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-black text-white">
-      <Header />
+      <Header forceShow />
 
       <img src={poster} alt={title} className="absolute inset-0 h-full w-full object-cover" />
 
@@ -2921,7 +2957,7 @@ function StreamUnavailableHero({
       <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/10" />
       <div className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black via-black/75 to-transparent" />
 
-      <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 py-28 md:px-20 lg:px-28">
+      <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 pb-28 pt-32 md:px-20 lg:px-28">
         <div className="max-w-5xl">
           <h1
             className="max-w-4xl text-xl font-black uppercase leading-[0.86] tracking-tight text-white md:text-3xl lg:text-4xl"
@@ -2990,6 +3026,8 @@ function PlaybackStatusScreen({
 
   return (
     <main className="fixed inset-0 z-[9999] min-h-screen overflow-hidden bg-black text-white">
+      <Header forceShow />
+
       <div className="absolute inset-0">
         <img src={poster} alt={title} className="h-full w-full object-cover object-center" />
       </div>
@@ -3295,7 +3333,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const livestreamInfoQuery = useQuery({
     queryKey: ['livestream-event-info', resolvedEventId],
     queryFn: () => getLivestreamEventInfo(resolvedEventId),
-    enabled: Boolean(resolvedEventId) && isAuthenticated && !isReplayAssetRoute && !isUpcomingRoute,
+    enabled: false,
     retry: false,
     staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -3411,8 +3449,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       streamId: effectiveStreamId,
       event: displayEvent,
       playbackId: getMuxPlaybackIdFromUrl(playbackUrl),
+      recordingId: getRecordingIdFromWatchData(watchData),
     });
-  }, [displayEvent, effectiveStreamId, isReplayAssetRoute, playbackUrl, userHasPaid]);
+  }, [displayEvent, effectiveStreamId, isReplayAssetRoute, playbackUrl, userHasPaid, watchData]);
 
   useEffect(() => {
     if (isReplayAssetRoute) return;
