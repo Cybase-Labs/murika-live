@@ -30,7 +30,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import MuxPlayer from '@mux/mux-player-react';
 import { io } from 'socket.io-client';
-import { useRouter } from 'next/navigation';
 
 import Header from '@/components/common/navbar';
 import LoginModal from '@/components/auth/LoginModal';
@@ -301,6 +300,14 @@ type StreamWatchResponse = {
     failureReason?: string;
     reason?: string;
   } | null;
+  [key: string]: any;
+};
+
+type StreamSignedUrlResponse = {
+  url?: string;
+  playbackUrl?: string;
+  expiresAt?: string;
+  expiresIn?: number;
   [key: string]: any;
 };
 
@@ -636,6 +643,10 @@ function getStreamWatchAccess(
   }
 
   return apiFetch<StreamWatchResponse>(`/v1/events/streams/${streamId}/watch?${params.toString()}`);
+}
+
+function getSignedStreamPlaybackUrl(streamId: string) {
+  return apiFetch<StreamSignedUrlResponse>(`/v1/events/streams/${streamId}/signed-url`);
 }
 
 function payForLivestream(
@@ -1292,6 +1303,31 @@ function getPlaybackUrl(watchData?: StreamWatchResponse | null) {
   return (
     watchData?.playbackUrl || watchData?.hlsUrl || watchData?.streamUrl || watchData?.url || ''
   );
+}
+
+function getSignedPlaybackUrl(response?: StreamSignedUrlResponse | null) {
+  return response?.url || response?.playbackUrl || '';
+}
+
+function getSignedPlaybackRefreshDelay(response?: StreamSignedUrlResponse | null) {
+  const minimumDelay = 10_000;
+  const fallbackDelay = 45_000;
+
+  if (!response) return fallbackDelay;
+
+  if (typeof response.expiresIn === 'number' && Number.isFinite(response.expiresIn)) {
+    return Math.max(minimumDelay, Math.floor(response.expiresIn * 1000 * 0.75));
+  }
+
+  if (response.expiresAt) {
+    const expiresAtMs = new Date(response.expiresAt).getTime();
+
+    if (Number.isFinite(expiresAtMs)) {
+      return Math.max(minimumDelay, expiresAtMs - Date.now() - 15_000);
+    }
+  }
+
+  return fallbackDelay;
 }
 
 function isStreamLive(watchData?: StreamWatchResponse | null) {
@@ -3118,6 +3154,7 @@ function PlayerScreen({
   streamId,
   currency,
   isReplay = false,
+  onPlaybackError,
 }: {
   event: EventDetails;
   playbackUrl: string;
@@ -3129,6 +3166,7 @@ function PlayerScreen({
   streamId: string;
   currency: string;
   isReplay?: boolean;
+  onPlaybackError?: () => void;
 }) {
   const muxPlaybackId = getMuxPlaybackIdFromUrl(playbackUrl);
   const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
@@ -3158,6 +3196,7 @@ function PlayerScreen({
           muted={false}
           autoPlay={autoplay}
           streamType={isReplay ? 'on-demand' : 'live'}
+          onError={onPlaybackError}
           className="h-full w-full"
           style={{
             width: '100%',
@@ -3184,7 +3223,6 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const { id } = use(params);
   const query = use(searchParams);
   const queryClient = useQueryClient();
-  const router = useRouter();
 
   const isReplayAssetRoute = query?.source === 'asset';
   const isUpcomingRoute = query?.source === 'upcoming';
@@ -3203,9 +3241,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const [viewerCount, setViewerCount] = useState<number | undefined>(undefined);
   const [playbackActive, setPlaybackActive] = useState(false);
   const [activePlaybackUrl, setActivePlaybackUrl] = useState('');
+  const [signedPlaybackUrl, setSignedPlaybackUrl] = useState('');
   const [playbackBlockedMessage, setPlaybackBlockedMessage] = useState('');
   const [playerRenderKey, setPlayerRenderKey] = useState(0);
   const socketRef = useRef<ReturnType<typeof io> | null>(null);
+  const signedPlaybackRefreshTimerRef = useRef<number | null>(null);
+  const signedPlaybackRefreshInFlightRef = useRef(false);
+  const lastSignedPlaybackRefreshAtRef = useRef(0);
 
   const hardStopPlayback = useCallback((message: string) => {
     setPlaybackActive(false);
@@ -3230,22 +3272,59 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setPlaybackBlockedMessage('');
   }, []);
 
-  const refreshAndRedirectToPlayer = useCallback(() => {
-    if (typeof window === 'undefined') return;
-
-    const playerUrl = `${window.location.pathname}${window.location.search}`;
-
-    router.replace(playerUrl);
-    window.setTimeout(() => {
-      window.location.replace(playerUrl);
-    }, 250);
-  }, [router]);
-
   const routeStreamId = id;
   const routeAssetId = routeStreamId;
   const streamId = isReplayAssetRoute ? routeAssetId : query?.streamId || routeStreamId;
   const initialEventId = query?.eventId || '';
   const isAuthenticated = Boolean(authToken);
+
+  const clearSignedPlaybackRefreshTimer = useCallback(() => {
+    if (signedPlaybackRefreshTimerRef.current === null) return;
+
+    window.clearTimeout(signedPlaybackRefreshTimerRef.current);
+    signedPlaybackRefreshTimerRef.current = null;
+  }, []);
+
+  const fetchSignedPlaybackUrl = useCallback(
+    async (reason: 'initial' | 'refresh' | 'player-error' = 'refresh') => {
+      if (isReplayAssetRoute || !streamId || !isAuthenticated) return null;
+      if (signedPlaybackRefreshInFlightRef.current) return null;
+
+      signedPlaybackRefreshInFlightRef.current = true;
+
+      try {
+        const response = await getSignedStreamPlaybackUrl(streamId);
+        const nextUrl = getSignedPlaybackUrl(response);
+
+        if (!nextUrl) return response;
+
+        setSignedPlaybackUrl(nextUrl);
+        keepPlaybackActive(nextUrl);
+
+        logPaymentDebug('signed playback url refreshed', {
+          reason,
+          streamId,
+          expiresAt: response?.expiresAt,
+          expiresIn: response?.expiresIn,
+        });
+
+        return response;
+      } catch (error: any) {
+        logPaymentDebug('signed playback url refresh failed', {
+          reason,
+          streamId,
+          status: error?.status || error?.response?.status,
+          data: error?.data || error?.response?.data,
+          message: error?.message,
+        });
+
+        return null;
+      } finally {
+        signedPlaybackRefreshInFlightRef.current = false;
+      }
+    },
+    [isAuthenticated, isReplayAssetRoute, keepPlaybackActive, streamId]
+  );
 
   const playbackClientIdRef = useRef('');
   const playbackDeviceIdRef = useRef('');
@@ -3418,6 +3497,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const playbackUrl = getPlaybackUrl(watchData);
   const sessionId = getWatchSessionId(watchData);
   const isLive = isStreamLive(watchData);
+  const playerPlaybackUrl = isReplayAssetRoute
+    ? playbackUrl
+    : signedPlaybackUrl || activePlaybackUrl || playbackUrl;
 
   const userHasPaid = isReplayAssetRoute
     ? accessGranted || Boolean(paidWatchData) || watchPaymentHasAccess
@@ -3433,6 +3515,54 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     extractViewerCount(watchData) ??
     extractViewerCount(displayEvent) ??
     (!isReplayAssetRoute && (playbackActive || playbackUrl) ? 1 : undefined);
+
+  useEffect(() => {
+    clearSignedPlaybackRefreshTimer();
+    setSignedPlaybackUrl('');
+
+    if (isReplayAssetRoute || !isAuthenticated || !userHasPaid || !playbackUrl || !isLive) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const refreshSignedUrl = async (reason: 'initial' | 'refresh') => {
+      const response = await fetchSignedPlaybackUrl(reason);
+
+      if (cancelled) return;
+
+      const delay = getSignedPlaybackRefreshDelay(response);
+      signedPlaybackRefreshTimerRef.current = window.setTimeout(() => {
+        void refreshSignedUrl('refresh');
+      }, delay);
+    };
+
+    void refreshSignedUrl('initial');
+
+    return () => {
+      cancelled = true;
+      clearSignedPlaybackRefreshTimer();
+    };
+  }, [
+    clearSignedPlaybackRefreshTimer,
+    fetchSignedPlaybackUrl,
+    isAuthenticated,
+    isLive,
+    isReplayAssetRoute,
+    playbackUrl,
+    userHasPaid,
+  ]);
+
+  const refreshSignedPlaybackAfterPlayerError = useCallback(() => {
+    if (isReplayAssetRoute || !isAuthenticated || !streamId) return;
+
+    const now = Date.now();
+
+    if (now - lastSignedPlaybackRefreshAtRef.current < 5_000) return;
+
+    lastSignedPlaybackRefreshAtRef.current = now;
+    void fetchSignedPlaybackUrl('player-error');
+  }, [fetchSignedPlaybackUrl, isAuthenticated, isReplayAssetRoute, streamId]);
 
   useEffect(() => {
     const initialViewerCount = extractViewerCount(watchData) ?? extractViewerCount(displayEvent);
@@ -3743,6 +3873,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setAccessGranted(true);
     setPaymentStatusLabel('Payment confirmed');
     setPaymentError('');
+    keepPlaybackActive(freshPlaybackUrl);
 
     queryClient.setQueryData(
       [
@@ -3756,14 +3887,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
     toast.success('Payment confirmed. Loading player...');
     setPlayerRenderKey(current => current + 1);
-    refreshAndRedirectToPlayer();
     return true;
   }, [
     displayEvent,
     effectiveStreamId,
     isReplayAssetRoute,
+    keepPlaybackActive,
     queryClient,
-    refreshAndRedirectToPlayer,
     routeAssetId,
   ]);
 
@@ -4112,7 +4242,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   return (
     <PlayerScreen
       event={displayEvent}
-      playbackUrl={playbackUrl}
+      playbackUrl={playerPlaybackUrl}
       autoplay={query?.autoplay === '1'}
       viewerCount={resolvedViewerCount}
       playbackActive={playbackActive}
@@ -4121,6 +4251,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       streamId={effectiveStreamId}
       currency={getCurrency(displayEvent)}
       isReplay={isReplayAssetRoute}
+      onPlaybackError={refreshSignedPlaybackAfterPlayerError}
     />
   );
 }
