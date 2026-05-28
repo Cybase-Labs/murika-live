@@ -30,7 +30,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import MuxPlayer from '@mux/mux-player-react';
 import { io } from 'socket.io-client';
-import { useRouter } from 'next/navigation';
 
 import Header from '@/components/common/navbar';
 import LoginModal from '@/components/auth/LoginModal';
@@ -301,6 +300,14 @@ type StreamWatchResponse = {
     failureReason?: string;
     reason?: string;
   } | null;
+  [key: string]: any;
+};
+
+type StreamSignedUrlResponse = {
+  url?: string;
+  playbackUrl?: string;
+  expiresAt?: string;
+  expiresIn?: number;
   [key: string]: any;
 };
 
@@ -636,6 +643,10 @@ function getStreamWatchAccess(
   }
 
   return apiFetch<StreamWatchResponse>(`/v1/events/streams/${streamId}/watch?${params.toString()}`);
+}
+
+function getSignedStreamPlaybackUrl(streamId: string) {
+  return apiFetch<StreamSignedUrlResponse>(`/v1/events/streams/${streamId}/signed-url`);
 }
 
 function payForLivestream(
@@ -1006,10 +1017,44 @@ function getOrganiserProfileImage(event?: EventDetails | null) {
   );
 }
 
+function getRecordingIdFromWatchData(watchData?: StreamWatchResponse | null) {
+  const data = watchData as any;
+  const values = [
+    data?.recordingId,
+    data?.recording_id,
+    data?.assetId,
+    data?.asset_id,
+    data?.activeAssetId,
+    data?.active_asset_id,
+    data?.muxAssetId,
+    data?.mux_asset_id,
+    Array.isArray(data?.recentAssetIds) ? data.recentAssetIds[0] : undefined,
+    Array.isArray(data?.recent_asset_ids) ? data.recent_asset_ids[0] : undefined,
+    data?.asset?.id,
+    data?.asset?.muxAssetId,
+    data?.asset?.mux_asset_id,
+    data?.livestream?.activeAssetId,
+    data?.livestream?.active_asset_id,
+    Array.isArray(data?.livestream?.recentAssetIds)
+      ? data.livestream.recentAssetIds[0]
+      : undefined,
+    data?.liveStream?.activeAssetId,
+    data?.liveStream?.active_asset_id,
+    Array.isArray(data?.liveStream?.recentAssetIds)
+      ? data.liveStream.recentAssetIds[0]
+      : undefined,
+  ];
+
+  const recordingId = values.find(value => typeof value === 'string' && value.trim());
+
+  return recordingId ? String(recordingId) : '';
+}
+
 function savePaidWatchedStream(item: {
   streamId: string;
   event?: EventDetails | null;
   playbackId?: string;
+  recordingId?: string;
 }) {
   if (typeof window === 'undefined' || !item.streamId || !item.event) return;
 
@@ -1033,6 +1078,8 @@ function savePaidWatchedStream(item: {
             ownerImage: getOrganiserProfileImage(event),
             image: getEventCover(event),
             playbackId: item.playbackId || '',
+            recordingId: item.recordingId || '',
+            assetId: item.recordingId || '',
             watchedAt: new Date().toISOString(),
             startAt: event.startAt || '',
             endAt: event.endAt || '',
@@ -1256,6 +1303,31 @@ function getPlaybackUrl(watchData?: StreamWatchResponse | null) {
   return (
     watchData?.playbackUrl || watchData?.hlsUrl || watchData?.streamUrl || watchData?.url || ''
   );
+}
+
+function getSignedPlaybackUrl(response?: StreamSignedUrlResponse | null) {
+  return response?.url || response?.playbackUrl || '';
+}
+
+function getSignedPlaybackRefreshDelay(response?: StreamSignedUrlResponse | null) {
+  const minimumDelay = 10_000;
+  const fallbackDelay = 45_000;
+
+  if (!response) return fallbackDelay;
+
+  if (typeof response.expiresIn === 'number' && Number.isFinite(response.expiresIn)) {
+    return Math.max(minimumDelay, Math.floor(response.expiresIn * 1000 * 0.75));
+  }
+
+  if (response.expiresAt) {
+    const expiresAtMs = new Date(response.expiresAt).getTime();
+
+    if (Number.isFinite(expiresAtMs)) {
+      return Math.max(minimumDelay, expiresAtMs - Date.now() - 15_000);
+    }
+  }
+
+  return fallbackDelay;
 }
 
 function isStreamLive(watchData?: StreamWatchResponse | null) {
@@ -1537,7 +1609,7 @@ function PaymentGate({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#05050b] text-white">
-      <Header />
+      <Header forceShow />
 
       <img
         src={poster}
@@ -1548,7 +1620,7 @@ function PaymentGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 md:px-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
+      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 pb-10 pt-28 md:px-10 md:pt-32 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -1721,7 +1793,7 @@ function LoginRequiredGate({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#05050b] text-white">
-      <Header />
+      <Header forceShow />
 
       <img
         src={poster}
@@ -1732,7 +1804,7 @@ function LoginRequiredGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 md:px-10">
+      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 pb-10 pt-28 md:px-10 md:pt-32">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -2913,7 +2985,7 @@ function StreamUnavailableHero({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-black text-white">
-      <Header />
+      <Header forceShow />
 
       <img src={poster} alt={title} className="absolute inset-0 h-full w-full object-cover" />
 
@@ -2921,7 +2993,7 @@ function StreamUnavailableHero({
       <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/10" />
       <div className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black via-black/75 to-transparent" />
 
-      <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 py-28 md:px-20 lg:px-28">
+      <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 pb-28 pt-32 md:px-20 lg:px-28">
         <div className="max-w-5xl">
           <h1
             className="max-w-4xl text-xl font-black uppercase leading-[0.86] tracking-tight text-white md:text-3xl lg:text-4xl"
@@ -2990,6 +3062,8 @@ function PlaybackStatusScreen({
 
   return (
     <main className="fixed inset-0 z-[9999] min-h-screen overflow-hidden bg-black text-white">
+      <Header forceShow />
+
       <div className="absolute inset-0">
         <img src={poster} alt={title} className="h-full w-full object-cover object-center" />
       </div>
@@ -3080,6 +3154,7 @@ function PlayerScreen({
   streamId,
   currency,
   isReplay = false,
+  onPlaybackError,
 }: {
   event: EventDetails;
   playbackUrl: string;
@@ -3091,6 +3166,7 @@ function PlayerScreen({
   streamId: string;
   currency: string;
   isReplay?: boolean;
+  onPlaybackError?: () => void;
 }) {
   const muxPlaybackId = getMuxPlaybackIdFromUrl(playbackUrl);
   const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
@@ -3120,6 +3196,7 @@ function PlayerScreen({
           muted={false}
           autoPlay={autoplay}
           streamType={isReplay ? 'on-demand' : 'live'}
+          onError={onPlaybackError}
           className="h-full w-full"
           style={{
             width: '100%',
@@ -3146,7 +3223,6 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const { id } = use(params);
   const query = use(searchParams);
   const queryClient = useQueryClient();
-  const router = useRouter();
 
   const isReplayAssetRoute = query?.source === 'asset';
   const isUpcomingRoute = query?.source === 'upcoming';
@@ -3165,9 +3241,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const [viewerCount, setViewerCount] = useState<number | undefined>(undefined);
   const [playbackActive, setPlaybackActive] = useState(false);
   const [activePlaybackUrl, setActivePlaybackUrl] = useState('');
+  const [signedPlaybackUrl, setSignedPlaybackUrl] = useState('');
   const [playbackBlockedMessage, setPlaybackBlockedMessage] = useState('');
   const [playerRenderKey, setPlayerRenderKey] = useState(0);
   const socketRef = useRef<ReturnType<typeof io> | null>(null);
+  const signedPlaybackRefreshTimerRef = useRef<number | null>(null);
+  const signedPlaybackRefreshInFlightRef = useRef(false);
+  const lastSignedPlaybackRefreshAtRef = useRef(0);
 
   const hardStopPlayback = useCallback((message: string) => {
     setPlaybackActive(false);
@@ -3192,22 +3272,59 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setPlaybackBlockedMessage('');
   }, []);
 
-  const refreshAndRedirectToPlayer = useCallback(() => {
-    if (typeof window === 'undefined') return;
-
-    const playerUrl = `${window.location.pathname}${window.location.search}`;
-
-    router.replace(playerUrl);
-    window.setTimeout(() => {
-      window.location.replace(playerUrl);
-    }, 250);
-  }, [router]);
-
   const routeStreamId = id;
   const routeAssetId = routeStreamId;
   const streamId = isReplayAssetRoute ? routeAssetId : query?.streamId || routeStreamId;
   const initialEventId = query?.eventId || '';
   const isAuthenticated = Boolean(authToken);
+
+  const clearSignedPlaybackRefreshTimer = useCallback(() => {
+    if (signedPlaybackRefreshTimerRef.current === null) return;
+
+    window.clearTimeout(signedPlaybackRefreshTimerRef.current);
+    signedPlaybackRefreshTimerRef.current = null;
+  }, []);
+
+  const fetchSignedPlaybackUrl = useCallback(
+    async (reason: 'initial' | 'refresh' | 'player-error' = 'refresh') => {
+      if (isReplayAssetRoute || !streamId || !isAuthenticated) return null;
+      if (signedPlaybackRefreshInFlightRef.current) return null;
+
+      signedPlaybackRefreshInFlightRef.current = true;
+
+      try {
+        const response = await getSignedStreamPlaybackUrl(streamId);
+        const nextUrl = getSignedPlaybackUrl(response);
+
+        if (!nextUrl) return response;
+
+        setSignedPlaybackUrl(nextUrl);
+        keepPlaybackActive(nextUrl);
+
+        logPaymentDebug('signed playback url refreshed', {
+          reason,
+          streamId,
+          expiresAt: response?.expiresAt,
+          expiresIn: response?.expiresIn,
+        });
+
+        return response;
+      } catch (error: any) {
+        logPaymentDebug('signed playback url refresh failed', {
+          reason,
+          streamId,
+          status: error?.status || error?.response?.status,
+          data: error?.data || error?.response?.data,
+          message: error?.message,
+        });
+
+        return null;
+      } finally {
+        signedPlaybackRefreshInFlightRef.current = false;
+      }
+    },
+    [isAuthenticated, isReplayAssetRoute, keepPlaybackActive, streamId]
+  );
 
   const playbackClientIdRef = useRef('');
   const playbackDeviceIdRef = useRef('');
@@ -3295,7 +3412,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const livestreamInfoQuery = useQuery({
     queryKey: ['livestream-event-info', resolvedEventId],
     queryFn: () => getLivestreamEventInfo(resolvedEventId),
-    enabled: Boolean(resolvedEventId) && isAuthenticated && !isReplayAssetRoute && !isUpcomingRoute,
+    enabled: false,
     retry: false,
     staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -3380,6 +3497,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const playbackUrl = getPlaybackUrl(watchData);
   const sessionId = getWatchSessionId(watchData);
   const isLive = isStreamLive(watchData);
+  const playerPlaybackUrl = isReplayAssetRoute
+    ? playbackUrl
+    : signedPlaybackUrl || activePlaybackUrl || playbackUrl;
 
   const userHasPaid = isReplayAssetRoute
     ? accessGranted || Boolean(paidWatchData) || watchPaymentHasAccess
@@ -3397,6 +3517,54 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     (!isReplayAssetRoute && (playbackActive || playbackUrl) ? 1 : undefined);
 
   useEffect(() => {
+    clearSignedPlaybackRefreshTimer();
+    setSignedPlaybackUrl('');
+
+    if (isReplayAssetRoute || !isAuthenticated || !userHasPaid || !playbackUrl || !isLive) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const refreshSignedUrl = async (reason: 'initial' | 'refresh') => {
+      const response = await fetchSignedPlaybackUrl(reason);
+
+      if (cancelled) return;
+
+      const delay = getSignedPlaybackRefreshDelay(response);
+      signedPlaybackRefreshTimerRef.current = window.setTimeout(() => {
+        void refreshSignedUrl('refresh');
+      }, delay);
+    };
+
+    void refreshSignedUrl('initial');
+
+    return () => {
+      cancelled = true;
+      clearSignedPlaybackRefreshTimer();
+    };
+  }, [
+    clearSignedPlaybackRefreshTimer,
+    fetchSignedPlaybackUrl,
+    isAuthenticated,
+    isLive,
+    isReplayAssetRoute,
+    playbackUrl,
+    userHasPaid,
+  ]);
+
+  const refreshSignedPlaybackAfterPlayerError = useCallback(() => {
+    if (isReplayAssetRoute || !isAuthenticated || !streamId) return;
+
+    const now = Date.now();
+
+    if (now - lastSignedPlaybackRefreshAtRef.current < 5_000) return;
+
+    lastSignedPlaybackRefreshAtRef.current = now;
+    void fetchSignedPlaybackUrl('player-error');
+  }, [fetchSignedPlaybackUrl, isAuthenticated, isReplayAssetRoute, streamId]);
+
+  useEffect(() => {
     const initialViewerCount = extractViewerCount(watchData) ?? extractViewerCount(displayEvent);
 
     if (typeof initialViewerCount === 'number') {
@@ -3411,8 +3579,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       streamId: effectiveStreamId,
       event: displayEvent,
       playbackId: getMuxPlaybackIdFromUrl(playbackUrl),
+      recordingId: getRecordingIdFromWatchData(watchData),
     });
-  }, [displayEvent, effectiveStreamId, isReplayAssetRoute, playbackUrl, userHasPaid]);
+  }, [displayEvent, effectiveStreamId, isReplayAssetRoute, playbackUrl, userHasPaid, watchData]);
 
   useEffect(() => {
     if (isReplayAssetRoute) return;
@@ -3704,6 +3873,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     setAccessGranted(true);
     setPaymentStatusLabel('Payment confirmed');
     setPaymentError('');
+    keepPlaybackActive(freshPlaybackUrl);
 
     queryClient.setQueryData(
       [
@@ -3717,14 +3887,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
     toast.success('Payment confirmed. Loading player...');
     setPlayerRenderKey(current => current + 1);
-    refreshAndRedirectToPlayer();
     return true;
   }, [
     displayEvent,
     effectiveStreamId,
     isReplayAssetRoute,
+    keepPlaybackActive,
     queryClient,
-    refreshAndRedirectToPlayer,
     routeAssetId,
   ]);
 
@@ -4073,7 +4242,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   return (
     <PlayerScreen
       event={displayEvent}
-      playbackUrl={playbackUrl}
+      playbackUrl={playerPlaybackUrl}
       autoplay={query?.autoplay === '1'}
       viewerCount={resolvedViewerCount}
       playbackActive={playbackActive}
@@ -4082,6 +4251,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       streamId={effectiveStreamId}
       currency={getCurrency(displayEvent)}
       isReplay={isReplayAssetRoute}
+      onPlaybackError={refreshSignedPlaybackAfterPlayerError}
     />
   );
 }

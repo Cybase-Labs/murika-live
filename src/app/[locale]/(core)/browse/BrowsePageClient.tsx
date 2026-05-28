@@ -760,7 +760,11 @@ function getPlayerHref(locale: string, item: ShowCard) {
    * - asset.id
    * - asset.muxAssetId
    */
-  if (item.playbackKind === 'replay' || item.badge === 'Replay') {
+  if (
+    item.playbackKind === 'replay' ||
+    item.badge === 'Replay' ||
+    (item.badge === 'Paid and Watched' && (item.recordingId || item.muxAssetId))
+  ) {
     const recordingId = item.recordingId || item.muxAssetId;
 
     if (recordingId) {
@@ -2812,11 +2816,25 @@ function mapPaidWatchedStorageToShowCard(entry: any): ShowCard | null {
 
   if (!streamId || !title) return null;
 
+  const recordingId =
+    entry?.recordingId ||
+    entry?.recording_id ||
+    entry?.assetId ||
+    entry?.asset_id ||
+    entry?.activeAssetId ||
+    entry?.active_asset_id ||
+    entry?.muxAssetId ||
+    entry?.mux_asset_id ||
+    (Array.isArray(entry?.recentAssetIds) ? entry.recentAssetIds[0] : undefined) ||
+    (Array.isArray(entry?.recent_asset_ids) ? entry.recent_asset_ids[0] : undefined);
+
   return {
     id: String(entry?.id || streamId),
     eventId: entry?.eventId || entry?.event_id,
     streamRouteId: streamId,
-    playbackKind: 'event',
+    recordingId,
+    muxAssetId: entry?.muxAssetId || entry?.mux_asset_id,
+    playbackKind: recordingId ? 'replay' : 'event',
     title: String(title),
     artist: entry?.artist || 'Murika Creator',
     ownerImage: entry?.ownerImage || entry?.organiserImage || entry?.artistImage,
@@ -2833,6 +2851,24 @@ function mapPaidWatchedStorageToShowCard(entry: any): ShowCard | null {
         })
       : undefined,
   };
+}
+
+function hasMatchingPlaybackContext(item: ShowCard, candidate: ShowCard) {
+  const itemIds = [item.streamRouteId, item.eventId, item.recordingId, item.muxAssetId, item.id]
+    .filter(Boolean)
+    .map(value => String(value));
+
+  const candidateIds = [
+    candidate.streamRouteId,
+    candidate.eventId,
+    candidate.recordingId,
+    candidate.muxAssetId,
+    candidate.id,
+  ]
+    .filter(Boolean)
+    .map(value => String(value));
+
+  return itemIds.some(itemId => candidateIds.includes(itemId));
 }
 
 export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
@@ -3086,6 +3122,40 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
     return Array.from(unique.values());
   }, [recentLiveList]);
+
+  const enrichedPaidWatchedStreams = useMemo(() => {
+    if (paidWatchedStreams.length === 0) return [];
+
+    const replayCandidates = [...mappedRecentLivestreams, ...mappedAssets];
+
+    return paidWatchedStreams.map(item => {
+      const existingRecordingId = item.recordingId || item.muxAssetId;
+
+      if (existingRecordingId) {
+        return {
+          ...item,
+          recordingId: item.recordingId || existingRecordingId,
+          playbackKind: 'replay' as const,
+        };
+      }
+
+      const match = replayCandidates.find(candidate => hasMatchingPlaybackContext(item, candidate));
+      const recordingId = match?.recordingId || match?.muxAssetId;
+
+      if (!recordingId) return item;
+
+      return {
+        ...item,
+        eventId: item.eventId || match?.eventId,
+        streamRouteId: item.streamRouteId || match?.streamRouteId,
+        recordingId,
+        muxAssetId: item.muxAssetId || match?.muxAssetId,
+        playbackKind: 'replay' as const,
+        image: item.image || match?.image,
+        ownerImage: item.ownerImage || match?.ownerImage,
+      };
+    });
+  }, [mappedAssets, mappedRecentLivestreams, paidWatchedStreams]);
 
   const mappedUpcoming: ShowCard[] = useMemo(() => {
     return upcomingList
@@ -3788,14 +3858,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           )}
         </InlineRail>
 
-        {paidWatchedStreams.length > 0 && (
+        {enrichedPaidWatchedStreams.length > 0 && (
           <InlineRail
             title="Paid and Watched"
             ctaLabel="Watch history"
             ctaOnClick={() => router.push(`/${locale}/watch-history`)}
-            resetKey={`${paidWatchedStreams.length}`}
+            resetKey={`${enrichedPaidWatchedStreams.length}`}
           >
-            {paidWatchedStreams.map((item, index) => (
+            {enrichedPaidWatchedStreams.map((item, index) => (
               <ShowRailCard
                 key={item.id}
                 item={item}

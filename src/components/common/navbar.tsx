@@ -58,7 +58,11 @@ type AccountMenuItem = {
   icon: LucideIcon;
 };
 
-export default function Header() {
+type HeaderProps = {
+  forceShow?: boolean;
+};
+
+export default function Header({ forceShow = false }: HeaderProps) {
   const locale = useLocale();
   const pathname = usePathname();
   const queryClient = useQueryClient();
@@ -503,7 +507,7 @@ export default function Header() {
   const closeDropdown = useCallback(() => setShowDropdown(false), []);
   const closeMobileMenu = useCallback(() => setShowMobileMenu(false), []);
 
-  if (shouldHideSiteChrome) {
+  if (shouldHideSiteChrome && !forceShow) {
     return null;
   }
 
