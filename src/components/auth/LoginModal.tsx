@@ -105,7 +105,7 @@ export default function LoginModal({
             localStorage.setItem('profileType', responseData.profile.user_type);
           }
         }
-
+// Store user email
         if (
           (responseData.user?.email || responseData.email) &&
           typeof window !== 'undefined'
