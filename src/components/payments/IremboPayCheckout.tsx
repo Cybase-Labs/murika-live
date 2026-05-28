@@ -204,6 +204,28 @@ function watchIremboPaySuccess(onSuccess: () => void) {
   };
 }
 
+function closeIremboPayModal() {
+  if (typeof window === 'undefined') return;
+
+  window.setTimeout(() => {
+    try {
+      window.IremboPay?.closeModal?.();
+    } catch {
+      // The provider owns the modal; closing is best-effort after success.
+    }
+
+    const closeButton = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(
+      button => {
+        const label = `${button.getAttribute('aria-label') || ''} ${button.textContent || ''}`;
+
+        return /close|×|x/i.test(label.trim());
+      }
+    );
+
+    closeButton?.click();
+  }, 200);
+}
+
 function findStringValueByKey(source: any, keys: string[], depth = 0): string {
   if (!source || depth > 5) return '';
 
@@ -293,6 +315,7 @@ export async function openIremboPayWidget({
       invoiceNumber,
       response,
     });
+    closeIremboPayModal();
     onSuccess(response);
   };
   stopWatchingSuccess = watchIremboPaySuccess(() =>
