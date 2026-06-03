@@ -228,7 +228,8 @@ export function saveStoredProducts(products: MarketplaceProduct[]) {
 }
 
 export function getAllMarketplaceProducts() {
-  return [...getStoredProducts(), ...DUMMY_PRODUCTS];
+  // , ...DUMMY_PRODUCTS
+  return [...getStoredProducts()];
 }
 
 export function getProductByIdOrSlug(idOrSlug: string) {
