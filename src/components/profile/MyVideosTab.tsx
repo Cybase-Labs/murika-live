@@ -3,6 +3,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -12,7 +13,6 @@ import {
   Loader2,
   Lock,
   Play,
-  Plus,
   Search,
   Trash2,
   UploadCloud,
@@ -66,23 +66,53 @@ function splitTags(value: string) {
     .filter(Boolean);
 }
 
-function getProfileUserId(profile?: any) {
-  return (
-    profile?.userId ||
-    profile?.user_id ||
-    profile?.user?.id ||
-    profile?.ownerId ||
-    profile?.createdBy ||
-    ""
+function uniqueTruthyValues(values: Array<string | null | undefined>) {
+  return Array.from(
+    new Set(
+      values
+        .map((value) => (typeof value === "string" ? value.trim() : ""))
+        .filter(Boolean),
+    ),
   );
 }
 
+function getProfileOwnerIds(profile?: any) {
+  return uniqueTruthyValues([
+    profile?.userId,
+    profile?.user_id,
+    profile?.user?.id,
+    profile?.ownerId,
+    profile?.owner_id,
+    profile?.createdBy,
+    profile?.created_by,
+    profile?.id,
+  ]);
+}
+
+function getVideoOwnerIds(video: any) {
+  return uniqueTruthyValues([
+    video?.userId,
+    video?.user_id,
+    video?.ownerId,
+    video?.owner_id,
+    video?.createdBy,
+    video?.created_by,
+    video?.profileId,
+    video?.profile_id,
+    video?.creatorProfileId,
+    video?.creator_profile_id,
+    video?.profile?.id,
+    video?.user?.id,
+  ]);
+}
+
 function isMyVideo(video: VodVideo, profile?: any) {
-  const userId = getProfileUserId(profile);
+  const profileOwnerIds = getProfileOwnerIds(profile);
+  const videoOwnerIds = getVideoOwnerIds(video);
 
-  if (!userId) return true;
+  if (profileOwnerIds.length === 0 || videoOwnerIds.length === 0) return true;
 
-  return video.userId === userId;
+  return videoOwnerIds.some((ownerId) => profileOwnerIds.includes(ownerId));
 }
 
 function getMuxPlaybackId(video: any) {
@@ -103,7 +133,7 @@ function getMuxPlaybackId(video: any) {
   const playbackIds = Array.isArray(video.playbackIds) ? video.playbackIds : [];
 
   const publicPlayback = playbackIds.find(
-    (item: { id?: string; policy?: string }) => item?.policy === "public"
+    (item: { id?: string; policy?: string }) => item?.policy === "public",
   );
 
   if (publicPlayback?.id) return publicPlayback.id;
@@ -213,7 +243,7 @@ function MuxPreviewVideo({
           videoEl.src = previewUrl;
         }
 
-        await videoEl.play().catch(() => { });
+        await videoEl.play().catch(() => {});
       } catch {
         // Keep poster fallback.
       }
@@ -226,13 +256,13 @@ function MuxPreviewVideo({
 
       try {
         if (hls) hls.destroy();
-      } catch { }
+      } catch {}
 
       try {
         videoEl.pause();
         videoEl.removeAttribute("src");
         videoEl.load();
-      } catch { }
+      } catch {}
     };
   }, [previewUrl, posterOnly, autoPlay]);
 
@@ -316,7 +346,7 @@ function VideoCard({
   return (
     <article className="group overflow-hidden rounded-[28px] border border-[#EAECF0] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
       <div
-        className="relative aspect-video overflow-hidden bg-gray-950"
+        className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
@@ -339,20 +369,20 @@ function VideoCard({
           />
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/75 via-[#111827]/15 to-white/5" />
 
         <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-          <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-black uppercase text-[#f71849]">
+          <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold uppercase text-[#f71849]">
             {video.visibility || "public"}
           </span>
 
           {video.isPaidContent ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-3 py-1 text-xs font-black uppercase text-white backdrop-blur">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/18 px-3 py-1 text-xs font-semibold uppercase text-white ring-1 ring-white/20 backdrop-blur-md">
               <Lock className="h-3 w-3" />
               Paid
             </span>
           ) : (
-            <span className="rounded-full bg-black/70 px-3 py-1 text-xs font-black uppercase text-white backdrop-blur">
+            <span className="rounded-full bg-white/18 px-3 py-1 text-xs font-semibold uppercase text-white ring-1 ring-white/20 backdrop-blur-md">
               Free
             </span>
           )}
@@ -366,52 +396,48 @@ function VideoCard({
             <Play className="h-6 w-6 fill-current" />
           </Link>
         </div>
-
-        <div className="absolute bottom-4 left-4 rounded-full bg-black/70 px-3 py-1.5 text-xs font-black uppercase text-white backdrop-blur">
-          {video.isPaidContent
-            ? formatVodMoney(video.amount, video.currency)
-            : "Free"}
-        </div>
       </div>
 
       <div className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h3 className="line-clamp-1 text-lg font-black text-gray-950">
+            <h3 className="line-clamp-1 text-lg font-semibold text-gray-950">
               {video.title}
             </h3>
 
-            <p className="mt-1 text-xs font-black uppercase tracking-wide text-gray-400">
+            <p className="mt-1 text-xs font-medium uppercase tracking-wide text-gray-400">
               {formatVideoDate(video.createdAt)}
             </p>
           </div>
 
-          <p className="shrink-0 text-right text-sm font-black text-[#f71849]">
+          <p className="shrink-0 text-right text-sm font-semibold text-[#f71849]">
             {video.isPaidContent
               ? formatVodMoney(video.amount, video.currency)
               : "Free"}
           </p>
         </div>
 
-        <p className="mt-3 line-clamp-2 text-sm font-medium leading-6 text-gray-500">
+        <p className="mt-3 line-clamp-2 text-sm font-normal leading-6 text-gray-500">
           {video.description}
         </p>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          {video.tags?.slice(0, 3).map((tag) => (
-            <span
-              key={tag}
-              className="rounded-full bg-[#fff0f4] px-3 py-1 text-xs font-black text-[#f71849]"
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
+        {video.tags?.length ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {video.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full bg-[#fff0f4] px-3 py-1 text-xs font-medium text-[#f71849]"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         <div className="mt-5 grid grid-cols-[1fr_auto_auto] gap-2">
           <Link
             href={`/${locale}/browse/videos/${video.id}`}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 px-4 py-3 text-sm font-black text-gray-800 transition hover:bg-gray-50"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 px-4 py-3 text-sm font-medium text-gray-800 transition hover:bg-gray-50"
           >
             <Eye className="h-4 w-4" />
             View
@@ -443,6 +469,7 @@ function VideoCard({
 export default function MyVideosTab({ locale, profile }: Props) {
   const queryClient = useQueryClient();
 
+  const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingVideo, setEditingVideo] = useState<VodVideo | null>(null);
@@ -454,6 +481,31 @@ export default function MyVideosTab({ locale, profile }: Props) {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatusText, setUploadStatusText] = useState("");
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!showModal) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isUploadingVideo) {
+        closeModal();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showModal, isUploadingVideo]);
 
   const videosQuery = useQuery({
     queryKey: ["vod-videos"],
@@ -484,7 +536,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
   const freeCount = myVideos.length - paidCount;
   const totalValue = myVideos.reduce(
     (sum, video) => sum + Number(video.amount || 0),
-    0
+    0,
   );
 
   useEffect(() => {
@@ -576,7 +628,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
     }
 
     throw new Error(
-      "Video is still processing. Please try refreshing your videos in a few minutes."
+      "Video is still processing. Please try refreshing your videos in a few minutes.",
     );
   };
 
@@ -606,7 +658,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
       await uploadVideoFileToMux(
         directUpload.uploadUrl,
         selectedFile,
-        setUploadProgress
+        setUploadProgress,
       );
 
       setUploadStatusText("Processing video on Mux...");
@@ -630,8 +682,8 @@ export default function MyVideosTab({ locale, profile }: Props) {
     } catch (error: any) {
       alert(
         error?.response?.data?.message ||
-        error?.message ||
-        "Failed to upload video."
+          error?.message ||
+          "Failed to upload video.",
       );
     } finally {
       setIsUploadingVideo(false);
@@ -673,6 +725,413 @@ export default function MyVideosTab({ locale, profile }: Props) {
 
   const isSaving = updateMutation.isPending || isUploadingVideo;
 
+  const labelClass = "text-[13px] font-medium text-slate-700";
+  const inputClass =
+    "mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#f71849] focus:ring-4 focus:ring-[#f71849]/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
+  const textareaClass =
+    "mt-2 min-h-[118px] w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-normal leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#f71849] focus:ring-4 focus:ring-[#f71849]/10";
+
+  const modal = showModal ? (
+    <div
+      className="fixed inset-0 flex overflow-y-auto bg-slate-950/70 px-4 py-4 backdrop-blur-md sm:py-6"
+      style={{ zIndex: 2147483647 }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="video-modal-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isUploadingVideo) {
+          closeModal();
+        }
+      }}
+    >
+      <div className="flex min-h-full w-full items-center justify-center">
+        <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_30px_120px_rgba(15,23,42,0.45)] ring-1 ring-white/20">
+          <div className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#fff1f5] px-3 py-1 text-xs font-medium text-[#f71849]">
+                  <Film className="h-3.5 w-3.5" />
+                  Video
+                </div>
+
+                <h3
+                  id="video-modal-title"
+                  className="mt-3 text-xl font-semibold tracking-tight text-slate-950"
+                >
+                  {editingVideo ? "Edit video" : "Upload a video"}
+                </h3>
+
+                <p className="mt-1 max-w-2xl text-sm font-normal leading-6 text-slate-500">
+                  Add the video file, description, visibility and price. The
+                  preview updates as you type.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={isUploadingVideo}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="Close video form"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/60 px-5 py-5 sm:px-6">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+                <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                  <div className="space-y-5">
+                    {!editingVideo && (
+                      <div>
+                        <label className={labelClass}>Video file</label>
+
+                        <div className="mt-2 overflow-hidden rounded-[20px] border border-dashed border-slate-300 bg-slate-50 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]">
+                          {selectedFile ? (
+                            <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]">
+                              <LocalVideoPreview
+                                file={selectedFile}
+                                className="h-full w-full object-cover opacity-90"
+                              />
+
+                              <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/72 via-[#111827]/10 to-white/5" />
+
+                              <div className="absolute bottom-4 left-4 right-4">
+                                <p className="line-clamp-1 text-sm font-medium text-white">
+                                  {selectedFile.name}
+                                </p>
+                                <p className="mt-1 text-xs font-normal text-white/70">
+                                  Local preview before upload
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="px-5 py-9 text-center">
+                              <input
+                                id="vod-file-upload"
+                                type="file"
+                                accept="video/*"
+                                className="hidden"
+                                onChange={(event) =>
+                                  setSelectedFile(event.target.files?.[0] || null)
+                                }
+                              />
+
+                              <label
+                                htmlFor="vod-file-upload"
+                                className="mx-auto flex max-w-md cursor-pointer flex-col items-center justify-center"
+                              >
+                                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#f71849] shadow-sm ring-1 ring-slate-200">
+                                  <UploadCloud className="h-7 w-7" />
+                                </span>
+
+                                <span className="mt-3 text-sm font-medium text-slate-950">
+                                  Select video file
+                                </span>
+
+                                <span className="mt-1 text-xs font-normal leading-5 text-slate-500">
+                                  MP4, MOV or another supported video format.
+                                </span>
+                              </label>
+                            </div>
+                          )}
+                        </div>
+
+                        {selectedFile && !isUploadingVideo && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <label
+                              htmlFor="vod-file-upload-replace"
+                              className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                            >
+                              Replace video
+                            </label>
+
+                            <input
+                              id="vod-file-upload-replace"
+                              type="file"
+                              accept="video/*"
+                              className="hidden"
+                              onChange={(event) =>
+                                setSelectedFile(event.target.files?.[0] || null)
+                              }
+                            />
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedFile(null)}
+                              className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100"
+                            >
+                              Remove file
+                            </button>
+                          </div>
+                        )}
+
+                        {isUploadingVideo && (
+                          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <div className="h-2 overflow-hidden rounded-full bg-white">
+                              <div
+                                className="h-full rounded-full bg-[#f71849] transition-all"
+                                style={{ width: `${uploadProgress}%` }}
+                              />
+                            </div>
+
+                            <p className="mt-2 text-xs font-normal text-slate-500">
+                              {uploadStatusText || "Uploading..."}{" "}
+                              {uploadProgress}%
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block sm:col-span-2">
+                        <span className={labelClass}>Title</span>
+                        <input
+                          value={form.title}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              title: event.target.value,
+                            }))
+                          }
+                          placeholder="Mastering photography"
+                          className={inputClass}
+                        />
+                      </label>
+
+                      <label className="block sm:col-span-2">
+                        <span className={labelClass}>Description</span>
+                        <textarea
+                          value={form.description}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              description: event.target.value,
+                            }))
+                          }
+                          placeholder="Describe what viewers will learn or watch."
+                          className={textareaClass}
+                        />
+                      </label>
+
+                      <label className="block">
+                        <span className={labelClass}>Visibility</span>
+                        <select
+                          value={form.visibility}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              visibility: event.target.value as VodVisibility,
+                            }))
+                          }
+                          className={inputClass}
+                        >
+                          <option value="public">Public</option>
+                          <option value="unlisted">Unlisted</option>
+                          <option value="private">Private</option>
+                        </select>
+                      </label>
+
+                      <label className="block">
+                        <span className={labelClass}>Currency</span>
+                        <select
+                          value={form.currency}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              currency: event.target.value as VodCurrency,
+                            }))
+                          }
+                          className={inputClass}
+                        >
+                          <option value="RWF">RWF</option>
+                          <option value="USD">USD</option>
+                        </select>
+                      </label>
+
+                      <label className="block">
+                        <span className={labelClass}>Amount</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={form.amount}
+                          disabled={!form.isPaidContent}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              amount: event.target.value,
+                            }))
+                          }
+                          className={inputClass}
+                        />
+                      </label>
+
+                      <label className="block">
+                        <span className={labelClass}>Tags</span>
+                        <input
+                          value={form.tags}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              tags: event.target.value,
+                            }))
+                          }
+                          placeholder="photography, masterclass"
+                          className={inputClass}
+                        />
+                      </label>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:bg-slate-100/70">
+                      <div>
+                        <p className="text-sm font-medium text-slate-950">
+                          Paid content
+                        </p>
+                        <p className="mt-1 text-xs font-normal text-slate-500">
+                          Turn this on when viewers must pay before watching.
+                        </p>
+                      </div>
+
+                      <span
+                        className={[
+                          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition",
+                          form.isPaidContent ? "bg-[#f71849]" : "bg-slate-300",
+                        ].join(" ")}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.isPaidContent}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              isPaidContent: event.target.checked,
+                              amount: event.target.checked ? prev.amount : "0",
+                            }))
+                          }
+                          className="peer sr-only"
+                        />
+                        <span
+                          className={[
+                            "absolute left-1 h-5 w-5 rounded-full bg-white shadow transition",
+                            form.isPaidContent
+                              ? "translate-x-5"
+                              : "translate-x-0",
+                          ].join(" ")}
+                        />
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <aside className="lg:sticky lg:top-0 lg:self-start">
+                  <div className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <p className="text-sm font-medium text-slate-950">
+                        Live preview
+                      </p>
+                      <p className="mt-1 text-xs font-normal text-slate-500">
+                        This is how the video card will look.
+                      </p>
+                    </div>
+
+                    <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]">
+                      <div className="absolute -left-10 -top-10 h-36 w-36 rounded-full bg-white/15 blur-2xl" />
+                      <div className="absolute -bottom-14 right-0 h-44 w-44 rounded-full bg-[#fed41e]/20 blur-3xl" />
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.18),transparent_30%),linear-gradient(135deg,rgba(59,66,78,0.76),rgba(88,40,152,0.66),rgba(247,24,73,0.58))]" />
+
+                      {editingVideo ? (
+                        <MuxPreviewVideo
+                          video={editingVideo}
+                          className="relative h-full w-full object-cover opacity-85 mix-blend-overlay"
+                        />
+                      ) : selectedFile ? (
+                        <LocalVideoPreview
+                          file={selectedFile}
+                          className="relative h-full w-full object-cover opacity-85 mix-blend-overlay"
+                        />
+                      ) : (
+                        <div className="relative flex h-full flex-col items-center justify-center px-6 text-center text-white">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white/18 shadow-[0_18px_50px_rgba(0,0,0,0.18)] ring-1 ring-white/25 backdrop-blur-md">
+                            <Film className="h-8 w-8 text-white/85" />
+                          </div>
+                          <p className="mt-4 text-sm font-medium text-white/90">
+                            Video preview
+                          </p>
+                          <p className="mt-1 max-w-[240px] text-xs font-normal leading-5 text-white/65">
+                            Choose a file to see the preview here.
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/72 via-[#111827]/18 to-white/5" />
+
+                      <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-medium capitalize text-[#f71849] shadow-sm backdrop-blur">
+                        {form.visibility}
+                      </span>
+
+                      <span className="absolute bottom-4 left-4 rounded-full bg-white/18 px-3 py-1 text-xs font-medium text-white shadow-sm ring-1 ring-white/20 backdrop-blur-md">
+                        {form.isPaidContent
+                          ? formatVodMoney(Number(form.amount || 0), form.currency)
+                          : "Free"}
+                      </span>
+                    </div>
+
+                    <div className="p-4">
+                      <h4 className="line-clamp-2 text-lg font-semibold leading-6 text-slate-950">
+                        {form.title || "Video title"}
+                      </h4>
+
+                      <p className="mt-2 line-clamp-3 text-sm font-normal leading-6 text-slate-500">
+                        {form.description ||
+                          "Your video description will appear here."}
+                      </p>
+
+                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <span className="text-sm font-medium text-slate-500">
+                          Price
+                        </span>
+                        <span className="text-base font-semibold text-[#f71849]">
+                          {form.isPaidContent
+                            ? formatVodMoney(Number(form.amount || 0), form.currency)
+                            : "Free"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-4 sm:px-6">
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={isUploadingVideo}
+                  className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f71849] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {editingVideo ? "Save changes" : "Publish video"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <section className="space-y-6">
       <button
@@ -681,35 +1140,40 @@ export default function MyVideosTab({ locale, profile }: Props) {
         data-add-video-button="true"
         onClick={openCreateModal}
       />
+
       <div className="grid gap-4 md:grid-cols-4">
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
-          <p className="text-xs font-black uppercase tracking-wide text-gray-400">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
             Videos
           </p>
-          <p className="mt-2 text-3xl font-black text-gray-950">
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
             {myVideos.length}
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
-          <p className="text-xs font-black uppercase tracking-wide text-gray-400">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
             Paid
           </p>
-          <p className="mt-2 text-3xl font-black text-gray-950">{paidCount}</p>
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {paidCount}
+          </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
-          <p className="text-xs font-black uppercase tracking-wide text-gray-400">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
             Free
           </p>
-          <p className="mt-2 text-3xl font-black text-gray-950">{freeCount}</p>
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {freeCount}
+          </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
-          <p className="text-xs font-black uppercase tracking-wide text-gray-400">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
             Listed value
           </p>
-          <p className="mt-2 text-xl font-black text-gray-950">
+          <p className="mt-2 text-xl font-semibold text-gray-950">
             {formatVodMoney(totalValue)}
           </p>
         </div>
@@ -723,7 +1187,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search your videos..."
-            className="h-12 w-full rounded-2xl border border-[#EAECF0] bg-white pl-12 pr-4 text-sm font-bold text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#f71849] focus:ring-4 focus:ring-[#f71849]/10"
+            className="h-12 w-full rounded-2xl border border-[#EAECF0] bg-white pl-12 pr-4 text-sm font-normal text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#f71849] focus:ring-4 focus:ring-[#f71849]/10"
           />
         </div>
       </div>
@@ -743,22 +1207,13 @@ export default function MyVideosTab({ locale, profile }: Props) {
             <Film className="h-10 w-10 text-[#f71849]" />
           </div>
 
-          <h3 className="mt-5 text-2xl font-black uppercase text-gray-950">
+          <h3 className="mt-5 text-2xl font-semibold text-gray-950">
             No videos yet
           </h3>
 
-          <p className="mx-auto mt-2 max-w-xl text-sm font-medium text-gray-500">
-            Upload your first on-demand video and publish it to Browse.
+          <p className="mx-auto mt-2 max-w-xl text-sm font-normal text-gray-500">
+            Use the Add Video button above to upload your first on-demand video.
           </p>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-[#f71849] px-6 py-3 text-sm font-black text-white"
-          >
-            <Plus className="h-4 w-4" />
-            Add first video
-          </button>
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -774,399 +1229,59 @@ export default function MyVideosTab({ locale, profile }: Props) {
         </div>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 z-[1600] flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-[2rem] bg-white shadow-2xl">
-            <div className="sticky top-0 z-20 flex items-center justify-between border-b border-gray-100 bg-white/95 px-6 py-5 backdrop-blur">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.2em] text-[#f71849]">
-                  Video on demand
-                </p>
+      {mounted && modal ? createPortal(modal, document.body) : null}
 
-                <h3 className="mt-1 text-2xl font-black uppercase text-gray-950">
-                  {editingVideo ? "Edit video" : "Upload video"}
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeModal}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-700 transition hover:bg-gray-200"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="grid gap-0 lg:grid-cols-[1fr_380px]"
+      {deleteTarget && mounted
+        ? createPortal(
+            <div
+              className="fixed inset-0 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
+              style={{ zIndex: 2147483647 }}
             >
-              <div className="space-y-6 p-6 md:p-8">
-                {!editingVideo && (
-                  <label className="block">
-                    <span className="text-sm font-black text-gray-700">
-                      Video file
-                    </span>
-
-                    <div className="mt-2 overflow-hidden rounded-[2rem] border-2 border-dashed border-gray-200 bg-gray-50">
-                      {selectedFile ? (
-                        <div className="relative aspect-video bg-black">
-                          <LocalVideoPreview
-                            file={selectedFile}
-                            className="h-full w-full object-cover"
-                          />
-
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/10" />
-
-                          <div className="absolute bottom-4 left-4 right-4">
-                            <p className="line-clamp-1 text-sm font-black text-white">
-                              {selectedFile.name}
-                            </p>
-
-                            <p className="mt-1 text-xs font-semibold text-white/60">
-                              Local preview before uploading to Mux
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-8 text-center transition hover:bg-[#fff0f4]">
-                          <input
-                            id="vod-file-upload"
-                            type="file"
-                            accept="video/*"
-                            className="hidden"
-                            onChange={(event) =>
-                              setSelectedFile(event.target.files?.[0] || null)
-                            }
-                          />
-
-                          <label
-                            htmlFor="vod-file-upload"
-                            className="mx-auto flex max-w-md cursor-pointer flex-col items-center justify-center"
-                          >
-                            <UploadCloud className="h-12 w-12 text-[#f71849]" />
-
-                            <p className="mt-3 text-sm font-black text-gray-800">
-                              Choose video file
-                            </p>
-
-                            <p className="mt-1 text-xs font-semibold text-gray-400">
-                              Uploads directly to Mux using the backend direct
-                              upload URL
-                            </p>
-                          </label>
-                        </div>
-                      )}
-                    </div>
-
-                    {selectedFile && !isUploadingVideo && (
-                      <div className="mt-3 flex flex-wrap gap-3">
-                        <label
-                          htmlFor="vod-file-upload-replace"
-                          className="inline-flex cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-2 text-xs font-black text-gray-700 transition hover:bg-gray-50"
-                        >
-                          Replace video
-                        </label>
-
-                        <input
-                          id="vod-file-upload-replace"
-                          type="file"
-                          accept="video/*"
-                          className="hidden"
-                          onChange={(event) =>
-                            setSelectedFile(event.target.files?.[0] || null)
-                          }
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedFile(null)}
-                          className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-black text-red-600 transition hover:bg-red-100"
-                        >
-                          Remove selected file
-                        </button>
-                      </div>
-                    )}
-
-                    {isUploadingVideo && (
-                      <div className="mt-4">
-                        <div className="h-3 overflow-hidden rounded-full bg-gray-100">
-                          <div
-                            className="h-full rounded-full bg-[#f71849] transition-all"
-                            style={{ width: `${uploadProgress}%` }}
-                          />
-                        </div>
-
-                        <p className="mt-2 text-xs font-black uppercase tracking-wide text-gray-400">
-                          {uploadStatusText || "Uploading"} · {uploadProgress}%
-                        </p>
-                      </div>
-                    )}
-                  </label>
-                )}
-
-                <label className="block">
-                  <span className="text-sm font-black text-gray-700">
-                    Title
-                  </span>
-
-                  <input
-                    value={form.title}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, title: event.target.value }))
-                    }
-                    placeholder="Mastering photography"
-                    className="mt-2 h-12 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm font-bold outline-none focus:border-[#f71849] focus:bg-white focus:ring-4 focus:ring-[#f71849]/10"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="text-sm font-black text-gray-700">
-                    Description
-                  </span>
-
-                  <textarea
-                    value={form.description}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        description: event.target.value,
-                      }))
-                    }
-                    rows={5}
-                    placeholder="Describe what viewers will learn or watch."
-                    className="mt-2 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold outline-none focus:border-[#f71849] focus:bg-white focus:ring-4 focus:ring-[#f71849]/10"
-                  />
-                </label>
-
-                <div className="grid gap-5 md:grid-cols-3">
-                  <label className="block">
-                    <span className="text-sm font-black text-gray-700">
-                      Visibility
-                    </span>
-
-                    <select
-                      value={form.visibility}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          visibility: event.target.value as VodVisibility,
-                        }))
-                      }
-                      className="mt-2 h-12 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm font-bold outline-none focus:border-[#f71849]"
-                    >
-                      <option value="public">Public</option>
-                      <option value="unlisted">Unlisted</option>
-                      <option value="private">Private</option>
-                    </select>
-                  </label>
-
-                  <label className="block">
-                    <span className="text-sm font-black text-gray-700">
-                      Currency
-                    </span>
-
-                    <select
-                      value={form.currency}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          currency: event.target.value as VodCurrency,
-                        }))
-                      }
-                      className="mt-2 h-12 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm font-bold outline-none focus:border-[#f71849]"
-                    >
-                      <option value="RWF">RWF</option>
-                      <option value="USD">USD</option>
-                    </select>
-                  </label>
-
-                  <label className="block">
-                    <span className="text-sm font-black text-gray-700">
-                      Amount
-                    </span>
-
-                    <input
-                      type="number"
-                      value={form.amount}
-                      disabled={!form.isPaidContent}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          amount: event.target.value,
-                        }))
-                      }
-                      className="mt-2 h-12 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm font-bold outline-none focus:border-[#f71849] disabled:opacity-50"
-                    />
-                  </label>
+              <div className="w-full max-w-md rounded-[2rem] bg-white p-6 text-center shadow-2xl">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
+                  <AlertTriangle className="h-8 w-8" />
                 </div>
 
-                <label className="flex items-center justify-between rounded-2xl border border-gray-200 bg-gray-50 p-4">
-                  <div>
-                    <p className="text-sm font-black text-gray-800">
-                      Paid content
-                    </p>
-                    <p className="text-xs font-medium text-gray-400">
-                      Turn this on to require payment before watching.
-                    </p>
-                  </div>
+                <h3 className="mt-5 text-2xl font-semibold text-gray-950">
+                  Delete video?
+                </h3>
 
-                  <input
-                    type="checkbox"
-                    checked={form.isPaidContent}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        isPaidContent: event.target.checked,
-                        amount: event.target.checked ? prev.amount : "0",
-                      }))
-                    }
-                    className="h-5 w-5 accent-[#f71849]"
-                  />
-                </label>
+                <p className="mt-2 text-sm font-normal leading-6 text-gray-500">
+                  This will delete{" "}
+                  <span className="font-medium text-gray-900">
+                    {deleteTarget.title}
+                  </span>{" "}
+                  and its Mux asset.
+                </p>
 
-                <label className="block">
-                  <span className="text-sm font-black text-gray-700">
-                    Tags
-                  </span>
-
-                  <input
-                    value={form.tags}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, tags: event.target.value }))
-                    }
-                    placeholder="photography, masterclass, creative"
-                    className="mt-2 h-12 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm font-bold outline-none focus:border-[#f71849]"
-                  />
-                </label>
-              </div>
-
-              <aside className="border-t border-gray-100 bg-[#f8f7f4] p-6 md:p-8 lg:border-l lg:border-t-0">
-                <div className="sticky top-24">
-                  <p className="text-xs font-black uppercase tracking-[0.2em] text-[#f71849]">
-                    Preview
-                  </p>
-
-                  <div className="mt-4 overflow-hidden rounded-[2rem] bg-white shadow-sm">
-                    <div className="relative aspect-video bg-gray-950">
-                      {editingVideo ? (
-                        <MuxPreviewVideo
-                          video={editingVideo}
-                          className="h-full w-full object-cover opacity-90"
-                        />
-                      ) : selectedFile ? (
-                        <LocalVideoPreview
-                          file={selectedFile}
-                          className="h-full w-full object-cover opacity-90"
-                        />
-                      ) : (
-                        <div className="flex h-full flex-col items-center justify-center text-white">
-                          <Film className="h-14 w-14 text-white/40" />
-                          <p className="mt-3 text-sm font-black text-white/60">
-                            Video preview
-                          </p>
-                        </div>
-                      )}
-
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-
-                      <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-xs font-black uppercase text-[#f71849]">
-                        {form.visibility}
-                      </span>
-
-                      <span className="absolute bottom-4 left-4 rounded-full bg-black/70 px-3 py-1 text-xs font-black uppercase text-white">
-                        {form.isPaidContent
-                          ? formatVodMoney(Number(form.amount || 0), form.currency)
-                          : "Free"}
-                      </span>
-                    </div>
-
-                    <div className="p-5">
-                      <h4 className="line-clamp-2 text-lg font-black text-gray-950">
-                        {form.title || "Video title"}
-                      </h4>
-
-                      <p className="mt-2 line-clamp-3 text-sm font-medium leading-6 text-gray-500">
-                        {form.description ||
-                          "Your video description will appear here."}
-                      </p>
-
-                      <p className="mt-4 text-lg font-black text-[#f71849]">
-                        {form.isPaidContent
-                          ? formatVodMoney(Number(form.amount || 0), form.currency)
-                          : "Free"}
-                      </p>
-                    </div>
-                  </div>
-
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-4 text-sm font-black text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742] disabled:cursor-not-allowed disabled:opacity-50"
+                    type="button"
+                    onClick={() => setDeleteTarget(null)}
+                    className="rounded-full border border-gray-200 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
                   >
-                    {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {editingVideo ? "Save changes" : "Publish video"}
+                    Keep it
                   </button>
 
                   <button
                     type="button"
-                    onClick={closeModal}
-                    className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-gray-200 bg-white px-5 py-4 text-sm font-black text-gray-700 hover:bg-gray-50"
+                    disabled={deleteMutation.isPending || deleteCountdown > 0}
+                    onClick={() => deleteMutation.mutate(deleteTarget.id)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Cancel
+                    {deleteMutation.isPending && (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )}
+                    {deleteCountdown > 0
+                      ? `Delete in ${deleteCountdown}s`
+                      : "Delete"}
                   </button>
                 </div>
-              </aside>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {deleteTarget && (
-        <div className="fixed inset-0 z-[1700] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-[2rem] bg-white p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
-              <AlertTriangle className="h-8 w-8" />
-            </div>
-
-            <h3 className="mt-5 text-2xl font-black text-gray-950">
-              Delete video?
-            </h3>
-
-            <p className="mt-2 text-sm font-medium leading-6 text-gray-500">
-              This will delete{" "}
-              <span className="font-black text-gray-900">
-                {deleteTarget.title}
-              </span>{" "}
-              and its Mux asset.
-            </p>
-
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-full border border-gray-200 px-5 py-3 text-sm font-black text-gray-700 hover:bg-gray-50"
-              >
-                Keep it
-              </button>
-
-              <button
-                type="button"
-                disabled={deleteMutation.isPending || deleteCountdown > 0}
-                onClick={() => deleteMutation.mutate(deleteTarget.id)}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-black text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {deleteMutation.isPending && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-                {deleteCountdown > 0
-                  ? `Delete in ${deleteCountdown}s`
-                  : "Delete"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </section>
   );
 }
