@@ -243,7 +243,7 @@ function MuxPreviewVideo({
           videoEl.src = previewUrl;
         }
 
-        await videoEl.play().catch(() => { });
+        await videoEl.play().catch(() => {});
       } catch {
         // Keep poster fallback.
       }
@@ -256,13 +256,13 @@ function MuxPreviewVideo({
 
       try {
         if (hls) hls.destroy();
-      } catch { }
+      } catch {}
 
       try {
         videoEl.pause();
         videoEl.removeAttribute("src");
         videoEl.load();
-      } catch { }
+      } catch {}
     };
   }, [previewUrl, posterOnly, autoPlay]);
 
@@ -346,7 +346,7 @@ function VideoCard({
   return (
     <article className="group overflow-hidden rounded-[28px] border border-[#EAECF0] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
       <div
-        className="relative aspect-video overflow-hidden bg-gray-950"
+        className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
@@ -369,7 +369,7 @@ function VideoCard({
           />
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/20" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/75 via-[#111827]/15 to-white/5" />
 
         <div className="absolute left-4 top-4 flex flex-wrap gap-2">
           <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold uppercase text-[#f71849]">
@@ -377,12 +377,12 @@ function VideoCard({
           </span>
 
           {video.isPaidContent ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-3 py-1 text-xs font-semibold uppercase text-white backdrop-blur">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/18 px-3 py-1 text-xs font-semibold uppercase text-white ring-1 ring-white/20 backdrop-blur-md">
               <Lock className="h-3 w-3" />
               Paid
             </span>
           ) : (
-            <span className="rounded-full bg-black/70 px-3 py-1 text-xs font-semibold uppercase text-white backdrop-blur">
+            <span className="rounded-full bg-white/18 px-3 py-1 text-xs font-semibold uppercase text-white ring-1 ring-white/20 backdrop-blur-md">
               Free
             </span>
           )}
@@ -437,7 +437,7 @@ function VideoCard({
         <div className="mt-5 grid grid-cols-[1fr_auto_auto] gap-2">
           <Link
             href={`/${locale}/browse/videos/${video.id}`}
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-800 transition hover:bg-gray-50"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-gray-200 px-4 py-3 text-sm font-medium text-gray-800 transition hover:bg-gray-50"
           >
             <Eye className="h-4 w-4" />
             View
@@ -486,6 +486,27 @@ export default function MyVideosTab({ locale, profile }: Props) {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (!showModal) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isUploadingVideo) {
+        closeModal();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showModal, isUploadingVideo]);
+
   const videosQuery = useQuery({
     queryKey: ["vod-videos"],
     queryFn: listVodVideos,
@@ -517,27 +538,6 @@ export default function MyVideosTab({ locale, profile }: Props) {
     (sum, video) => sum + Number(video.amount || 0),
     0,
   );
-
-  useEffect(() => {
-    if (!showModal) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isUploadingVideo) {
-        closeModal();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showModal, isUploadingVideo]);
 
   useEffect(() => {
     if (!deleteTarget) return;
@@ -605,8 +605,6 @@ export default function MyVideosTab({ locale, profile }: Props) {
   };
 
   const closeModal = () => {
-    if (isUploadingVideo) return;
-
     setShowModal(false);
     setEditingVideo(null);
     setForm(emptyForm);
@@ -653,20 +651,20 @@ export default function MyVideosTab({ locale, profile }: Props) {
     setIsUploadingVideo(true);
 
     try {
-      setUploadStatusText("Creating upload link...");
+      setUploadStatusText("Creating direct upload link...");
       const directUpload = await createVodDirectUpload();
 
-      setUploadStatusText("Uploading video...");
+      setUploadStatusText("Uploading to Mux...");
       await uploadVideoFileToMux(
         directUpload.uploadUrl,
         selectedFile,
         setUploadProgress,
       );
 
-      setUploadStatusText("Processing video...");
+      setUploadStatusText("Processing video on Mux...");
       const status = await pollUploadUntilReady(directUpload.uploadId);
 
-      setUploadStatusText("Saving video...");
+      setUploadStatusText("Saving video metadata...");
       await createVodMetadata({
         muxUploadId: directUpload.uploadId,
         muxAssetId: status.muxAssetId,
@@ -684,8 +682,8 @@ export default function MyVideosTab({ locale, profile }: Props) {
     } catch (error: any) {
       alert(
         error?.response?.data?.message ||
-        error?.message ||
-        "Failed to upload video.",
+          error?.message ||
+          "Failed to upload video.",
       );
     } finally {
       setIsUploadingVideo(false);
@@ -735,7 +733,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
 
   const modal = showModal ? (
     <div
-      className="fixed inset-0 flex overflow-y-auto bg-black/70 px-4 py-4 backdrop-blur-md sm:py-6"
+      className="fixed inset-0 flex overflow-y-auto bg-slate-950/70 px-4 py-4 backdrop-blur-md sm:py-6"
       style={{ zIndex: 2147483647 }}
       role="dialog"
       aria-modal="true"
@@ -747,7 +745,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
       }}
     >
       <div className="flex min-h-full w-full items-center justify-center">
-        <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_30px_120px_rgba(0,0,0,0.45)] ring-1 ring-white/20">
+        <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_30px_120px_rgba(15,23,42,0.45)] ring-1 ring-white/20">
           <div className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -764,7 +762,8 @@ export default function MyVideosTab({ locale, profile }: Props) {
                 </h3>
 
                 <p className="mt-1 max-w-2xl text-sm font-normal leading-6 text-slate-500">
-                  Add the video file, description, visibility and price. The preview updates as you type.
+                  Add the video file, description, visibility and price. The
+                  preview updates as you type.
                 </p>
               </div>
 
@@ -791,13 +790,13 @@ export default function MyVideosTab({ locale, profile }: Props) {
 
                         <div className="mt-2 overflow-hidden rounded-[20px] border border-dashed border-slate-300 bg-slate-50 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]">
                           {selectedFile ? (
-                            <div className="relative aspect-video bg-black">
+                            <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]">
                               <LocalVideoPreview
                                 file={selectedFile}
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover opacity-90"
                               />
 
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/72 via-[#111827]/10 to-white/5" />
 
                               <div className="absolute bottom-4 left-4 right-4">
                                 <p className="line-clamp-1 text-sm font-medium text-white">
@@ -879,7 +878,8 @@ export default function MyVideosTab({ locale, profile }: Props) {
                             </div>
 
                             <p className="mt-2 text-xs font-normal text-slate-500">
-                              {uploadStatusText || "Uploading..."} {uploadProgress}%
+                              {uploadStatusText || "Uploading..."}{" "}
+                              {uploadProgress}%
                             </p>
                           </div>
                         )}
@@ -892,7 +892,10 @@ export default function MyVideosTab({ locale, profile }: Props) {
                         <input
                           value={form.title}
                           onChange={(event) =>
-                            setForm((prev) => ({ ...prev, title: event.target.value }))
+                            setForm((prev) => ({
+                              ...prev,
+                              title: event.target.value,
+                            }))
                           }
                           placeholder="Mastering photography"
                           className={inputClass}
@@ -971,7 +974,10 @@ export default function MyVideosTab({ locale, profile }: Props) {
                         <input
                           value={form.tags}
                           onChange={(event) =>
-                            setForm((prev) => ({ ...prev, tags: event.target.value }))
+                            setForm((prev) => ({
+                              ...prev,
+                              tags: event.target.value,
+                            }))
                           }
                           placeholder="photography, masterclass"
                           className={inputClass}
@@ -981,7 +987,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
 
                     <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:bg-slate-100/70">
                       <div>
-                        <p className="text-sm font-medium text-slate-950">Paid content</p>
+                        <p className="text-sm font-medium text-slate-950">
+                          Paid content
+                        </p>
                         <p className="mt-1 text-xs font-normal text-slate-500">
                           Turn this on when viewers must pay before watching.
                         </p>
@@ -1008,7 +1016,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
                         <span
                           className={[
                             "absolute left-1 h-5 w-5 rounded-full bg-white shadow transition",
-                            form.isPaidContent ? "translate-x-5" : "translate-x-0",
+                            form.isPaidContent
+                              ? "translate-x-5"
+                              : "translate-x-0",
                           ].join(" ")}
                         />
                       </span>
@@ -1019,41 +1029,50 @@ export default function MyVideosTab({ locale, profile }: Props) {
                 <aside className="lg:sticky lg:top-0 lg:self-start">
                   <div className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
                     <div className="border-b border-slate-100 px-4 py-3">
-                      <p className="text-sm font-medium text-slate-950">Live preview</p>
+                      <p className="text-sm font-medium text-slate-950">
+                        Live preview
+                      </p>
                       <p className="mt-1 text-xs font-normal text-slate-500">
                         This is how the video card will look.
                       </p>
                     </div>
 
-                    <div className="relative aspect-video bg-slate-950">
+                    <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]">
+                      <div className="absolute -left-10 -top-10 h-36 w-36 rounded-full bg-white/15 blur-2xl" />
+                      <div className="absolute -bottom-14 right-0 h-44 w-44 rounded-full bg-[#fed41e]/20 blur-3xl" />
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.18),transparent_30%),linear-gradient(135deg,rgba(59,66,78,0.76),rgba(88,40,152,0.66),rgba(247,24,73,0.58))]" />
+
                       {editingVideo ? (
                         <MuxPreviewVideo
                           video={editingVideo}
-                          className="h-full w-full object-cover opacity-95"
+                          className="relative h-full w-full object-cover opacity-85 mix-blend-overlay"
                         />
                       ) : selectedFile ? (
                         <LocalVideoPreview
                           file={selectedFile}
-                          className="h-full w-full object-cover opacity-95"
+                          className="relative h-full w-full object-cover opacity-85 mix-blend-overlay"
                         />
                       ) : (
-                        <div className="flex h-full flex-col items-center justify-center text-white">
-                          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/10">
-                            <Film className="h-7 w-7 text-white/45" />
+                        <div className="relative flex h-full flex-col items-center justify-center px-6 text-center text-white">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white/18 shadow-[0_18px_50px_rgba(0,0,0,0.18)] ring-1 ring-white/25 backdrop-blur-md">
+                            <Film className="h-8 w-8 text-white/85" />
                           </div>
-                          <p className="mt-3 text-sm font-normal text-white/60">
+                          <p className="mt-4 text-sm font-medium text-white/90">
                             Video preview
+                          </p>
+                          <p className="mt-1 max-w-[240px] text-xs font-normal leading-5 text-white/65">
+                            Choose a file to see the preview here.
                           </p>
                         </div>
                       )}
 
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/72 via-[#111827]/18 to-white/5" />
 
-                      <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-xs font-medium capitalize text-[#f71849]">
+                      <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-medium capitalize text-[#f71849] shadow-sm backdrop-blur">
                         {form.visibility}
                       </span>
 
-                      <span className="absolute bottom-4 left-4 rounded-full bg-black/70 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+                      <span className="absolute bottom-4 left-4 rounded-full bg-white/18 px-3 py-1 text-xs font-medium text-white shadow-sm ring-1 ring-white/20 backdrop-blur-md">
                         {form.isPaidContent
                           ? formatVodMoney(Number(form.amount || 0), form.currency)
                           : "Free"}
@@ -1066,11 +1085,14 @@ export default function MyVideosTab({ locale, profile }: Props) {
                       </h4>
 
                       <p className="mt-2 line-clamp-3 text-sm font-normal leading-6 text-slate-500">
-                        {form.description || "Your video description will appear here."}
+                        {form.description ||
+                          "Your video description will appear here."}
                       </p>
 
                       <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                        <span className="text-sm font-medium text-slate-500">Price</span>
+                        <span className="text-sm font-medium text-slate-500">
+                          Price
+                        </span>
                         <span className="text-base font-semibold text-[#f71849]">
                           {form.isPaidContent
                             ? formatVodMoney(Number(form.amount || 0), form.currency)
@@ -1133,14 +1155,18 @@ export default function MyVideosTab({ locale, profile }: Props) {
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
             Paid
           </p>
-          <p className="mt-2 text-3xl font-semibold text-gray-950">{paidCount}</p>
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {paidCount}
+          </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
             Free
           </p>
-          <p className="mt-2 text-3xl font-semibold text-gray-950">{freeCount}</p>
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {freeCount}
+          </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
@@ -1205,52 +1231,57 @@ export default function MyVideosTab({ locale, profile }: Props) {
 
       {mounted && modal ? createPortal(modal, document.body) : null}
 
-      {deleteTarget && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          style={{ zIndex: 2147483647 }}>
-          <div className="w-full max-w-md rounded-[2rem] bg-white p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
-              <AlertTriangle className="h-8 w-8" />
-            </div>
+      {deleteTarget && mounted
+        ? createPortal(
+            <div
+              className="fixed inset-0 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
+              style={{ zIndex: 2147483647 }}
+            >
+              <div className="w-full max-w-md rounded-[2rem] bg-white p-6 text-center shadow-2xl">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
+                  <AlertTriangle className="h-8 w-8" />
+                </div>
 
-            <h3 className="mt-5 text-2xl font-semibold text-gray-950">
-              Delete video?
-            </h3>
+                <h3 className="mt-5 text-2xl font-semibold text-gray-950">
+                  Delete video?
+                </h3>
 
-            <p className="mt-2 text-sm font-normal leading-6 text-gray-500">
-              This will delete{" "}
-              <span className="font-medium text-gray-900">
-                {deleteTarget.title}
-              </span>{" "}
-              and its Mux asset.
-            </p>
+                <p className="mt-2 text-sm font-normal leading-6 text-gray-500">
+                  This will delete{" "}
+                  <span className="font-medium text-gray-900">
+                    {deleteTarget.title}
+                  </span>{" "}
+                  and its Mux asset.
+                </p>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-full border border-gray-200 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Keep it
-              </button>
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(null)}
+                    className="rounded-full border border-gray-200 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Keep it
+                  </button>
 
-              <button
-                type="button"
-                disabled={deleteMutation.isPending || deleteCountdown > 0}
-                onClick={() => deleteMutation.mutate(deleteTarget.id)}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {deleteMutation.isPending && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-                {deleteCountdown > 0
-                  ? `Delete in ${deleteCountdown}s`
-                  : "Delete"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                  <button
+                    type="button"
+                    disabled={deleteMutation.isPending || deleteCountdown > 0}
+                    onClick={() => deleteMutation.mutate(deleteTarget.id)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deleteMutation.isPending && (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    )}
+                    {deleteCountdown > 0
+                      ? `Delete in ${deleteCountdown}s`
+                      : "Delete"}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </section>
   );
 }
