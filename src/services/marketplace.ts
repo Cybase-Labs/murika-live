@@ -1,15 +1,15 @@
-import { API_BASE_URL } from '@/config/api';
 // src/services/marketplace.ts
 
-import axios from "axios";
-import { getAuthToken } from "@/services/auth";
+import axios from 'axios';
+import { getAuthToken } from '@/services/auth';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 export const marketplaceApi = axios.create({
   baseURL: `${API_BASE_URL}/v1/market-ecommerce`,
 });
 
-marketplaceApi.interceptors.request.use((config) => {
+marketplaceApi.interceptors.request.use(config => {
   const token = getAuthToken?.();
 
   if (token) {
@@ -62,6 +62,8 @@ export type MarketplaceProduct = {
   description?: string;
   price?: number | string;
   quantity?: number;
+  featuredImageUrl?: string;
+  featuredImageId?: string;
   gallery?: MarketplaceGalleryItem[];
   variants?: MarketplaceVariant[];
   tags?: string[];
@@ -69,10 +71,85 @@ export type MarketplaceProduct = {
   categoryIds?: string[];
   material?: string;
   deliveryInfo?: string;
+  dimension?: string;
   creativeProfileId?: string;
-  sellerName?: string;
+  userProfile?: {
+    id?: string;
+    username?: string;
+    official_name?: string;
+    stage_name?: string;
+    first_name?: string;
+    last_name?: string;
+    profileImageUrl?: string | null;
+    profileImageFileId?: string | null;
+    profile_image_url?: string | null;
+    profile_image_file_id?: string | null;
+    avatar_url?: string | null;
+    bannerImageUrl?: string | null;
+    bannerImageFileId?: string | null;
+    banner_image_url?: string | null;
+    banner_image_file_id?: string | null;
+    userType?: string;
+    isVerified?: boolean;
+    professionalTitles?: Array<{
+      id: string;
+      titleName: string;
+    }>;
+  };
+  sellerId?: string;
+  sellerAvatar?: string;
+  category?: string;
+  stock?: number;
+  currency?: string;
+  images?: string[];
+  colors?: Array<{
+    name: string;
+    hex: string;
+    image?: string;
+  }>;
+  liked?: boolean;
+  isLiked?: boolean;
+  is_liked?: boolean;
+  likedByMe?: boolean;
+  likes_count?: number;
+  likesCount?: number;
+  inWishlist?: boolean;
+  isInWishlist?: boolean;
+  is_wishlisted?: boolean;
+  wishlistedByMe?: boolean;
   isActive?: boolean;
   createdAt?: string;
+};
+
+export type CreateMarketplaceProductVariantPayload = {
+  sizeId?: string;
+  colorId?: string;
+  price?: number;
+  variant_quantity?: number;
+  imageUrl?: string;
+  imageId?: string;
+};
+
+export type CreateMarketplaceProductPayload = {
+  title: string;
+  description: string;
+  quantity: number;
+  price: number;
+  featuredImageUrl?: string;
+  featuredImageId?: string;
+  gallery?: MarketplaceGalleryItem[];
+  categoryIds: string[];
+  creativeProfileId: string;
+  variants?: CreateMarketplaceProductVariantPayload[];
+  tags?: string[];
+  material?: string;
+  deliveryInfo?: string;
+  dimension?: string;
+  currency?: string;
+};
+
+export type UpdateMarketplaceProductPayload = Partial<CreateMarketplaceProductPayload> & {
+  isActive?: boolean;
 };
 
 export type MarketplaceProductsResponse = {
@@ -83,6 +160,19 @@ export type MarketplaceProductsResponse = {
   totalPages?: number;
   hasNextPage?: boolean;
   hasPrevPage?: boolean;
+};
+
+export type MarketplaceProductLikeResponse = {
+  message?: string;
+  liked?: boolean;
+  likes_count?: number;
+};
+
+export type MarketplaceProductWishlistResponse = {
+  message?: string;
+  added?: boolean;
+  removed?: boolean;
+  inWishlist?: boolean;
 };
 
 export type MarketplaceCartItem = {
@@ -110,8 +200,10 @@ export type ListProductsParams = {
   limit?: number;
   search?: string;
   categoryId?: string;
+  creativeProfileId?: string;
   minPrice?: number | string;
   maxPrice?: number | string;
+  sortBy?: 'newest' | 'oldest' | 'bestSellers' | string;
 };
 
 export type ListOrdersParams = {
@@ -119,50 +211,93 @@ export type ListOrdersParams = {
   limit?: number;
 };
 
-export function formatMarketplaceMoney(value?: number | string | null) {
-  const amount = Number(value || 0);
+export type MarketplacePaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED' | string;
 
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency: "RWF",
+export type MarketplacePayment = {
+  id: string;
+  referenceType?: 'LIVE' | 'VOD' | 'PRODUCT' | 'GIFT' | string;
+  referenceId?: string;
+  userId?: string;
+  amount?: number | string;
+  currency?: string;
+  status?: MarketplacePaymentStatus;
+  provider?: string;
+  providerPaymentId?: string;
+  providerRaw?: any;
+  idempotencyKey?: string;
+  phone?: string;
+  paymentCode?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type CreateMarketplacePaymentPayload = {
+  referenceType: 'PRODUCT';
+  referenceId: string;
+  amount: number;
+  phone: string;
+  provider?: 'MTN-MOMO' | string;
+  description?: string;
+  email?: string;
+  name?: string;
+  language?: 'EN' | 'FR' | 'RW' | string;
+};
+
+export function formatMarketplaceMoney(
+  value?: number | string | null,
+  currency = 'RWF'
+) {
+  const amount = Number(value || 0);
+  const normalizedCurrency = currency || 'RWF';
+
+  return `${new Intl.NumberFormat('en-RW', {
     maximumFractionDigits: 0,
-  })
-    .format(amount)
-    .replace("RWF", "RF");
+  }).format(amount)} ${normalizedCurrency}`;
 }
 
 export function getProductCoverImage(product?: MarketplaceProduct) {
-  return (
-    product?.gallery?.[0]?.imageUrl ||
-    product?.variants?.[0]?.imageUrl ||
-    "/images/art-image-1.png"
-  );
+  if (product?.featuredImageId) {
+    return `${API_BASE_URL}/v1/files/stream/id/${product.featuredImageId}`;
+  }
+
+  if (product?.featuredImageUrl) {
+    return product.featuredImageUrl;
+  }
+
+  if (product?.gallery?.[0]?.imageId) {
+    return `${API_BASE_URL}/v1/files/stream/id/${product.gallery[0].imageId}`;
+  }
+
+  return product?.gallery?.[0]?.imageUrl || '/images/art-image-1.png';
 }
 
 export function getProductGalleryImages(product?: MarketplaceProduct) {
+  const featured = product?.featuredImageId
+    ? `${API_BASE_URL}/v1/files/stream/id/${product.featuredImageId}`
+    : product?.featuredImageUrl;
+
   const gallery = (product?.gallery || [])
-    .map((item) => item.imageUrl)
+    .map(item => item.imageId ? `${API_BASE_URL}/v1/files/stream/id/${item.imageId}` : item.imageUrl)
     .filter(Boolean);
 
   const variantImages = (product?.variants || [])
-    .map((item) => item.imageUrl)
+    .map(item => item.imageId ? `${API_BASE_URL}/v1/files/stream/id/${item.imageId}` : item.imageUrl)
     .filter(Boolean) as string[];
 
-  const unique = Array.from(new Set([...gallery, ...variantImages]));
+  const unique = Array.from(new Set([featured, ...gallery, ...variantImages].filter(Boolean)));
 
-  return unique.length ? unique : ["/images/art-image-1.png"];
+  return unique.length ? unique : ['/images/art-image-1.png'];
 }
 
 export function getProductStock(product?: MarketplaceProduct) {
   if (!product) return 0;
 
-  if (typeof product.quantity === "number") {
+  if (typeof product.quantity === 'number') {
     return product.quantity;
   }
 
   return (product.variants || []).reduce(
-    (sum, variant) =>
-      sum + Number(variant.variant_quantity ?? variant.quantity ?? 0),
+    (sum, variant) => sum + Number(variant.variant_quantity ?? variant.quantity ?? 0),
     0
   );
 }
@@ -172,29 +307,29 @@ export function productPrice(product?: MarketplaceProduct) {
 }
 
 export function getVariantSizeName(variant?: MarketplaceVariant) {
-  if (!variant) return "";
+  if (!variant) return '';
 
-  if (typeof variant.size === "string") return variant.size;
+  if (typeof variant.size === 'string') return variant.size;
 
-  return variant.size?.name || variant.sizeId || "";
+  return variant.size?.name || variant.sizeId || '';
 }
 
 export function getVariantColorName(variant?: MarketplaceVariant) {
-  if (!variant) return "";
+  if (!variant) return '';
 
-  if (typeof variant.color === "string") return variant.color;
+  if (typeof variant.color === 'string') return variant.color;
 
-  return variant.color?.name || variant.colorName || variant.colorId || "";
+  return variant.color?.name || variant.colorName || variant.colorId || '';
 }
 
 export function getVariantColorHex(variant?: MarketplaceVariant) {
-  if (!variant) return "#f71849";
+  if (!variant) return '#f71849';
 
-  if (typeof variant.color !== "string" && variant.color?.hexCode) {
+  if (typeof variant.color !== 'string' && variant.color?.hexCode) {
     return variant.color.hexCode;
   }
 
-  return variant.colorHex || "#f71849";
+  return variant.colorHex || '#f71849';
 }
 
 function normalizeProductsResponse(response: any): MarketplaceProductsResponse {
@@ -236,12 +371,12 @@ function normalizeProductsResponse(response: any): MarketplaceProductsResponse {
 }
 
 export async function getMarketplaceCategories() {
-  const response = await marketplaceApi.get("/categories");
+  const response = await marketplaceApi.get('/categories');
   return unwrap<MarketplaceCategory[]>(response);
 }
 
 export async function getMarketplaceProducts(params?: ListProductsParams) {
-  const response = await marketplaceApi.get("/products", { params });
+  const response = await marketplaceApi.get('/products', { params });
   return normalizeProductsResponse(response);
 }
 
@@ -251,7 +386,7 @@ export async function getMarketplaceProduct(productId: string) {
 }
 
 export async function getMarketplaceCart() {
-  const response = await marketplaceApi.get("/cart");
+  const response = await marketplaceApi.get('/cart');
 
   const cart = unwrap<MarketplaceCart>(response);
 
@@ -273,15 +408,19 @@ export async function addMarketplaceCartItems(
     selectedColor?: string;
   }>
 ) {
-  const response = await marketplaceApi.post("/cart/items", { items });
+  const response = await marketplaceApi.post('/cart/items', {
+    items: items.map(item => ({
+      productId: item.productId,
+      quantity: item.quantity,
+      sizeId: item.sizeId,
+      colorId: item.colorId,
+    })),
+  });
   return unwrap<MarketplaceCart>(response);
 }
 
-export async function updateMarketplaceCartItem(
-  itemId: string,
-  quantity: number
-) {
-  const response = await marketplaceApi.patch(`/cart/items/${itemId}`, {
+export async function updateMarketplaceCartItem(itemId: string, quantity: number) {
+  const response = await marketplaceApi.put(`/cart/items/${itemId}`, {
     quantity,
   });
 
@@ -294,26 +433,29 @@ export async function removeMarketplaceCartItem(itemId: string) {
 }
 
 export async function clearMarketplaceCart() {
-  const response = await marketplaceApi.delete("/cart/clear");
+  const response = await marketplaceApi.delete('/cart/clear');
   return unwrap(response);
 }
 
 export async function getMarketplaceOrders(params?: ListOrdersParams) {
-  const response = await marketplaceApi.get("/orders", { params });
+  const response = await marketplaceApi.get('/orders', { params });
   return normalizeOrdersResponse(response);
 }
 
 export async function getMyMarketplaceProducts() {
-  const response = await marketplaceApi.get("/products/my");
+  const response = await marketplaceApi.get('/products/my');
   return unwrap<MarketplaceProduct[]>(response);
 }
 
-export async function createMarketplaceProduct(payload: any) {
-  const response = await marketplaceApi.post("/products", payload);
+export async function createMarketplaceProduct(payload: CreateMarketplaceProductPayload) {
+  const response = await marketplaceApi.post('/products', payload);
   return unwrap<MarketplaceProduct>(response);
 }
 
-export async function updateMarketplaceProduct(productId: string, payload: any) {
+export async function updateMarketplaceProduct(
+  productId: string,
+  payload: UpdateMarketplaceProductPayload
+) {
   const response = await marketplaceApi.put(`/products/${productId}`, payload);
   return unwrap<MarketplaceProduct>(response);
 }
@@ -323,15 +465,29 @@ export async function deleteMarketplaceProduct(productId: string) {
   return unwrap(response);
 }
 
+export async function toggleMarketplaceProductLike(productId: string) {
+  const response = await marketplaceApi.post(`/products/${productId}/like/toggle`);
+  return unwrap<MarketplaceProductLikeResponse>(response);
+}
+
+export async function toggleMarketplaceProductWishlist(productId: string) {
+  const response = await marketplaceApi.post(`/products/${productId}/wishlist/toggle`);
+  return unwrap<MarketplaceProductWishlistResponse>(response);
+}
+
+export async function getMyMarketplaceWishlist(params?: ListOrdersParams) {
+  const response = await marketplaceApi.get('/products/wishlist/my', { params });
+  return normalizeProductsResponse(response);
+}
+
 export type MarketplaceColor = {
   id: string;
   name: string;
   hexCode?: string;
 };
 
-
 export async function getMarketplaceSizes(search?: string) {
-  const response = await marketplaceApi.get("/sizes/all", {
+  const response = await marketplaceApi.get('/sizes/all', {
     params: search ? { search } : undefined,
   });
 
@@ -339,7 +495,7 @@ export async function getMarketplaceSizes(search?: string) {
 }
 
 export async function getMarketplaceColors(search?: string) {
-  const response = await marketplaceApi.get("/colors/all", {
+  const response = await marketplaceApi.get('/colors/all', {
     params: search ? { search } : undefined,
   });
 
@@ -349,12 +505,12 @@ export async function getMarketplaceColors(search?: string) {
 // Add these to src/services/marketplace.ts
 
 export type MarketplaceOrderStatus =
-  | "pending"
-  | "paid"
-  | "fulfilled"
-  | "cancelled"
-  | "failed"
-  | "processing"
+  | 'pending'
+  | 'paid'
+  | 'fulfilled'
+  | 'cancelled'
+  | 'failed'
+  | 'processing'
   | string;
 
 export type MarketplaceShippingAddress = {
@@ -377,23 +533,19 @@ export type MarketplaceOrdersResponse = {
 
 function normalizeOrdersResponse(response: any): MarketplaceOrdersResponse {
   const raw = response?.data ?? response;
-  const data = Array.isArray(raw?.data)
-    ? raw.data
-    : Array.isArray(raw)
-      ? raw
-      : [];
+  const data = Array.isArray(raw?.data) ? raw.data : Array.isArray(raw) ? raw : [];
 
   const paginationSource =
     raw && !Array.isArray(raw)
       ? raw
       : data.find(
-        (item: MarketplaceOrder) =>
-          item.page ||
-          item.limit ||
-          item.total ||
-          item.totalPages ||
-          typeof item.hasNextPage !== "undefined"
-      );
+          (item: MarketplaceOrder) =>
+            item.page ||
+            item.limit ||
+            item.total ||
+            item.totalPages ||
+            typeof item.hasNextPage !== 'undefined'
+        );
 
   return {
     data,
@@ -430,9 +582,7 @@ export async function updateMarketplaceOrderStatus(
 }
 
 export async function reconcileMarketplacePayment(orderId: string) {
-  const response = await marketplaceApi.post(
-    `/payments/reconcile/${orderId}`
-  );
+  const response = await marketplaceApi.post(`/payments/reconcile/${orderId}`);
 
   return unwrapMarketplaceResponse<any>(response);
 }
@@ -447,11 +597,28 @@ export type MarketplaceCheckoutPayload = {
   };
   notes?: string;
   phone: string;
+  provider: 'IREMBO' | 'MTN_RWANDA' | 'AIRTEL_RWANDA';
 };
 
 export async function checkoutMarketplaceCart(payload: MarketplaceCheckoutPayload) {
-  const response = await marketplaceApi.post("/cart/checkout", payload);
+  const response = await marketplaceApi.post('/cart/checkout', payload);
   return unwrap<MarketplaceOrder>(response);
+}
+
+export async function createMarketplacePayment(payload: CreateMarketplacePaymentPayload) {
+  const response = await marketplaceApi.post('/payments/create', payload, {
+    baseURL: `${API_BASE_URL}/v1`,
+  });
+
+  return unwrap<MarketplacePayment>(response);
+}
+
+export async function pollMarketplacePayment(paymentId: string) {
+  const response = await marketplaceApi.get(`/payments/poll/${paymentId}`, {
+    baseURL: `${API_BASE_URL}/v1`,
+  });
+
+  return unwrap<MarketplacePayment>(response);
 }
 
 export type MarketplaceOrderUserProfile = {
@@ -552,24 +719,20 @@ export type MarketplaceMyOrdersResponse = {
 function normalizeMyOrdersResponse(response: any): MarketplaceMyOrdersResponse {
   const raw = response?.data ?? response;
 
-  const orders = Array.isArray(raw?.data)
-    ? raw.data
-    : Array.isArray(raw)
-      ? raw
-      : [];
+  const orders = Array.isArray(raw?.data) ? raw.data : Array.isArray(raw) ? raw : [];
 
   const paginationSource =
     !Array.isArray(raw) && raw
       ? raw
       : orders.find(
-        (order: MarketplaceOrder) =>
-          order.page ||
-          order.limit ||
-          order.total ||
-          order.totalPages ||
-          typeof order.hasNextPage !== "undefined" ||
-          typeof order.hasPrevPage !== "undefined"
-      );
+          (order: MarketplaceOrder) =>
+            order.page ||
+            order.limit ||
+            order.total ||
+            order.totalPages ||
+            typeof order.hasNextPage !== 'undefined' ||
+            typeof order.hasPrevPage !== 'undefined'
+        );
 
   return {
     data: orders,
@@ -582,11 +745,8 @@ function normalizeMyOrdersResponse(response: any): MarketplaceMyOrdersResponse {
   };
 }
 
-export async function getMyMarketplaceOrders(params?: {
-  page?: number;
-  limit?: number;
-}) {
-  const response = await marketplaceApi.get("/orders/my", {
+export async function getMyMarketplaceOrders(params?: { page?: number; limit?: number }) {
+  const response = await marketplaceApi.get('/orders/my', {
     params: {
       page: params?.page || 1,
       limit: params?.limit || 20,

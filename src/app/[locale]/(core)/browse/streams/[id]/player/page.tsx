@@ -3220,7 +3220,7 @@ function PlayerScreen({
 }
 
 export default function StreamPlayerPage({ params, searchParams }: Props) {
-  const { id } = use(params);
+  const { id, locale } = use(params);
   const query = use(searchParams);
   const queryClient = useQueryClient();
 
@@ -3248,6 +3248,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const signedPlaybackRefreshTimerRef = useRef<number | null>(null);
   const signedPlaybackRefreshInFlightRef = useRef(false);
   const lastSignedPlaybackRefreshAtRef = useRef(0);
+  const loginRedirectStartedRef = useRef(false);
 
   const hardStopPlayback = useCallback((message: string) => {
     setPlaybackActive(false);
@@ -3277,6 +3278,16 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const streamId = isReplayAssetRoute ? routeAssetId : query?.streamId || routeStreamId;
   const initialEventId = query?.eventId || '';
   const isAuthenticated = Boolean(authToken);
+
+  const redirectToLogin = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (loginRedirectStartedRef.current) return;
+
+    loginRedirectStartedRef.current = true;
+
+    const redirectTo = `${window.location.pathname}${window.location.search}`;
+    window.location.assign(`/${locale}/login?redirectTo=${encodeURIComponent(redirectTo)}`);
+  }, [locale]);
 
   const clearSignedPlaybackRefreshTimer = useCallback(() => {
     if (signedPlaybackRefreshTimerRef.current === null) return;
@@ -3318,12 +3329,16 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
           message: error?.message,
         });
 
+        if (isUnauthorizedError(error)) {
+          redirectToLogin();
+        }
+
         return null;
       } finally {
         signedPlaybackRefreshInFlightRef.current = false;
       }
     },
-    [isAuthenticated, isReplayAssetRoute, keepPlaybackActive, streamId]
+    [isAuthenticated, isReplayAssetRoute, keepPlaybackActive, redirectToLogin, streamId]
   );
 
   const playbackClientIdRef = useRef('');
@@ -4144,9 +4159,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
   useEffect(() => {
     if (shouldRequireLogin) {
-      setIsLoginModalOpen(true);
+      redirectToLogin();
     }
-  }, [shouldRequireLogin]);
+  }, [redirectToLogin, shouldRequireLogin]);
 
   if (shouldRequireLogin) {
     return (
