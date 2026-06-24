@@ -21,10 +21,15 @@ import { useLocale } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import AccountModal from '../AccountModal';
 import AdaptiveImage from '../ui/image';
 import Logo from './logo';
 
+import {
+  buildAccountsSigninUrl,
+  getAccountsBaseUrl,
+  hydrateAppAuthFromAccountsSession,
+  logoutAccountsSession,
+} from '@/services/account-session';
 import {
   clearAllAuthData,
   clearRefreshToken,
@@ -37,7 +42,7 @@ import {
   refreshAccessToken,
   setLoggingOut,
 } from '@/services/auth';
-import { getCurrentUserProfile, getProfileCompleteness } from '@/services/profile';
+import { getCurrentUserProfile } from '@/services/profile';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { isTokenExpired } from '@/utils/tokenUtils';
 
@@ -52,7 +57,8 @@ const isUnauthorizedError = (error: unknown): boolean => {
 };
 
 type AccountMenuItem = {
-  path: string;
+  path?: string;
+  href?: string;
   key: string;
   label: string;
   icon: LucideIcon;
@@ -71,8 +77,8 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuToggleRef = useRef<HTMLButtonElement>(null);
   const hasValidatedSessionRef = useRef(false);
+  const hasHydratedAccountsSessionRef = useRef(false);
 
-  const [showAccountModal, setShowAccountModal] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -80,6 +86,12 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const [profileImageFilename, setProfileImageFilename] = useState<string | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [profileImageLoaded, setProfileImageLoaded] = useState(false);
+  const [accountsSigninHref, setAccountsSigninHref] = useState(
+    () => `${getAccountsBaseUrl()}/${locale}/signin`
+  );
+  const [accountsProfileHref, setAccountsProfileHref] = useState(
+    () => `${getAccountsBaseUrl()}/${locale}/profile`
+  );
 
   const userRole = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -156,7 +168,17 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const shouldHideSiteChrome = isPlayerRoute;
 
   const checkAuth = useCallback(async () => {
-    const token = getAuthToken();
+    let token = getAuthToken();
+
+    if (!token && !hasHydratedAccountsSessionRef.current) {
+      hasHydratedAccountsSessionRef.current = true;
+
+      const result = await hydrateAppAuthFromAccountsSession();
+      if (result.authenticated) {
+        token = getAuthToken();
+        queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
+      }
+    }
 
     if (!token) {
       setIsAuthenticated(false);
@@ -280,21 +302,6 @@ export default function Header({ forceShow = false }: HeaderProps) {
     refetchOnMount: true,
   });
 
-  const { data: completenessScore } = useQuery({
-    queryKey: ['profileCompleteness', profile?.id],
-    queryFn: async () => {
-      try {
-        const response = await getProfileCompleteness(profile!.id);
-        return response.data?.score ?? 0;
-      } catch {
-        return 0;
-      }
-    },
-    enabled: Boolean(profile?.id),
-    staleTime: 1000 * 60 * 5,
-    retry: false,
-  });
-
   const isNormalUserAccount = useMemo(() => {
     if (!isAuthenticated || userRole !== 'USER') return false;
     if (profile === undefined) return false;
@@ -378,19 +385,18 @@ export default function Header({ forceShow = false }: HeaderProps) {
     return null;
   }, [profileImageFilename, profileImageUrl]);
 
-  const dashboardPath = useMemo(() => {
-    if (userRole === 'ADMIN') return '/admin/dashboard';
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
 
-    if (isNormalUserAccount) return '';
+    const profilePath =
+      profile?.user_type === 'CREATIVE_HUB' ? '/profile/creative-hub' : '/profile';
+    const accountsUrl = getAccountsBaseUrl();
 
-    let path = '/complete-profile';
-
-    if (profile && completenessScore !== undefined && completenessScore >= 100) {
-      path = profile.user_type === 'CREATIVE_HUB' ? '/profile/creative-hub' : '/profile';
-    }
-
-    return path;
-  }, [profile, completenessScore, userRole, isNormalUserAccount]);
+    setAccountsSigninHref(buildAccountsSigninUrl(window.location.href));
+    setAccountsProfileHref(
+      `${accountsUrl}/${locale}${profilePath}?return_to=${encodeURIComponent(window.location.href)}`
+    );
+  }, [locale, pathname, profile?.user_type]);
 
   const publicProfilePath = useMemo(() => {
     if (profile?.username) return `/creative/${profile.username}`;
@@ -428,7 +434,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
     const items: AccountMenuItem[] = [
       {
-        path: dashboardPath,
+        href: accountsProfileHref,
         key: 'dashboard',
         label: 'Manage profile',
         icon: User,
@@ -445,7 +451,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
     }
 
     return items;
-  }, [dashboardPath, publicProfilePath, userRole, isNormalUserAccount]);
+  }, [accountsProfileHref, publicProfilePath, userRole, isNormalUserAccount]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -492,6 +498,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
     queryClient.clear();
     clearAllAuthData();
     clearRefreshToken();
+    await logoutAccountsSession();
 
     if (typeof window !== 'undefined') {
       localStorage.removeItem('authToken');
@@ -501,7 +508,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
     }
 
     logoutUser().catch(() => {});
-    window.location.replace(`/${locale}/signin`);
+    window.location.replace(`/${locale}`);
   }, [locale, queryClient]);
 
   const closeDropdown = useCallback(() => setShowDropdown(false), []);
@@ -617,9 +624,9 @@ export default function Header({ forceShow = false }: HeaderProps) {
                 </button>
               ) : (
                 <div className="hidden items-center gap-3 md:flex">
-                  <Link href={`/${locale}/signin`} className={signInClass}>
+                  <a href={accountsSigninHref} className={signInClass}>
                     Login
-                  </Link>
+                  </a>
                 </div>
               )}
 
@@ -627,13 +634,25 @@ export default function Header({ forceShow = false }: HeaderProps) {
                 <div className="absolute right-0 z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-gray-200 bg-white py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
                   {accountMenuItems.map(item => {
                     const Icon = item.icon;
+                    const itemHref = item.href || buildPath(item.path || '');
+                    const itemIsActive = item.path ? isActive(item.path) : false;
 
-                    return (
+                    return item.href ? (
+                      <a
+                        key={item.key}
+                        href={itemHref}
+                        className="flex items-center gap-3 px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849]"
+                        onClick={closeDropdown}
+                      >
+                        <Icon className="h-4 w-4 text-gray-400" />
+                        {item.label}
+                      </a>
+                    ) : (
                       <Link
                         key={item.key}
-                        href={buildPath(item.path)}
+                        href={itemHref}
                         className={`flex items-center gap-3 px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849] ${
-                          isActive(item.path) ? 'bg-gray-50 text-[#f71849]' : ''
+                          itemIsActive ? 'bg-gray-50 text-[#f71849]' : ''
                         }`}
                         onClick={closeDropdown}
                       >
@@ -643,17 +662,14 @@ export default function Header({ forceShow = false }: HeaderProps) {
                     );
                   })}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAccountModal(true);
-                      closeDropdown();
-                    }}
+                  <a
+                    href={accountsProfileHref}
+                    onClick={closeDropdown}
                     className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849]"
                   >
                     <Settings className="h-4 w-4 text-gray-400" />
                     Account
-                  </button>
+                  </a>
 
                   <div className="my-1 border-t border-gray-200" />
 
@@ -753,11 +769,22 @@ export default function Header({ forceShow = false }: HeaderProps) {
                 <div className="space-y-1">
                   {accountMenuItems.map(item => {
                     const Icon = item.icon;
+                    const itemHref = item.href || buildPath(item.path || '');
 
-                    return (
+                    return item.href ? (
+                      <a
+                        key={item.key}
+                        href={itemHref}
+                        onClick={closeMobileMenu}
+                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-white/72 transition hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <Icon className="h-5 w-5" />
+                        {item.label}
+                      </a>
+                    ) : (
                       <Link
                         key={item.key}
-                        href={buildPath(item.path)}
+                        href={itemHref}
                         onClick={closeMobileMenu}
                         className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-white/72 transition hover:bg-white/[0.06] hover:text-white"
                       >
@@ -767,17 +794,14 @@ export default function Header({ forceShow = false }: HeaderProps) {
                     );
                   })}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAccountModal(true);
-                      closeMobileMenu();
-                    }}
+                  <a
+                    href={accountsProfileHref}
+                    onClick={closeMobileMenu}
                     className="flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left text-base font-bold text-white/72 transition hover:bg-white/[0.06] hover:text-white"
                   >
                     <Settings className="h-5 w-5" />
                     Account
-                  </button>
+                  </a>
 
                   <button
                     type="button"
@@ -790,27 +814,19 @@ export default function Header({ forceShow = false }: HeaderProps) {
                 </div>
               ) : (
                 <div className="grid gap-3">
-                  <Link
-                    href={`/${locale}/signin`}
+                  <a
+                    href={accountsSigninHref}
                     onClick={closeMobileMenu}
                     className="flex h-13 items-center justify-center rounded-full border border-white/15 px-5 py-4 text-base font-black text-white"
                   >
                     Login
-                  </Link>
+                  </a>
                 </div>
               )}
             </nav>
           </div>
         </div>
       )}
-
-      <AccountModal
-        isOpen={showAccountModal}
-        onClose={() => setShowAccountModal(false)}
-        userType={profile?.user_type || ''}
-        profile={profile}
-        onProfileUpdate={() => queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] })}
-      />
     </>
   );
 }
