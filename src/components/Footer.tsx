@@ -86,7 +86,6 @@ export default function Footer() {
     { label: 'Watch Live on Murika', href: buildPath('/browse/see-all/live'), icon: 'live' },
     { label: 'Upcoming events', href: buildPath('/browse/see-all/upcoming'), icon: 'upcoming' },
     { label: 'Watch replays', href: buildPath('/browse/see-all/replays'), icon: 'replays' },
-    { label: 'Go live as a creator', href: buildPath('/streamer/studio'), icon: 'creator' },
     { label: 'Browse by category', href: buildPath('/browse'), icon: 'category' },
     { label: 'How live works', href: buildPath('/faq'), icon: 'help' },
   ];
@@ -142,13 +141,6 @@ export default function Footer() {
               >
                 <CalendarClock className="h-4 w-4" />
                 Upcoming streams
-              </Link>
-              <Link
-                href={buildPath('/streamer/studio')}
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-gray-200 px-4 text-sm font-black text-black transition border-primary text-primary"
-              >
-                <Radio className="h-4 w-4" />
-                Go live
               </Link>
             </div>
           </section>
