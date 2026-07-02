@@ -49,6 +49,7 @@ import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
+import { listVodVideos } from '@/services/vod';
 import BrowseCartOverlay from '@/components/BrowseCartOverlay';
 import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
@@ -85,7 +86,8 @@ type ShowCard = {
   streamRouteId?: string;
   recordingId?: string;
   muxAssetId?: string;
-  playbackKind?: 'live' | 'upcoming' | 'replay' | 'event';
+  videoId?: string;
+  playbackKind?: 'live' | 'upcoming' | 'replay' | 'event' | 'vod';
   title: string;
   artist: string;
   ownerImage?: string;
@@ -140,6 +142,7 @@ const LIVE_PAGE_SIZE = 10;
 const UPCOMING_PAGE_SIZE = 10;
 const RECENT_LIVE_PAGE_SIZE = 10;
 const REPLAY_PAGE_SIZE = 10;
+const VOD_HERO_PAGE_SIZE = 10;
 const ARTISTS_PAGE_SIZE = 10;
 const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
 
@@ -719,6 +722,10 @@ function getBrowseEventId(id: string) {
 }
 
 function getShowHref(locale: string, item: ShowCard) {
+  if (item.playbackKind === 'vod') {
+    return `/${locale}/browse/videos/${item.videoId || item.id}`;
+  }
+
   /**
    * Only use the real event id for event details routes.
    * Never fall back to stream id, playback id, or card id because
@@ -731,6 +738,10 @@ function getShowHref(locale: string, item: ShowCard) {
   return `/${locale}/browse`;
 }
 function getPlayerHref(locale: string, item: ShowCard) {
+  if (item.playbackKind === 'vod') {
+    return `/${locale}/browse/videos/${item.videoId || item.id}`;
+  }
+
   const params = new URLSearchParams({
     autoplay: '1',
   });
@@ -2784,6 +2795,99 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     scheduledMetaLabel,
   };
 }
+
+function getVodImageFromSource(source: any) {
+  const fileId =
+    source?.coverImageFileId ||
+    source?.cover_image_file_id ||
+    source?.imageFileId ||
+    source?.image_file_id ||
+    source?.thumbnailFileId ||
+    source?.thumbnail_file_id ||
+    source?.owner?.coverImageFileId ||
+    source?.owner?.cover_image_file_id;
+
+  const streamedImage = fileId ? getStreamUrl(fileId) : '';
+
+  if (streamedImage) return streamedImage;
+
+  const direct =
+    source?.coverImageUrl ||
+    source?.cover_image_url ||
+    source?.thumbnailUrl ||
+    source?.thumbnail_url ||
+    source?.imageUrl ||
+    source?.image_url ||
+    source?.owner?.coverImageUrl ||
+    source?.owner?.cover_image_url ||
+    source?.gallery?.[0]?.imageUrl ||
+    source?.gallery?.[0]?.image_url;
+
+  if (direct) return direct;
+
+  const playbackId = extractPlaybackId(source);
+
+  if (playbackId) {
+    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+  }
+
+  return DEFAULT_HERO_IMAGE;
+}
+
+function getVodArtistName(source: any) {
+  const name =
+    source?.creative_names ||
+    source?.creativeNames ||
+    source?.creatorName ||
+    source?.creator_name ||
+    source?.owner?.creative_names ||
+    source?.owner?.creativeNames ||
+    source?.owner?.name ||
+    source?.artist ||
+    source?.profile?.headline ||
+    source?.organiserProfile?.headline ||
+    source?.organizerProfile?.headline;
+
+  if (Array.isArray(name)) return name.filter(Boolean).join(', ');
+  if (typeof name === 'string' && name.trim()) return name;
+
+  return 'Murika Creator';
+}
+
+function mapVodToShowCard(source: any): ShowCard {
+  const playbackId = extractPlaybackId(source);
+  const title =
+    source?.title ||
+    source?.name ||
+    source?.video?.title ||
+    source?.asset?.title ||
+    'Untitled video';
+  const videoId =
+    source?.id ||
+    source?.videoId ||
+    source?.video_id ||
+    source?.muxAssetId ||
+    source?.mux_asset_id ||
+    title;
+
+  return {
+    id: String(videoId),
+    videoId: String(videoId),
+    playbackKind: 'vod',
+    title,
+    artist: getVodArtistName(source),
+    ownerImage: getOrganiserProfileImage(source),
+    image: getVodImageFromSource(source),
+    badge: 'Video on Demand',
+    isLive: false,
+    isFree: source?.isFree ?? source?.is_free ?? true,
+    playbackId,
+    viewCount: getViewCount(source),
+    date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
+    quality: source?.quality || source?.resolution || 'HD',
+  };
+}
+
 function mapRecentLivestreamToShowCard(ls: any): ShowCard {
   const item = mapLivestreamToShowCard(ls);
   const event = ls?.event || {};
@@ -3051,6 +3155,20 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     refetchOnReconnect: false,
   });
 
+  const { data: vodHeroData } = useQuery({
+    queryKey: ['vod-videos', 'landing-hero', VOD_HERO_PAGE_SIZE],
+    queryFn: () =>
+      (listVodVideos as any)({
+        page: 1,
+        limit: VOD_HERO_PAGE_SIZE,
+      }),
+    staleTime: 600000,
+    gcTime: 15 * 60_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
   const {
     data: featuredArtistPages,
     fetchNextPage: fetchNextArtistPage,
@@ -3091,6 +3209,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const upcomingList = useMemo(() => {
     return upcomingPages?.pages.flatMap(page => normalizeArray(page)) || [];
   }, [upcomingPages]);
+
+  const vodHeroList = useMemo(() => {
+    return normalizeArray(vodHeroData);
+  }, [vodHeroData]);
 
   const mappedLivestreams: ShowCard[] = useMemo(() => {
     return livestreamList.map(mapLivestreamToShowCard).filter(Boolean);
@@ -3170,6 +3292,19 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       .map(mapUpcomingToShowCard)
       .filter(Boolean);
   }, [upcomingList]);
+
+  const mappedVodHeroItems: ShowCard[] = useMemo(() => {
+    const unique = new Map<string, ShowCard>();
+
+    vodHeroList
+      .map(mapVodToShowCard)
+      .filter((item: ShowCard) => item.videoId && item.title)
+      .forEach((item: ShowCard) => {
+        if (!unique.has(item.id)) unique.set(item.id, item);
+      });
+
+    return Array.from(unique.values());
+  }, [vodHeroList]);
 
   const mappedLivestreamsWithViewerCounts = useMemo(() => {
     return mappedLivestreams.map(item => ({
@@ -3434,11 +3569,14 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
   const hasLiveStreams = mappedLivestreamsWithViewerCounts.length > 0;
   const hasUpcomingStreams = mappedUpcomingWithViewerCounts.length > 0;
+  const hasVodHeroItems = mappedVodHeroItems.length > 0;
   const carouselItems = hasLiveStreams
     ? mappedLivestreamsWithViewerCounts
     : hasUpcomingStreams
       ? mappedUpcomingWithViewerCounts
-      : [];
+      : hasVodHeroItems
+        ? mappedVodHeroItems
+        : [];
 
   const activeHeroIndexSafe = Math.min(activeHeroIndex, Math.max(0, carouselItems.length - 1));
 
@@ -3452,15 +3590,20 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
   const heroCtaItem = carouselItems[Math.max(0, activeHeroIndexSafe)] || fallbackHeroItem;
   const isFallbackHero = heroCtaItem.id === fallbackHeroItem.id;
+  const heroIsVod = !isFallbackHero && heroCtaItem.playbackKind === 'vod';
   const heroCtaText = isFallbackHero
     ? 'Explore Murika'
-    : heroCtaItem?.isFree
+    : heroIsVod
+      ? safeT('watchNow', 'Watch Now')
+      : heroCtaItem?.isFree
       ? safeT('watchNow', 'Watch Now')
       : safeT('getTicket', 'Get Ticket');
   const heroCtaHref = isFallbackHero ? `/${locale}/events` : getShowHref(locale, heroCtaItem);
   const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
   const heroIsUpcoming =
-    !isFallbackHero && (heroCtaItem.playbackKind === 'upcoming' || !heroCtaItem.isLive);
+    !isFallbackHero &&
+    !heroIsVod &&
+    (heroCtaItem.playbackKind === 'upcoming' || !heroCtaItem.isLive);
   const heroScheduleLabel =
     heroCtaItem.scheduledMetaLabel ||
     formatScheduledMetaLabel(heroCtaItem.scheduledAt || heroCtaItem.date) ||
@@ -3606,6 +3749,15 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                         stopPropagation={false}
                       />
                     </>
+                  ) : heroIsVod ? (
+                    <button
+                      type="button"
+                      onClick={() => router.push(heroCtaPlayerHref || heroCtaHref)}
+                      className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                    >
+                      <Play className="mr-2 h-4 w-4 fill-current" />
+                      {heroCtaText}
+                    </button>
                   ) : heroCtaItem.isFree ? (
                     <button
                       type="button"
@@ -3800,6 +3952,16 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           )}
         </InlineRail>
 
+        <div className="mb-10">
+          <VideosOnDemandSection
+            locale={locale}
+            seeAllHref={`/${locale}/browse/see-all/vod`}
+            title="Videos on Demand"
+            subtitle={safeT('top10.seeAll', 'View all')}
+            limit={10}
+          />
+        </div>
+
         <InlineRail
           title="Recent Live Streams"
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/recent-live`)}
@@ -3858,98 +4020,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           )}
         </InlineRail>
 
-        {enrichedPaidWatchedStreams.length > 0 && (
-          <InlineRail
-            title="Paid and Watched"
-            ctaLabel="Watch history"
-            ctaOnClick={() => router.push(`/${locale}/watch-history`)}
-            resetKey={`${enrichedPaidWatchedStreams.length}`}
-          >
-            {enrichedPaidWatchedStreams.map((item, index) => (
-              <ShowRailCard
-                key={item.id}
-                item={item}
-                index={index}
-                locale={locale}
-                isInMyShows={myShows.has(item.id)}
-                isLiked={likedShows.has(item.id)}
-                onToggleMyShow={toggleMyShow}
-                onToggleLike={toggleLikedShow}
-                onRequireAuthNavigate={requireAuthNavigate}
-                onRequireAuthAction={requireAuthAction}
-                variant="paid-watched"
-              />
-            ))}
-          </InlineRail>
-        )}
+        {/* Paid and Watched / Watch history hidden for now. */}
 
-        <div className="mb-10">
-          <VideosOnDemandSection
-            locale={locale}
-            seeAllHref={`/${locale}/browse/see-all/vod`}
-            title="Videos on Demand"
-            subtitle={safeT('top10.seeAll', 'View all')}
-            limit={10}
-          />
-        </div>
-
-        <InlineRail
-          title="Recent Replays"
-          ctaOnClick={() => router.push(`/${locale}/browse/see-all/replays`)}
-          ctaLabel={safeT('top10.seeAll', 'View all')}
-          resetKey={`${mappedAssets.length}-${hasNextReplayPage ? 'more' : 'done'}`}
-          hasMore={Boolean(hasNextReplayPage)}
-          isLoadingMore={isFetchingNextReplayPage}
-          onReachEnd={() => {
-            if (hasNextReplayPage && !isFetchingNextReplayPage) {
-              void fetchNextReplayPage();
-            }
-          }}
-        >
-          {isLoadingAssets ? (
-            renderRailSkeletons()
-          ) : assetsError ? (
-            <ErrorDisplay
-              title="Replays are unavailable"
-              message="We could not refresh recorded content right now. Try again in a moment."
-              onRetry={() =>
-                queryClient.invalidateQueries({
-                  queryKey: ['recordedAssets', 'ready', REPLAY_PAGE_SIZE],
-                })
-              }
-            />
-          ) : mappedAssets.length > 0 ? (
-            <>
-              {mappedAssets.map((item, index) => (
-                <ShowRailCard
-                  key={item.id}
-                  item={item}
-                  index={index}
-                  locale={locale}
-                  isInMyShows={myShows.has(item.id)}
-                  isLiked={likedShows.has(item.id)}
-                  onToggleMyShow={toggleMyShow}
-                  onToggleLike={toggleLikedShow}
-                  onRequireAuthNavigate={requireAuthNavigate}
-                  onRequireAuthAction={requireAuthAction}
-                  variant="replay"
-                />
-              ))}
-
-              {isFetchingNextReplayPage && (
-                <div className="flex h-[190px] w-64 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] md:h-[226px] md:w-[302px]">
-                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
-                </div>
-              )}
-            </>
-          ) : (
-            <EmptyRailMessage
-              title="Content coming soon"
-              message="Replays will appear here after shows are processed and ready to watch."
-              icon={Clapperboard}
-            />
-          )}
-        </InlineRail>
+        {/* Recent Replays hidden for now. */}
 
         {/* <CircleInlineRail
           title={safeT('venues.title', 'Featured Venues')}

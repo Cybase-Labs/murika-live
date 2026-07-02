@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { CalendarDays, Film, Loader2, Radio, Sparkles, UserRound, Video } from 'lucide-react';
+import { CalendarDays, Film, Loader2, Play, Radio, Sparkles, UserRound, Video } from 'lucide-react';
 
 import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
@@ -710,6 +711,20 @@ function dedupeItems(items: BrowseSeeAllCardItem[]) {
   return Array.from(unique.values());
 }
 
+function getHeroActionHref(locale: string, item?: BrowseSeeAllCardItem | null) {
+  if (!item) return '';
+
+  if (item.type === 'vod' && item.videoId) {
+    return `/${locale}/browse/videos/${item.videoId}`;
+  }
+
+  if (item.eventId) {
+    return `/${locale}/browse/events/${item.eventId}`;
+  }
+
+  return '';
+}
+
 export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const sectionKey = getSectionKey(section);
   const config = SECTION_CONFIG[sectionKey];
@@ -909,6 +924,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const heroTitle = displayHeroItem?.title || config.title;
   const heroArtist = displayHeroItem?.artist || config.eyebrow;
   const heroDateLabel = formatHeroDate(displayHeroItem?.date);
+  const heroActionHref = getHeroActionHref(locale, displayHeroItem);
 
   useEffect(() => {
     setIsHeroReminderSaved(
@@ -992,6 +1008,16 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                         : 'cursor-pointer bg-white text-black hover:bg-white/90'
                     } disabled:opacity-95`}
                   />
+                )}
+
+                {sectionKey === 'vod' && displayHeroItem && heroActionHref && (
+                  <Link
+                    href={heroActionHref}
+                    className="mt-8 inline-flex h-14 items-center justify-center gap-3 rounded-full bg-[#f71849] px-8 text-base font-black uppercase tracking-wide text-white shadow-[0_18px_40px_rgba(247,24,73,0.28)] transition hover:bg-[#de1642]"
+                  >
+                    <Play className="h-5 w-5 fill-current" />
+                    Watch now
+                  </Link>
                 )}
               </div>
             </div>
