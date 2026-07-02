@@ -2,7 +2,7 @@
 
 "use client";
 
-import { use, useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -158,108 +158,17 @@ function getMuxPosterUrl(video: any) {
   return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
 }
 
-function getMuxPreviewUrl(video: any) {
-  const playbackId = getMuxPlaybackId(video);
-
-  if (!playbackId) return "";
-
-  return `https://stream.mux.com/${playbackId}.m3u8`;
-}
-
-function MuxPreviewVideo({
+function VodPosterPreview({
   video,
   className = "",
 }: {
   video: any;
   className?: string;
 }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const previewUrl = useMemo(() => getMuxPreviewUrl(video), [video]);
-  const posterUrl = useMemo(() => getMuxPosterUrl(video), [video]);
-
-  useEffect(() => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl || !previewUrl) return;
-
-    let hls: any;
-    let cancelled = false;
-
-    async function attachPreview() {
-      if (!videoEl) return;
-
-      try {
-        videoEl.muted = true;
-        videoEl.loop = true;
-        videoEl.playsInline = true;
-        videoEl.autoplay = true;
-
-        if (previewUrl.includes(".m3u8")) {
-          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
-            videoEl.src = previewUrl;
-          } else {
-            const Hls = (await import("hls.js")).default;
-
-            if (cancelled) return;
-
-            if (Hls.isSupported()) {
-              hls = new Hls({
-                enableWorker: true,
-                lowLatencyMode: false,
-                maxBufferLength: 20,
-              });
-
-              hls.loadSource(previewUrl);
-              hls.attachMedia(videoEl);
-            } else {
-              videoEl.src = previewUrl;
-            }
-          }
-        } else {
-          videoEl.src = previewUrl;
-        }
-
-        await videoEl.play().catch(() => { });
-      } catch {
-        // Keep poster fallback.
-      }
-    }
-
-    attachPreview();
-
-    return () => {
-      cancelled = true;
-
-      try {
-        if (hls) hls.destroy();
-      } catch { }
-
-      try {
-        videoEl.pause();
-        videoEl.removeAttribute("src");
-        videoEl.load();
-      } catch { }
-    };
-  }, [previewUrl]);
-
-  if (!previewUrl) {
-    return (
-      <img
-        src={posterUrl}
-        alt={video?.title || "Video preview"}
-        className={className}
-      />
-    );
-  }
-
   return (
-    <video
-      ref={videoRef}
-      poster={posterUrl}
-      muted
-      loop
-      playsInline
-      autoPlay
+    <img
+      src={getMuxPosterUrl(video)}
+      alt={video?.title || "Video preview"}
       className={className}
     />
   );
@@ -482,7 +391,7 @@ export default function VodPlayerPage({ params }: Props) {
           <div className="mt-36 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
               <div className="relative aspect-video overflow-hidden">
-                <MuxPreviewVideo
+                <VodPosterPreview
                   video={video}
                   className="h-full w-full object-cover opacity-80"
                 />
