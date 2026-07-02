@@ -432,7 +432,10 @@ export default function VodPlayerPage({ params }: Props) {
               </div>
 
               <div className="border-t border-white/10 bg-[#0b0a13] p-6">
-                <h2 className="line-clamp-2 text-2xl font-black uppercase">
+                <h2
+                  className="line-clamp-2 text-2xl font-black uppercase"
+                  style={{ fontFamily: "Glancyr" }}
+                >
                   {video?.title || "Video on demand"}
                 </h2>
 
