@@ -1059,7 +1059,10 @@ export default function BrowseSeeAllCard({ item, locale, onPreviewItem }: Props)
                 navigateOnce(href);
               }}
             >
-              <h3 className="line-clamp-2 text-xl font-black uppercase leading-tight text-white transition group-hover:text-primary">
+              <h3
+                className="line-clamp-2 text-xl font-black uppercase leading-tight text-white transition group-hover:text-primary"
+                style={{ fontFamily: "Glancyr" }}
+              >
                 {item.title}
               </h3>
 
