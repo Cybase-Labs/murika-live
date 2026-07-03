@@ -289,6 +289,15 @@ export default function LoginModal({
               Continue to sign in
               <ArrowRight className="h-4 w-4" />
             </button>
+
+            <button
+              type="button"
+              onClick={handleSignupClick}
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-5 text-sm font-black text-primary transition hover:border-primary/50 hover:bg-primary/15"
+            >
+              Sign up to continue
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>

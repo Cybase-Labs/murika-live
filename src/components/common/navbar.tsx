@@ -25,8 +25,6 @@ import AdaptiveImage from '../ui/image';
 import Logo from './logo';
 
 import {
-  buildAccountsSigninUrl,
-  getAccountsBaseUrl,
   hydrateAppAuthFromAccountsSession,
   logoutAccountsSession,
 } from '@/services/account-session';
@@ -87,10 +85,10 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [profileImageLoaded, setProfileImageLoaded] = useState(false);
   const [accountsSigninHref, setAccountsSigninHref] = useState(
-    () => `${getAccountsBaseUrl()}/${locale}/signin`
+    () => `/${locale}/signin`
   );
   const [accountsProfileHref, setAccountsProfileHref] = useState(
-    () => `${getAccountsBaseUrl()}/${locale}/profile`
+    () => `/${locale}/profile`
   );
 
   const userRole = useMemo(() => {
@@ -390,12 +388,10 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
     const profilePath =
       profile?.user_type === 'CREATIVE_HUB' ? '/profile/creative-hub' : '/profile';
-    const accountsUrl = getAccountsBaseUrl();
+    const currentPath = `${window.location.pathname}${window.location.search}`;
 
-    setAccountsSigninHref(buildAccountsSigninUrl(window.location.href));
-    setAccountsProfileHref(
-      `${accountsUrl}/${locale}${profilePath}?return_to=${encodeURIComponent(window.location.href)}`
-    );
+    setAccountsSigninHref(`/${locale}/signin?redirect=${encodeURIComponent(currentPath)}`);
+    setAccountsProfileHref(`/${locale}${profilePath}`);
   }, [locale, pathname, profile?.user_type]);
 
   const publicProfilePath = useMemo(() => {
