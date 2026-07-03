@@ -41,6 +41,7 @@ export type BrowseSeeAllCardItem = {
   videoId?: string;
   title: string;
   artist: string;
+  creatorKey?: string;
   ownerImage?: string;
   description?: string;
   image: string;

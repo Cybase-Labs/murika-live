@@ -1,6 +1,7 @@
 'use client';
 
 import { API_BASE_URL } from '@/config/api';
+import Link from 'next/link';
 import {
   useCallback,
   useEffect,
@@ -20,6 +21,7 @@ import {
   AlertCircle,
   ArrowRight,
   Bookmark,
+  CalendarDays,
   CalendarClock,
   Check,
   ChevronDown,
@@ -90,6 +92,7 @@ type ShowCard = {
   playbackKind?: 'live' | 'upcoming' | 'replay' | 'event' | 'vod';
   title: string;
   artist: string;
+  creatorKey?: string;
   description?: string;
   ownerImage?: string;
   category?: string;
@@ -144,6 +147,7 @@ const RECENT_LIVE_PAGE_SIZE = 10;
 const REPLAY_PAGE_SIZE = 10;
 const VOD_HERO_PAGE_SIZE = 10;
 const ARTISTS_PAGE_SIZE = 10;
+const HERO_SLIDE_INTERVAL_MS = 14000;
 const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
 
 function normalizeArray(response: any) {
@@ -1006,6 +1010,22 @@ function formatScheduledMetaLabel(date?: string) {
   const timeLabel = formatScheduledTimeLabel(date);
 
   return timeLabel ? `${dayLabel}, ${timeLabel}` : dayLabel;
+}
+
+function formatHeroDate(value?: string) {
+  if (!value) return '';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
 }
 
 function RailDatePill({ label }: { label: string }) {
@@ -2921,6 +2941,63 @@ function getVodArtistName(source: any) {
   return 'Murika Creator';
 }
 
+function slugifyCreatorKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function getVodCreatorKey(source: any) {
+  const profile =
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.creativeProfile ||
+    source?.creative_profile ||
+    source?.profile ||
+    source?.userProfile ||
+    source?.user_profile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.owner?.creativeProfile ||
+    source?.owner?.creative_profile ||
+    source?.owner?.profile ||
+    {};
+
+  const key =
+    source?.creatorId ||
+    source?.creator_id ||
+    source?.creativeProfileId ||
+    source?.creative_profile_id ||
+    source?.profileId ||
+    source?.profile_id ||
+    source?.ownerId ||
+    source?.owner_id ||
+    source?.userId ||
+    source?.user_id ||
+    source?.owner?.id ||
+    source?.owner?.userId ||
+    source?.owner?.user_id ||
+    profile?.id ||
+    profile?.username ||
+    profile?.slug ||
+    source?.owner?.username ||
+    source?.creatorUsername ||
+    source?.creator_username;
+
+  if (typeof key === 'string' && key.trim()) return key.trim();
+  if (typeof key === 'number' && Number.isFinite(key)) return String(key);
+
+  return slugifyCreatorKey(getVodArtistName(source));
+}
+
+function getCreatorVideosHref(locale: string, creatorKey?: string) {
+  if (!creatorKey) return '';
+
+  return `/${locale}/browse/creators/${encodeURIComponent(creatorKey)}/videos`;
+}
+
 function mapVodToShowCard(source: any): ShowCard {
   const playbackId = extractPlaybackId(source);
   const title =
@@ -2943,6 +3020,7 @@ function mapVodToShowCard(source: any): ShowCard {
     playbackKind: 'vod',
     title,
     artist: getVodArtistName(source),
+    creatorKey: getVodCreatorKey(source),
     description: source?.description || source?.summary || source?.video?.description || '',
     ownerImage: getOrganiserProfileImage(source),
     image: getVodImageFromSource(source),
@@ -3652,6 +3730,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     id: 'murika-fallback-hero',
     title: DEFAULT_HERO_TITLE,
     artist: DEFAULT_HERO_ARTIST,
+    creatorKey: 'murika-creatives',
     image: DEFAULT_HERO_IMAGE,
     isFree: true,
   };
@@ -3684,6 +3763,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       (heroCtaItem.isLive ? 0 : undefined))
     : (heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined));
   const heroViewerLabel = formatViewerCount(heroViewerCount);
+  const heroDateLabel = heroIsVod ? formatHeroDate(heroCtaItem.date) : '';
+  const heroCreatorHref = getCreatorVideosHref(locale, heroCtaItem.creatorKey);
   const heroDescription =
     heroCtaItem.description ||
     (heroIsVod
@@ -3695,7 +3776,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
     const interval = window.setInterval(() => {
       setActiveHeroIndex(prev => (prev + 1) % carouselItems.length);
-    }, 8000);
+    }, HERO_SLIDE_INTERVAL_MS);
 
     return () => window.clearInterval(interval);
   }, [carouselItems.length]);
@@ -3798,18 +3879,33 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                   {heroDescription}
                 </p>
 
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20 bg-white/10">
-                    <img
-                      src={heroCtaItem.ownerImage || DEFAULT_HERO_IMAGE}
-                      alt={heroCtaItem.artist}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+                <div className="flex flex-wrap items-center gap-4 text-sm font-black text-white/80 md:text-base">
+                  <Link
+                    href={heroCreatorHref || '#'}
+                    aria-disabled={!heroCreatorHref}
+                    className={`inline-flex items-center gap-2 rounded-full transition ${
+                      heroCreatorHref
+                        ? 'cursor-pointer hover:text-white'
+                        : 'pointer-events-none cursor-default'
+                    }`}
+                  >
+                    <span className="h-10 w-10 overflow-hidden rounded-full border border-white/20 bg-white/10">
+                      <img
+                        src={heroCtaItem.ownerImage || DEFAULT_HERO_IMAGE}
+                        alt={heroCtaItem.artist}
+                        className="h-full w-full object-cover"
+                      />
+                    </span>
 
-                  <p className="text-base font-black text-white/85 md:text-lg">
                     {heroCtaItem.artist}
-                  </p>
+                  </Link>
+
+                  {heroDateLabel && (
+                    <span className="inline-flex items-center gap-2 text-white/70">
+                      <CalendarDays className="h-4 w-4 text-primary" />
+                      {heroDateLabel}
+                    </span>
+                  )}
 
                   {heroCtaItem.isLive && (
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-xs font-black uppercase tracking-wide text-white">
