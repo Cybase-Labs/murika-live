@@ -23,6 +23,7 @@ type SectionKey = 'live' | 'upcoming' | 'recent-live' | 'vod' | 'replays' | 'art
 
 const PAGE_SIZE = 10;
 const FALLBACK_IMAGE = '/images/auth/122879.jpg.jpeg';
+const HERO_SLIDE_INTERVAL_MS = 14000;
 
 const SECTION_CONFIG: Record<
   SectionKey,
@@ -633,6 +634,7 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
       source?.creator_name ||
       source?.owner?.creative_names ||
       'Murika Creator',
+    creatorKey: getVodCreatorKey(source),
     description: source?.description || source?.summary || '',
     image: image || FALLBACK_IMAGE,
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
@@ -640,6 +642,63 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
     playbackId,
     type: 'vod',
   };
+}
+
+function slugifyCreatorKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function getVodCreatorKey(source: any) {
+  const profile =
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.creativeProfile ||
+    source?.creative_profile ||
+    source?.profile ||
+    source?.userProfile ||
+    source?.user_profile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.owner?.creativeProfile ||
+    source?.owner?.creative_profile ||
+    source?.owner?.profile ||
+    {};
+
+  const key =
+    source?.creatorId ||
+    source?.creator_id ||
+    source?.creativeProfileId ||
+    source?.creative_profile_id ||
+    source?.profileId ||
+    source?.profile_id ||
+    source?.ownerId ||
+    source?.owner_id ||
+    source?.userId ||
+    source?.user_id ||
+    source?.owner?.id ||
+    source?.owner?.userId ||
+    source?.owner?.user_id ||
+    profile?.id ||
+    profile?.username ||
+    profile?.slug ||
+    source?.owner?.username ||
+    source?.creatorUsername ||
+    source?.creator_username;
+
+  if (typeof key === 'string' && key.trim()) return key.trim();
+  if (typeof key === 'number' && Number.isFinite(key)) return String(key);
+
+  return slugifyCreatorKey(getArtistName(source));
+}
+
+function getCreatorVideosHref(locale: string, creatorKey?: string) {
+  if (!creatorKey) return '';
+
+  return `/${locale}/browse/creators/${encodeURIComponent(creatorKey)}/videos`;
 }
 
 function mapArtistToCard(source: any): BrowseSeeAllCardItem {
@@ -952,7 +1011,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
     const interval = window.setInterval(() => {
       setActiveHeroIndex(current => (current + 1) % heroCarouselItems.length);
-    }, 8000);
+    }, HERO_SLIDE_INTERVAL_MS);
 
     return () => window.clearInterval(interval);
   }, [usesHeroCarousel, heroCarouselItems.length]);
@@ -995,6 +1054,10 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const heroArtist = displayHeroItem?.artist || config.eyebrow;
   const heroDateLabel = formatHeroDate(displayHeroItem?.date);
   const heroActionHref = getHeroActionHref(locale, displayHeroItem);
+  const heroCreatorHref =
+    isVodSection && displayHeroItem
+      ? getCreatorVideosHref(locale, displayHeroItem.creatorKey)
+      : '';
   const heroDescription =
     displayHeroItem?.description ||
     (isVodSection ? 'Stream this video anytime on Murika.' : config.description);
@@ -1044,7 +1107,15 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
                 {displayHeroItem && (isUpcomingSection || isVodSection) && (
                   <div className="mt-6 flex flex-wrap items-center gap-4 text-sm font-black text-white/80">
-                    <span className="inline-flex items-center gap-2">
+                    <Link
+                      href={heroCreatorHref || '#'}
+                      aria-disabled={!heroCreatorHref}
+                      className={`inline-flex items-center gap-2 rounded-full transition ${
+                        heroCreatorHref
+                          ? 'cursor-pointer hover:text-white'
+                          : 'pointer-events-none cursor-default'
+                      }`}
+                    >
                       <span className="h-9 w-9 overflow-hidden rounded-full border border-white/20 bg-white/10">
                         <img
                           src={displayHeroItem.ownerImage || FALLBACK_IMAGE}
@@ -1053,7 +1124,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                         />
                       </span>
                       {heroArtist}
-                    </span>
+                    </Link>
 
                     {heroDateLabel && (
                       <span className="inline-flex items-center gap-2 text-white/70">
