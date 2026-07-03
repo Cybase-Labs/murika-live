@@ -10,8 +10,6 @@ dist
 build
 
 # env files
-.env
-.env.*
 !.env.example
 
 # logs
@@ -21,3 +19,6 @@ pnpm-debug.log*
 
 # macOS
 .DS_Store
+config.bat
+.env.local
+tsconfig.tsbuildinfo
