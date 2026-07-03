@@ -90,6 +90,7 @@ type ShowCard = {
   playbackKind?: 'live' | 'upcoming' | 'replay' | 'event' | 'vod';
   title: string;
   artist: string;
+  description?: string;
   ownerImage?: string;
   category?: string;
   image: string;
@@ -135,7 +136,6 @@ const HERO_VIDEO =
 const DEFAULT_HERO_IMAGE = '/images/auth/122879.jpg.jpeg';
 const DEFAULT_HERO_TITLE = 'Discover Rwanda’s Creative Pulse';
 const DEFAULT_HERO_ARTIST = 'Murika Creatives';
-
 const HOVER_WIDTH = 350;
 const HOVER_IMAGE_HEIGHT = 250;
 const LIVE_PAGE_SIZE = 10;
@@ -838,6 +838,73 @@ function getShowPreviewUrl(item: ShowCard) {
   }
 
   return '';
+}
+
+function getHeroBackgroundVideoUrl(item: ShowCard) {
+  if (item.playbackKind !== 'vod' || !item.playbackId) return '';
+
+  return `https://stream.mux.com/${item.playbackId}.m3u8`;
+}
+
+function HeroBackgroundVideo({ src, poster }: { src: string; poster: string }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !src) return;
+
+    let hlsInstance: any = null;
+    let cancelled = false;
+
+    async function loadVideo() {
+      if (!video || cancelled) return;
+
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+
+      if (src.includes('.m3u8')) {
+        if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = src;
+        } else {
+          const Hls = (await import('hls.js')).default;
+
+          if (!cancelled && Hls.isSupported()) {
+            hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: false });
+            hlsInstance.loadSource(src);
+            hlsInstance.attachMedia(video);
+          } else {
+            video.src = src;
+          }
+        }
+      } else {
+        video.src = src;
+      }
+
+      await video.play().catch(() => {});
+    }
+
+    void loadVideo();
+
+    return () => {
+      cancelled = true;
+      hlsInstance?.destroy();
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [src]);
+
+  return (
+    <video
+      ref={ref}
+      poster={poster}
+      muted
+      playsInline
+      aria-hidden="true"
+      className="absolute inset-0 h-full w-full object-cover object-center md:object-[68%_center]"
+    />
+  );
 }
 
 function formatRailDateLabel(date?: string) {
@@ -2876,6 +2943,7 @@ function mapVodToShowCard(source: any): ShowCard {
     playbackKind: 'vod',
     title,
     artist: getVodArtistName(source),
+    description: source?.description || source?.summary || source?.video?.description || '',
     ownerImage: getOrganiserProfileImage(source),
     image: getVodImageFromSource(source),
     badge: 'Video on Demand',
@@ -3570,12 +3638,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const hasLiveStreams = mappedLivestreamsWithViewerCounts.length > 0;
   const hasUpcomingStreams = mappedUpcomingWithViewerCounts.length > 0;
   const hasVodHeroItems = mappedVodHeroItems.length > 0;
-  const carouselItems = hasLiveStreams
-    ? mappedLivestreamsWithViewerCounts
-    : hasUpcomingStreams
-      ? mappedUpcomingWithViewerCounts
-      : hasVodHeroItems
-        ? mappedVodHeroItems
+  const carouselItems = hasVodHeroItems
+    ? mappedVodHeroItems
+    : hasLiveStreams
+      ? mappedLivestreamsWithViewerCounts
+      : hasUpcomingStreams
+        ? mappedUpcomingWithViewerCounts
         : [];
 
   const activeHeroIndexSafe = Math.min(activeHeroIndex, Math.max(0, carouselItems.length - 1));
@@ -3609,12 +3677,18 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     formatScheduledMetaLabel(heroCtaItem.scheduledAt || heroCtaItem.date) ||
     'Coming Soon';
   const heroUsesImage = !!heroCtaItem?.image;
+  const heroBackgroundVideoUrl = heroIsVod ? getHeroBackgroundVideoUrl(heroCtaItem) : '';
   const heroViewerCount = heroCtaItem.streamRouteId
     ? (viewerCounts[heroCtaItem.streamRouteId] ??
       heroCtaItem.viewerCount ??
       (heroCtaItem.isLive ? 0 : undefined))
     : (heroCtaItem.viewerCount ?? (heroCtaItem.isLive ? 0 : undefined));
   const heroViewerLabel = formatViewerCount(heroViewerCount);
+  const heroDescription =
+    heroCtaItem.description ||
+    (heroIsVod
+      ? 'Stream this video anytime on Murika.'
+      : 'Discover live broadcasts, creative shows, and cultural moments from Murika.');
 
   useEffect(() => {
     if (carouselItems.length <= 1) return;
@@ -3653,7 +3727,22 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         }
       `}</style>
       <section className="relative z-10 h-screen w-screen overflow-hidden bg-black">
-        {heroUsesImage ? (
+        {heroBackgroundVideoUrl ? (
+          <>
+            {heroUsesImage && (
+              <img
+                src={heroCtaItem.image}
+                alt={heroCtaItem.title}
+                className="absolute inset-0 h-full w-full object-cover object-center md:object-[68%_center]"
+              />
+            )}
+
+            <HeroBackgroundVideo
+              src={heroBackgroundVideoUrl}
+              poster={heroCtaItem.image || DEFAULT_HERO_IMAGE}
+            />
+          </>
+        ) : heroUsesImage ? (
           <img
             src={heroCtaItem.image}
             alt={heroCtaItem.title}
@@ -3673,10 +3762,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           </video>
         )}
 
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.96)_0%,rgba(0,0,0,0.88)_20%,rgba(0,0,0,0.58)_42%,rgba(0,0,0,0.22)_72%,rgba(0,0,0,0.08)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black via-black/65 to-transparent" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_68%_42%,rgba(247,24,73,0.12),transparent_30%),linear-gradient(90deg,rgba(0,0,0,0.97)_0%,rgba(0,0,0,0.9)_22%,rgba(0,0,0,0.58)_46%,rgba(0,0,0,0.18)_76%,rgba(0,0,0,0.06)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-black via-black/72 to-transparent" />
 
-        {!heroUsesImage && (
+        {!heroUsesImage && !heroBackgroundVideoUrl && (
           <button
             type="button"
             onClick={toggleMuted}
@@ -3691,12 +3780,23 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           <div className="w-full px-[var(--page-gutter)]">
             <div className="w-full">
               <div className="max-w-4xl">
+                {heroIsVod && (
+                  <div className="mb-5 inline-flex items-center gap-2 rounded-sm bg-primary px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white">
+                    <Clapperboard className="h-3.5 w-3.5" />
+                    Video on Demand
+                  </div>
+                )}
+
                 <h1
-                  className="text-xl tracking-tight text-white sm:text-2xl md:text-3xl lg:text-4xl mb-6 max-w-2xl uppercase text-left leading-[1.02]"
+                  className="mb-5 max-w-3xl text-left text-3xl uppercase leading-[0.95] tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl"
                   style={{ fontFamily: 'Glancyr' }}
                 >
                   {heroCtaItem.title}
                 </h1>
+
+                <p className="mb-6 max-w-2xl text-sm font-semibold leading-6 text-white/78 md:text-base">
+                  {heroDescription}
+                </p>
 
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20 bg-white/10">
@@ -3753,7 +3853,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                     <button
                       type="button"
                       onClick={() => router.push(heroCtaPlayerHref || heroCtaHref)}
-                      className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                      className="inline-flex h-14 cursor-pointer items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
                     >
                       <Play className="mr-2 h-4 w-4 fill-current" />
                       {heroCtaText}
@@ -3762,7 +3862,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                     <button
                       type="button"
                       onClick={() => requireAuthNavigate(heroCtaPlayerHref || heroCtaHref)}
-                      className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                      className="inline-flex h-14 cursor-pointer items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
                     >
                       <Play className="mr-2 h-4 w-4 fill-current" />
                       {heroCtaItem.isLive ? 'Watch live' : heroCtaText}
@@ -3771,7 +3871,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                     <button
                       type="button"
                       onClick={() => requireAuthAction(() => setIsCartOpen(true))}
-                      className="inline-flex h-14 items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                      className="inline-flex h-14 cursor-pointer items-center justify-center rounded-full bg-white px-8 text-base font-black text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
                     >
                       {heroCtaText}
                     </button>
@@ -3785,6 +3885,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         {carouselItems.length > 0 && (
           <div className="absolute bottom-8 left-0 right-0 z-30 px-[var(--page-gutter)]">
             <div className="w-full">
+              <p className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-white/78">
+                {hasVodHeroItems ? 'Videos on Demand' : 'Featured now'}
+              </p>
+
               <div className="flex max-w-4xl items-end gap-3 overflow-x-auto pb-2 scrollbar-hide">
                 {carouselItems.slice(0, 5).map((item, index) => {
                   const isActive = index === activeHeroIndexSafe;
@@ -3795,7 +3899,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveHeroIndex(index)}
-                      className="group shrink-0 text-left"
+                      className="group shrink-0 cursor-pointer text-left"
                       aria-label={`Show ${item.title}`}
                     >
                       <div
@@ -3816,6 +3920,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                         {item.isLive && (
                           <div className="absolute left-2 top-2 rounded bg-primary px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
                             Live
+                          </div>
+                        )}
+
+                        {item.playbackKind === 'vod' && (
+                          <div className="absolute left-2 top-2 rounded-sm bg-primary px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+                            VOD
                           </div>
                         )}
                       </div>
