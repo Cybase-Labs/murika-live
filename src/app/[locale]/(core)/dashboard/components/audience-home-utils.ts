@@ -1,0 +1,37 @@
+import type { AudienceStreamAccessStatus } from "@/lib/dashboard/mock-tickets";
+
+export function streamStatusLabel(status: AudienceStreamAccessStatus) {
+  const labels: Record<AudienceStreamAccessStatus, string> = {
+    live_available: "Live access available",
+    upcoming: "Upcoming",
+    active: "Active",
+    completed: "Completed",
+    refunded: "Refunded",
+    failed: "Failed",
+  };
+
+  return labels[status];
+}
+
+export function streamStatusTone(status: AudienceStreamAccessStatus) {
+  if (status === "live_available" || status === "active") return "green";
+  if (status === "upcoming") return "blue";
+  if (status === "refunded" || status === "failed") return "red";
+  return "gray";
+}
+
+export function formatStreamDate(date: string, time?: string) {
+  const value = new Date(time ? `${date}T${time}` : date);
+
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(time
+      ? {
+          hour: "numeric",
+          minute: "2-digit",
+        }
+      : {}),
+  }).format(value);
+}
