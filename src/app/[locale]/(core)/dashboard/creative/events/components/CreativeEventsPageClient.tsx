@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { CalendarCheck, Download, Plus, Radio, Ticket, Users, WalletCards } from "lucide-react";
+import { CalendarCheck, Download, Plus, Radio, Users, WalletCards } from "lucide-react";
 import { EmptyState, FilterTabs, MetricCard, PageHeader } from "@/components/dashboard";
 import {
   type DashboardEvent,
@@ -35,7 +35,7 @@ export default function CreativeEventsPageClient() {
         acc.liveUpcoming += event.status === "upcoming" || event.status === "live_ready" ? 1 : 0;
         acc.drafts += event.status === "draft" ? 1 : 0;
         acc.totalRevenue += event.revenue;
-        acc.totalAttendees += event.totalAttendees;
+        acc.totalViewers += event.streamAccessSold;
         return acc;
       },
       {
@@ -43,7 +43,7 @@ export default function CreativeEventsPageClient() {
         liveUpcoming: 0,
         drafts: 0,
         totalRevenue: 0,
-        totalAttendees: 0,
+        totalViewers: 0,
       },
     );
   }, []);
@@ -122,7 +122,7 @@ export default function CreativeEventsPageClient() {
       <PageHeader
         eyebrow="Creative"
         title="Events"
-        description="Manage your live, upcoming, draft, and replay events."
+        description="Manage your livestreams, upcoming broadcasts, drafts, and replays."
         action={
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
@@ -148,7 +148,7 @@ export default function CreativeEventsPageClient() {
         <MetricCard
           label="Total Events"
           value={summary.totalEvents.toLocaleString()}
-          detail="Across published and draft events"
+          detail="Across livestreams and drafts"
           icon={CalendarCheck}
         />
         <MetricCard
@@ -160,19 +160,19 @@ export default function CreativeEventsPageClient() {
         <MetricCard
           label="Drafts"
           value={summary.drafts.toLocaleString()}
-          detail="Still in setup"
-          icon={Ticket}
+          detail="Broadcasts still in setup"
+          icon={Radio}
         />
         <MetricCard
           label="Total Revenue"
           value={formatCurrency(summary.totalRevenue)}
-          detail="Gross mock ticket revenue"
+          detail="Gross livestream revenue"
           icon={WalletCards}
         />
         <MetricCard
-          label="Total Attendees"
-          value={summary.totalAttendees.toLocaleString()}
-          detail="Physical and streaming access"
+          label="Total Viewers"
+          value={summary.totalViewers.toLocaleString()}
+          detail="Stream access sold"
           icon={Users}
         />
       </div>

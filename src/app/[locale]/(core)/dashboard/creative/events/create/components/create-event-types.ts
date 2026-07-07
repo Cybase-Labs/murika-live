@@ -1,5 +1,5 @@
 export type EventFormat = "in_person" | "virtual" | "hybrid";
-export type StreamAccessType = "free_for_everyone" | "free_for_ticket_holders" | "paid_stream_access" | "private_invite_only";
+export type StreamAccessType = "free_for_everyone" | "paid_stream_access";
 export type ReplayAvailability = "public" | "ticket_holders_only" | "paid_replay_access" | "private";
 export type ReplayExpiry = "none" | "7_days" | "14_days" | "30_days" | "custom";
 export type EventVisibility = "public" | "unlisted" | "private";
@@ -57,8 +57,6 @@ export type CreateEventFormState = {
   publishing: {
     visibility: EventVisibility;
     status: PublishingStatus;
-    externalRegistrationEnabled: boolean;
-    externalRegistrationUrl: string;
   };
 };
 
@@ -74,7 +72,7 @@ export const defaultCreateEventState: CreateEventFormState = {
   date: "",
   startTime: "",
   endTime: "",
-  format: "hybrid",
+  format: "virtual",
   location: {
     venueName: "",
     address: "",
@@ -86,7 +84,7 @@ export const defaultCreateEventState: CreateEventFormState = {
     isPaid: true,
     currency: "RWF",
     physicalTicket: {
-      enabled: true,
+      enabled: false,
       name: "General Admission",
       amount: "",
       quantity: "",
@@ -116,12 +114,12 @@ export const defaultCreateEventState: CreateEventFormState = {
   publishing: {
     visibility: "public",
     status: "draft",
-    externalRegistrationEnabled: false,
-    externalRegistrationUrl: "",
   },
 };
 
 export function createEventPayload(form: CreateEventFormState) {
+  const hasLocation = form.format === "in_person" || form.format === "hybrid";
+
   return {
     title: form.title,
     shortDescription: form.shortDescription,
@@ -133,13 +131,21 @@ export function createEventPayload(form: CreateEventFormState) {
     startTime: form.startTime,
     endTime: form.endTime,
     format: form.format,
-    location: {
-      venueName: form.location.venueName,
-      address: form.location.address,
-      city: form.location.city,
-      mapLink: form.location.mapLink,
-      capacity: form.location.capacity,
-    },
+    location: hasLocation
+      ? {
+          venueName: form.location.venueName,
+          address: form.location.address,
+          city: form.location.city,
+          mapLink: form.location.mapLink,
+          capacity: form.location.capacity,
+        }
+      : {
+          venueName: "",
+          address: "",
+          city: "",
+          mapLink: "",
+          capacity: "",
+        },
     ticketing: {
       isPaid: form.ticketing.isPaid,
       currency: form.ticketing.currency,
@@ -173,8 +179,6 @@ export function createEventPayload(form: CreateEventFormState) {
     publishing: {
       visibility: form.publishing.visibility,
       status: form.publishing.status,
-      externalRegistrationEnabled: form.publishing.externalRegistrationEnabled,
-      externalRegistrationUrl: form.publishing.externalRegistrationUrl,
     },
   };
 }

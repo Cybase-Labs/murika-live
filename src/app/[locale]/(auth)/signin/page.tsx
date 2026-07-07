@@ -42,7 +42,8 @@ export default function PasswordLogin() {
     setIsMounted(true);
   }, []);
 
-  const homePath = `/${locale}`;
+  const audienceDashboardPath = `/${locale}/dashboard`;
+  const creativeDashboardPath = `/${locale}/dashboard/creative`;
   const redirectParam = searchParams.get('redirect');
 
   const getSafeRedirectPath = useCallback(() => {
@@ -61,11 +62,19 @@ export default function PasswordLogin() {
       return null;
     }
 
-    if (redirectParam === `/${locale}` || redirectParam.startsWith(`/${locale}/`)) {
+    if (redirectParam === '/' || redirectParam === `/${locale}` || redirectParam === `/${locale}/`) {
+      return null;
+    }
+
+    if (redirectParam.startsWith(`/${locale}/`)) {
       return redirectParam;
     }
 
     const pathWithoutLocale = redirectParam.replace(/^\/[a-z]{2}(?=\/)/, '');
+
+    if (pathWithoutLocale === '/' || pathWithoutLocale === '') {
+      return null;
+    }
 
     return `/${locale}${pathWithoutLocale}`;
   }, [redirectParam, locale]);
@@ -80,12 +89,16 @@ export default function PasswordLogin() {
     [locale, getSafeRedirectPath]
   );
 
-  const resolveProfilePath = (userType?: string | null) => {
-    if (userType === 'CREATIVE_HUB') {
-      return `/${locale}/profile/creative-hub`;
+  const isCreativeUserType = (userType?: string | null) => {
+    return userType === 'CREATIVE_HUB' || userType === 'CREATIVE_ARTIST';
+  };
+
+  const resolvePostAuthPath = (userType?: string | null) => {
+    if (isCreativeUserType(userType)) {
+      return creativeDashboardPath;
     }
 
-    return `/${locale}/profile`;
+    return audienceDashboardPath;
   };
 
   const setProfileSkeletonFlag = (nextPath: string) => {
@@ -154,7 +167,7 @@ export default function PasswordLogin() {
 
     const safeRedirect = getSafeRedirectPath();
 
-    router.replace(safeRedirect || homePath);
+    router.replace(safeRedirect || audienceDashboardPath);
   };
 
   const redirectAfterSuccessfulAuth = (userType?: string | null) => {
@@ -167,7 +180,7 @@ export default function PasswordLogin() {
       return;
     }
 
-    const nextPath = resolveProfilePath(userType);
+    const nextPath = resolvePostAuthPath(userType);
     setProfileSkeletonFlag(nextPath);
     router.replace(nextPath);
   };
@@ -234,7 +247,7 @@ export default function PasswordLogin() {
             return;
           }
 
-          const nextPath = resolveProfilePath(userType);
+          const nextPath = resolvePostAuthPath(userType);
           setProfileSkeletonFlag(nextPath);
           router.replace(nextPath);
           return;
@@ -275,7 +288,7 @@ export default function PasswordLogin() {
             return;
           }
 
-          const profilePath = resolveProfilePath(profile.user_type || getUserTypeHint());
+          const profilePath = resolvePostAuthPath(profile.user_type || getUserTypeHint());
           setProfileSkeletonFlag(profilePath);
           router.replace(profilePath);
           return;
@@ -484,9 +497,27 @@ export default function PasswordLogin() {
 
     onError: (error: any) => {
       console.error('Google login error:', error);
-      setError(error.response?.data?.message || t('googleFailed'));
+      setError(getGoogleLoginErrorMessage(error, t('googleFailed')));
     },
   });
+
+  const getGoogleLoginErrorMessage = (error: any, fallback: string) => {
+    const data = error?.response?.data;
+    const status = error?.response?.status;
+    const candidate =
+      data?.message ||
+      data?.error ||
+      data?.details ||
+      data?.data?.message ||
+      data?.data?.error ||
+      error?.message;
+
+    if (candidate) {
+      return status ? `Google login failed (${status}): ${candidate}` : `Google login failed: ${candidate}`;
+    }
+
+    return fallback;
+  };
 
   const handleGoogleLogin = () => {
     if (typeof window !== 'undefined' && (window as any).google) {
