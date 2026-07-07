@@ -1573,8 +1573,8 @@ function VodRailCard({ item, locale }: { item: VodCard; locale: string }) {
                 </div>
 
                 <h3
-                  className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary"
-                  style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                  className="mt-4 line-clamp-1 font-black uppercase text-primary"
+                  style={{ fontFamily: 'Glancyr, Impact, sans-serif', fontSize:'20px' }}
                 >
                   {item.title}
                 </h3>
