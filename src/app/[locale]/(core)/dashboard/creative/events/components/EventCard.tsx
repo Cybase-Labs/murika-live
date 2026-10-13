@@ -3,14 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { CalendarDays, Eye, KeyRound, MapPin, Settings2, Users } from "lucide-react";
+import { CalendarDays, Eye, KeyRound, Radio, Settings2, Users } from "lucide-react";
 import { ProgressBar, StatusBadge } from "@/components/dashboard";
 import {
   type DashboardEvent,
   type DashboardEventStatus,
   type DashboardPayoutStatus,
   formatEventStatus,
-  formatEventType,
   formatPayoutStatus,
 } from "@/lib/dashboard/mock-events";
 
@@ -55,7 +54,7 @@ function formatEventDate(date: string, time: string) {
 
 export default function EventCard({ event, onCredentials }: EventCardProps) {
   const locale = useLocale();
-  const soldTickets = event.physicalTicketsSold + event.streamAccessSold;
+  const soldAccess = event.streamAccessSold;
 
   return (
     <article className="overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.045] shadow-2xl shadow-black/20">
@@ -71,7 +70,7 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
           <div className="absolute left-4 top-4 flex flex-wrap gap-2">
             <StatusBadge label={formatEventStatus(event.status)} tone={statusTone[event.status]} />
-            <StatusBadge label={formatEventType(event.type)} tone="gray" />
+            <StatusBadge label="livestream" tone="gray" />
           </div>
         </div>
 
@@ -87,7 +86,7 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
                   {formatEventDate(event.date, event.time)}
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-primary" />
+                  <Radio className="h-4 w-4 text-primary" />
                   {event.venue}
                 </span>
               </div>
@@ -120,21 +119,15 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
           </div>
 
           <div className="mt-6">
-            <ProgressBar value={soldTickets} max={event.ticketGoal} label="Ticket sales progress" />
+            <ProgressBar value={soldAccess} max={event.ticketGoal} label="Stream access sales progress" />
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl bg-white/[0.04] p-4">
-              <p className="text-xs font-semibold text-zinc-500">Attendees</p>
+              <p className="text-xs font-semibold text-zinc-500">Viewers</p>
               <p className="mt-2 flex items-center gap-2 text-lg font-bold text-white">
                 <Users className="h-4 w-4 text-primary" />
-                {event.totalAttendees.toLocaleString()}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-white/[0.04] p-4">
-              <p className="text-xs font-semibold text-zinc-500">Physical tickets</p>
-              <p className="mt-2 text-lg font-bold text-white">
-                {event.physicalTicketsSold.toLocaleString()}
+                {event.streamAccessSold.toLocaleString()}
               </p>
             </div>
             <div className="rounded-2xl bg-white/[0.04] p-4">

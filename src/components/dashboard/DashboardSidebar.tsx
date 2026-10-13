@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { usePathname } from "next/navigation";
+import { LogOut } from "lucide-react";
 import Logo from "@/components/common/logo";
+import { canAccessCreativeDashboard, type DashboardUser } from "@/lib/dashboard/auth";
 import DashboardModeSwitcher from "./DashboardModeSwitcher";
 import {
   audienceNavItems,
@@ -14,7 +16,9 @@ import {
 
 type DashboardSidebarProps = {
   mode: DashboardMode;
+  currentUser?: DashboardUser | null;
   onNavigate?: () => void;
+  onLogout?: () => void;
 };
 
 function isActivePath(pathname: string, href: string, locale: string) {
@@ -76,10 +80,12 @@ function NavSection({
   );
 }
 
-export default function DashboardSidebar({ mode, onNavigate }: DashboardSidebarProps) {
+export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogout }: DashboardSidebarProps) {
   const locale = useLocale();
   const pathname = usePathname() || "";
-  const primaryItems = mode === "creative" ? creativeNavItems : audienceNavItems;
+  const canUseCreativeMode = canAccessCreativeDashboard(currentUser ?? null);
+  const visibleMode = mode === "creative" && canUseCreativeMode ? "creative" : "audience";
+  const primaryItems = visibleMode === "creative" ? creativeNavItems : audienceNavItems;
 
   return (
     <aside className="flex h-full flex-col border-r border-white/10 bg-zinc-950/80 px-4 py-5 backdrop-blur-xl">
@@ -97,11 +103,11 @@ export default function DashboardSidebar({ mode, onNavigate }: DashboardSidebarP
         </span>
       </Link>
 
-      <DashboardModeSwitcher mode={mode} />
+      <DashboardModeSwitcher mode={visibleMode} currentUser={currentUser} />
 
       <div className="mt-7 space-y-7">
         <NavSection
-          label={mode === "creative" ? "Creative" : "Audience"}
+          label={visibleMode === "creative" ? "Creative" : "Audience"}
           items={primaryItems}
           locale={locale}
           pathname={pathname}
@@ -109,15 +115,28 @@ export default function DashboardSidebar({ mode, onNavigate }: DashboardSidebarP
         />
       </div>
 
-      <div className="mt-auto rounded-3xl border border-white/10 bg-[linear-gradient(135deg,rgba(247,24,73,0.18),rgba(152,103,246,0.16))] p-4">
-        <p className="text-sm font-bold text-white">
-          {mode === "creative" ? "Ready for the next show?" : "Your events, one place"}
-        </p>
-        <p className="mt-2 text-sm leading-5 text-zinc-400">
-          {mode === "creative"
-            ? "Manage event setup, attendees, analytics, and payouts from one routed workspace."
-            : "Track tickets, replays, payments, and receipts without leaving Murika."}
-        </p>
+      <div className="mt-auto space-y-3">
+        <div className="rounded-3xl border border-white/10 bg-[linear-gradient(135deg,rgba(247,24,73,0.18),rgba(152,103,246,0.16))] p-4">
+          <p className="text-sm font-bold text-white">
+            {visibleMode === "creative" ? "Ready for the next show?" : "Your events, one place"}
+          </p>
+          <p className="mt-2 text-sm leading-5 text-zinc-400">
+            {visibleMode === "creative"
+              ? "Manage event setup, attendees, analytics, and payouts from one routed workspace."
+              : "Track tickets, replays, payments, and receipts without leaving Murika."}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+        >
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-red-500/10 text-red-300">
+            <LogOut className="h-4 w-4" />
+          </span>
+          <span>Logout</span>
+        </button>
       </div>
     </aside>
   );
