@@ -25,6 +25,9 @@ export default function SignupPage() {
     const searchParams = useSearchParams();
     const locale = useLocale();
     const t = useTranslations('auth');
+    const signupRole = searchParams.get('role')?.toLowerCase();
+    const isCreativeSignup = signupRole === 'creative';
+    const defaultProfileType = isCreativeSignup ? UserType.CREATIVE_HUB : UserType.GUEST_USER;
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -32,12 +35,13 @@ export default function SignupPage() {
 
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
-    const [selectedProfileType, setSelectedProfileType] = useState<UserType | null>(null);
-    const [showProfileTypeModal, setShowProfileTypeModal] = useState(true);
+    const [selectedProfileType, setSelectedProfileType] = useState<UserType | null>(defaultProfileType);
+    const [showProfileTypeModal, setShowProfileTypeModal] = useState(false);
     const [isRedirecting, setIsRedirecting] = useState(false);
     const [isMounted, setIsMounted] = useState(false);
 
     const isGuestUser = selectedProfileType === UserType.GUEST_USER;
+    const accountTypeLabel = isCreativeSignup ? 'Creative account' : 'Audience account';
 
     useEffect(() => {
         setIsMounted(true);
@@ -106,7 +110,7 @@ export default function SignupPage() {
             if (redirect) return redirect;
         }
 
-        return `/${locale}`;
+        return `/${locale}/dashboard`;
     }, [locale, normalizeInternalRedirect, searchParams]);
 
     const clearPostAuthRedirects = useCallback(() => {
@@ -152,17 +156,34 @@ export default function SignupPage() {
             const storedProfileType = sessionStorage.getItem('selectedProfileType') as UserType | null;
             const token = localStorage.getItem('authToken');
 
-            if (token && storedProfileType) {
+            if (isCreativeSignup) {
+                sessionStorage.setItem('selectedProfileType', UserType.CREATIVE_HUB);
+                setSelectedProfileType(UserType.CREATIVE_HUB);
+                setShowProfileTypeModal(false);
+
+                if (token) {
+                    redirectAfterSignup(UserType.CREATIVE_HUB);
+                }
+
+                return;
+            }
+
+            if (token && storedProfileType && storedProfileType !== UserType.CREATIVE_HUB) {
                 redirectAfterSignup(storedProfileType);
                 return;
             }
 
-            if (storedProfileType) {
+            if (storedProfileType && storedProfileType !== UserType.CREATIVE_HUB) {
                 setSelectedProfileType(storedProfileType);
                 setShowProfileTypeModal(false);
+                return;
             }
+
+            sessionStorage.setItem('selectedProfileType', UserType.GUEST_USER);
+            setSelectedProfileType(UserType.GUEST_USER);
+            setShowProfileTypeModal(false);
         }
-    }, [isMounted, redirectAfterSignup]);
+    }, [isCreativeSignup, isMounted, redirectAfterSignup]);
 
     const storeSignupContext = useCallback(
         (signupEmail?: string) => {
@@ -560,13 +581,13 @@ export default function SignupPage() {
                             </Link>
 
                             <h2 className="text-3xl md:text-4xl tracking-wider font-semibold mb-2 uppercase">
-                                {t('createAccount')}
+                                {isCreativeSignup ? 'Create a creative account' : t('createAccount')}
                             </h2>
 
                             <p className="text-secondary text-xs sm:text-sm">
-                                {isGuestUser
-                                    ? 'Create a guest account to explore creative content, discover talent, and browse opportunities.'
-                                    : t('signupSubtitle')}
+                                {isCreativeSignup
+                                    ? 'Create your Murika creative account to set up livestreams, sell access, track analytics, and receive payouts.'
+                                    : 'Create an audience account to access livestreams, tickets, payments, and your Murika dashboard.'}
                             </p>
 
                             {selectedProfileType && (
@@ -588,26 +609,16 @@ export default function SignupPage() {
                                     </div>
 
                                     <div className="flex-1">
-                                        <p className="text-xs text-gray-600">Profile Type:</p>
-                                        <p className="text-gray-900">
-                                            {selectedProfileType === UserType.GUEST_USER
-                                                ? 'GUEST USER'
-                                                : selectedProfileType?.replace(/_/g, ' ')}
-                                        </p>
+                                        <p className="text-xs text-gray-600">Account type:</p>
+                                        <p className="text-gray-900">{accountTypeLabel}</p>
                                     </div>
 
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            sessionStorage.removeItem('selectedProfileType');
-                                            setSelectedProfileType(null);
-                                            setName('');
-                                            setShowProfileTypeModal(true);
-                                        }}
+                                    <Link
+                                        href={isCreativeSignup ? buildPath('/signup') : buildPath('/signup?role=creative')}
                                         className="text-sm text-primary hover:text-primary/90 font-medium underline"
                                     >
-                                        Change
-                                    </button>
+                                        {isCreativeSignup ? 'Use audience signup' : 'Sign up as creative'}
+                                    </Link>
                                 </div>
                             )}
                         </div>

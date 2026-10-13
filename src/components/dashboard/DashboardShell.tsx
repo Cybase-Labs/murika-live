@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useLocale } from "next-intl";
 import { usePathname } from "next/navigation";
+import type { DashboardUser } from "@/lib/dashboard/auth";
+import { logoutFromDashboard } from "@/lib/dashboard/logout";
 import DashboardSidebar from "./DashboardSidebar";
 import DashboardTopbar from "./DashboardTopbar";
 import type { DashboardMode } from "./dashboard-navigation";
@@ -9,13 +12,18 @@ import type { DashboardMode } from "./dashboard-navigation";
 type DashboardShellProps = {
   children: ReactNode;
   mode?: DashboardMode;
+  currentUser?: DashboardUser | null;
 };
 
-export default function DashboardShell({ children, mode: explicitMode }: DashboardShellProps) {
+export default function DashboardShell({ children, mode: explicitMode, currentUser }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const locale = useLocale();
   const pathname = usePathname() || "";
   const mode = explicitMode ?? (pathname.includes("/dashboard/creative") ? "creative" : "audience");
   const modeLabel = mode === "creative" ? "Creative" : "Audience";
+  const handleLogout = () => {
+    void logoutFromDashboard(locale);
+  };
 
   return (
     <div className="min-h-screen bg-[#09090f] font-body text-white">
@@ -23,7 +31,7 @@ export default function DashboardShell({ children, mode: explicitMode }: Dashboa
 
       <div className="relative grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="sticky top-0 hidden h-screen lg:block">
-          <DashboardSidebar mode={mode} />
+          <DashboardSidebar mode={mode} currentUser={currentUser} onLogout={handleLogout} />
         </div>
 
         {sidebarOpen && (
@@ -35,7 +43,7 @@ export default function DashboardShell({ children, mode: explicitMode }: Dashboa
               onClick={() => setSidebarOpen(false)}
             />
             <div className="relative h-full w-[min(86vw,320px)]">
-              <DashboardSidebar mode={mode} onNavigate={() => setSidebarOpen(false)} />
+              <DashboardSidebar mode={mode} currentUser={currentUser} onNavigate={() => setSidebarOpen(false)} onLogout={handleLogout} />
             </div>
           </div>
         )}
@@ -44,6 +52,8 @@ export default function DashboardShell({ children, mode: explicitMode }: Dashboa
           <DashboardTopbar
             modeLabel={modeLabel}
             onMenuClick={() => setSidebarOpen(true)}
+            onLogout={handleLogout}
+            settingsHref={`/${locale}${mode === "creative" ? "/dashboard/creative/settings" : "/dashboard/settings"}`}
           />
           <main className="px-4 py-5 md:px-6 lg:px-8 lg:pb-10 lg:pt-0">{children}</main>
         </div>
