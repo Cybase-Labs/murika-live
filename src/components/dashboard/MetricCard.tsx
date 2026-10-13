@@ -11,9 +11,9 @@ export default function MetricCard({ label, value, detail, icon: Icon }: MetricC
   return (
     <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-5 shadow-2xl shadow-black/15">
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="text-sm font-semibold text-zinc-400">{label}</p>
-          <p className="mt-3 text-2xl font-bold text-white [letter-spacing:0!important] md:text-3xl">
+          <p className="mt-3 text-[20px] font-bold leading-tight text-white [letter-spacing:0!important] [overflow-wrap:anywhere]">
             {value}
           </p>
         </div>

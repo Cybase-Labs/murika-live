@@ -1,26 +1,26 @@
 import { FormSection, TextInput } from "@/components/dashboard";
-import type { CreateEventErrors, CreateEventFormState } from "./create-event-types";
+import type { CreateEventFormState } from "./create-event-types";
 
 type LocationSectionProps = {
   form: CreateEventFormState;
-  errors: CreateEventErrors;
   updateLocation: (patch: Partial<CreateEventFormState["location"]>) => void;
 };
 
-export default function LocationSection({ form, errors, updateLocation }: LocationSectionProps) {
+export default function LocationSection({ form, updateLocation }: LocationSectionProps) {
   if (form.format === "virtual") return null;
 
   return (
     <FormSection
       title="Location"
-      description="Venue details are required for in-person and hybrid events."
+      description="Add venue details when you are ready. You can save the event without them."
+      collapsible
+      defaultCollapsed
     >
       <div className="grid gap-4 md:grid-cols-2">
         <TextInput
           label="Venue name"
           value={form.location.venueName}
           onChange={(event) => updateLocation({ venueName: event.target.value })}
-          error={errors.venueName}
           placeholder="Kigali Conference Hall"
         />
         <TextInput

@@ -7,12 +7,7 @@ import toast from "react-hot-toast";
 import { CheckCircle2, Save, Send } from "lucide-react";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
 import BasicInfoSection from "./BasicInfoSection";
-import EventFormatSection from "./EventFormatSection";
-import LivestreamOptionsSection from "./LivestreamOptionsSection";
-import LocationSection from "./LocationSection";
-import PublishingSettingsSection from "./PublishingSettingsSection";
-import ReplaySettingsSection from "./ReplaySettingsSection";
-import TicketSetupSection from "./TicketSetupSection";
+import EventMediaSection from "./EventMediaSection";
 import {
   type CreateEventErrors,
   type CreateEventFormState,
@@ -22,34 +17,18 @@ import {
 
 function validateEvent(form: CreateEventFormState): CreateEventErrors {
   const errors: CreateEventErrors = {};
-  const hasPhysical = form.format === "in_person" || form.format === "hybrid";
-  const hasStreamAccess = form.format === "virtual" || form.format === "hybrid";
 
   if (!form.title.trim()) errors.title = "Event title is required.";
   if (!form.date) errors.date = "Event date is required.";
   if (!form.startTime) errors.startTime = "Start time is required.";
   if (!form.endTime) errors.endTime = "End time is required.";
   if (!form.format) errors.format = "Choose an event format.";
-  if (hasPhysical && !form.location.venueName.trim()) {
-    errors.venueName = "Venue is required for in-person and hybrid events.";
-  }
-  if (form.ticketing.isPaid && hasPhysical && !form.ticketing.physicalTicket.amount) {
-    errors.physicalTicketAmount = "Physical ticket amount is required.";
-  }
-  if (form.ticketing.isPaid && hasStreamAccess && !form.ticketing.streamAccess.amount) {
-    errors.streamAccessAmount = "Stream access amount is required.";
-  }
   if (
-    form.livestream.enabled &&
     form.livestream.accessType === "paid_stream_access" &&
     !form.livestream.streamAmount
   ) {
     errors.livestreamAmount = "Stream amount is required.";
   }
-  if (form.replay.enabled && form.replay.availability === "paid_replay_access" && !form.replay.amount) {
-    errors.replayAmount = "Replay amount is required.";
-  }
-
   return errors;
 }
 
@@ -89,13 +68,6 @@ export default function CreateEventPageClient() {
     }));
   };
 
-  const updateReplay = (patch: Partial<CreateEventFormState["replay"]>) => {
-    setForm((current) => ({
-      ...current,
-      replay: { ...current.replay, ...patch },
-    }));
-  };
-
   const updatePublishing = (patch: Partial<CreateEventFormState["publishing"]>) => {
     setForm((current) => ({
       ...current,
@@ -128,7 +100,7 @@ export default function CreateEventPageClient() {
     toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
     setCreated(true);
 
-    window.setTimeout(() => {
+    setTimeout(() => {
       router.push(`/${locale}/dashboard/creative/events`);
     }, 900);
   };
@@ -137,8 +109,8 @@ export default function CreateEventPageClient() {
     <section>
       <PageHeader
         eyebrow="Creative"
-        title="Create Event"
-        description="Set up your event, ticketing, livestream access, and replay options."
+        title="Create Livestream"
+        description="Set up your livestream details, access, cover image, and publishing options."
         action={
           <div className="flex flex-col gap-3 sm:flex-row">
             <ActionButton
@@ -181,17 +153,19 @@ export default function CreateEventPageClient() {
           submitEvent(form.publishing.status);
         }}
       >
-        <BasicInfoSection form={form} errors={errors} update={update} />
-        <EventFormatSection form={form} errors={errors} update={update} />
-        <LocationSection form={form} errors={errors} updateLocation={updateLocation} />
-        <TicketSetupSection form={form} errors={errors} updateTicketing={updateTicketing} />
-        <LivestreamOptionsSection
-          form={form}
-          errors={errors}
-          updateLivestream={updateLivestream}
-        />
-        <ReplaySettingsSection form={form} errors={errors} updateReplay={updateReplay} />
-        <PublishingSettingsSection form={form} updatePublishing={updatePublishing} />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
+          <BasicInfoSection
+            form={form}
+            errors={errors}
+            update={update}
+            updateLivestream={updateLivestream}
+          />
+          <EventMediaSection
+            form={form}
+            update={update}
+            updatePublishing={updatePublishing}
+          />
+        </div>
 
         <div className="sticky bottom-4 z-10 rounded-[24px] border border-white/10 bg-[#12121b]/95 p-3 shadow-2xl shadow-black/30 backdrop-blur-xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

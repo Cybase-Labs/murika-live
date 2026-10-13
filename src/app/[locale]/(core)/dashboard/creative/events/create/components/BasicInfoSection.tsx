@@ -1,10 +1,11 @@
-import { FormSection, ImageUpload, SelectInput, TextArea, TextInput } from "@/components/dashboard";
-import type { CreateEventErrors, CreateEventFormState } from "./create-event-types";
+import { AmountInput, FormSection, RadioCardGroup, SelectInput, TextArea, TextInput } from "@/components/dashboard";
+import type { CreateEventErrors, CreateEventFormState, StreamAccessType } from "./create-event-types";
 
 type BasicInfoSectionProps = {
   form: CreateEventFormState;
   errors: CreateEventErrors;
   update: (patch: Partial<CreateEventFormState>) => void;
+  updateLivestream: (patch: Partial<CreateEventFormState["livestream"]>) => void;
 };
 
 const categoryOptions = [
@@ -17,11 +18,21 @@ const categoryOptions = [
   { label: "Culture", value: "culture" },
 ];
 
-export default function BasicInfoSection({ form, errors, update }: BasicInfoSectionProps) {
+const accessOptions = [
+  { label: "Free for everyone", value: "free_for_everyone", description: "Anyone can watch the stream." },
+  { label: "Paid stream access", value: "paid_stream_access", description: "Sell separate online access." },
+];
+
+export default function BasicInfoSection({
+  form,
+  errors,
+  update,
+  updateLivestream,
+}: BasicInfoSectionProps) {
   return (
     <FormSection
       title="Basic Information"
-      description="Give your event a clear identity before configuring ticketing and stream access."
+      description="Give your livestream a clear identity before configuring access and publishing."
     >
       <div className="grid gap-4 md:grid-cols-2">
         <TextInput
@@ -38,7 +49,7 @@ export default function BasicInfoSection({ form, errors, update }: BasicInfoSect
           options={categoryOptions}
         />
         <TextInput
-          label="Event date"
+          label="Livestream date"
           type="date"
           value={form.date}
           onChange={(event) => update({ date: event.target.value })}
@@ -61,28 +72,38 @@ export default function BasicInfoSection({ form, errors, update }: BasicInfoSect
           />
         </div>
         <TextArea
-          label="Short description"
-          value={form.shortDescription}
-          onChange={(event) => update({ shortDescription: event.target.value })}
-          placeholder="A one-line summary for cards and sharing."
-        />
-        <TextArea
           label="Full description"
+          className="md:col-span-2"
           value={form.description}
           onChange={(event) => update({ description: event.target.value })}
           placeholder="Tell attendees what to expect."
         />
-        <ImageUpload
-          label="Cover image upload"
-          files={form.coverImage}
-          onChange={(coverImage) => update({ coverImage })}
-        />
-        <ImageUpload
-          label="Gallery images upload"
-          multiple
-          files={form.galleryImages}
-          onChange={(galleryImages) => update({ galleryImages })}
-        />
+        <div className="space-y-5 rounded-[24px] border border-white/10 bg-white/[0.035] p-4 md:col-span-2">
+          <div>
+            <h3 className="text-lg font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+              Livestream Options
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-zinc-400">
+              Configure RTMP livestreaming and decide how viewers can access the broadcast.
+            </p>
+          </div>
+          <RadioCardGroup
+            label="Stream access type"
+            value={form.livestream.accessType}
+            options={accessOptions}
+            onChange={(value) => updateLivestream({ accessType: value as StreamAccessType })}
+          />
+          {form.livestream.accessType === "paid_stream_access" && (
+            <AmountInput
+              label="Stream amount"
+              amount={form.livestream.streamAmount}
+              currency={form.livestream.currency}
+              onAmountChange={(streamAmount) => updateLivestream({ streamAmount })}
+              onCurrencyChange={(currency) => updateLivestream({ currency })}
+              error={errors.livestreamAmount}
+            />
+          )}
+        </div>
       </div>
     </FormSection>
   );
