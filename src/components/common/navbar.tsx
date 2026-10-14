@@ -25,8 +25,6 @@ import AdaptiveImage from '../ui/image';
 import Logo from './logo';
 
 import {
-  buildAccountsSigninUrl,
-  getAccountsBaseUrl,
   hydrateAppAuthFromAccountsSession,
   logoutAccountsSession,
 } from '@/services/account-session';
@@ -54,6 +52,16 @@ const NAV_FONT_FAMILY =
 const isUnauthorizedError = (error: unknown): boolean => {
   const status = (error as any)?.response?.status;
   return status === 401 || status === 403;
+};
+
+const normalizeAccountType = (value?: string | null) => {
+  return String(value || '').toUpperCase().replace(/-/g, '_');
+};
+
+const isCreativeAccountType = (value?: string | null) => {
+  const type = normalizeAccountType(value);
+
+  return type === 'CREATIVE_HUB' || type === 'CREATIVE_ARTIST';
 };
 
 type AccountMenuItem = {
@@ -87,10 +95,10 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [profileImageLoaded, setProfileImageLoaded] = useState(false);
   const [accountsSigninHref, setAccountsSigninHref] = useState(
-    () => `${getAccountsBaseUrl()}/${locale}/signin`
+    () => `/${locale}/signin`
   );
   const [accountsProfileHref, setAccountsProfileHref] = useState(
-    () => `${getAccountsBaseUrl()}/${locale}/profile`
+    () => `/${locale}/profile`
   );
 
   const userRole = useMemo(() => {
@@ -385,18 +393,37 @@ export default function Header({ forceShow = false }: HeaderProps) {
     return null;
   }, [profileImageFilename, profileImageUrl]);
 
+  const accountDashboardPath = useMemo(() => {
+    if (typeof window === 'undefined') return '/dashboard';
+
+    const cachedProfile = getProfileData();
+    const storedType =
+      profile?.user_type ||
+      profile?.userType ||
+      cachedProfile?.user_type ||
+      cachedProfile?.userType ||
+      localStorage.getItem('selectedProfileType') ||
+      sessionStorage.getItem('selectedProfileType') ||
+      localStorage.getItem('profileType') ||
+      sessionStorage.getItem('profileType');
+
+    return isCreativeAccountType(storedType) ? '/dashboard/creative' : '/dashboard';
+  }, [profile?.userType, profile?.user_type]);
+
+  const accountSettingsPath = useMemo(() => {
+    return accountDashboardPath === '/dashboard/creative'
+      ? '/dashboard/creative/settings'
+      : '/dashboard/settings';
+  }, [accountDashboardPath]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const profilePath =
-      profile?.user_type === 'CREATIVE_HUB' ? '/profile/creative-hub' : '/profile';
-    const accountsUrl = getAccountsBaseUrl();
+    const currentPath = `${window.location.pathname}${window.location.search}`;
 
-    setAccountsSigninHref(buildAccountsSigninUrl(window.location.href));
-    setAccountsProfileHref(
-      `${accountsUrl}/${locale}${profilePath}?return_to=${encodeURIComponent(window.location.href)}`
-    );
-  }, [locale, pathname, profile?.user_type]);
+    setAccountsSigninHref(`/${locale}/signin?redirect=${encodeURIComponent(currentPath)}`);
+    setAccountsProfileHref(`/${locale}${accountSettingsPath}`);
+  }, [accountSettingsPath, locale, pathname]);
 
   const publicProfilePath = useMemo(() => {
     if (profile?.username) return `/creative/${profile.username}`;
@@ -418,25 +445,19 @@ export default function Header({ forceShow = false }: HeaderProps) {
     if (isNormalUserAccount) {
       return [
         {
-          path: '',
-          key: 'home',
-          label: 'Home',
+          path: '/dashboard',
+          key: 'dashboard',
+          label: 'Dashboard',
           icon: LayoutGrid,
-        },
-        {
-          path: '/browse',
-          key: 'murikaPlus',
-          label: 'Murika+',
-          icon: Film,
         },
       ];
     }
 
     const items: AccountMenuItem[] = [
       {
-        href: accountsProfileHref,
+        path: accountDashboardPath,
         key: 'dashboard',
-        label: 'Manage profile',
+        label: 'Dashboard',
         icon: User,
       },
     ];
@@ -451,7 +472,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
     }
 
     return items;
-  }, [accountsProfileHref, publicProfilePath, userRole, isNormalUserAccount]);
+  }, [accountDashboardPath, publicProfilePath, userRole, isNormalUserAccount]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

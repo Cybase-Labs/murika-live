@@ -369,8 +369,21 @@ export const verifyCode = async (credentials: any): Promise<LoginResponse> => {
  * Login with Google OAuth token
  */
 export const loginWithGoogle = async (request: GoogleLoginRequest): Promise<LoginResponse> => {
-  const response = await apiClient.post<LoginResponse>('/auth/google-login', request);
-  return response.data;
+  try {
+    const response = await apiClient.post<LoginResponse>('/auth/google-login', request);
+    return response.data;
+  } catch (error: any) {
+    const status = error?.response?.status;
+    const responseData = error?.response?.data;
+
+    console.error('❌ [loginWithGoogle] Google login failed:', {
+      status,
+      data: responseData,
+      message: error?.message,
+    });
+
+    throw error;
+  }
 };
 
 /**

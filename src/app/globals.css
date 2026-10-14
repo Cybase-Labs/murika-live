@@ -460,17 +460,17 @@ body {
 .landing-page h4,
 .landing-page h5,
 .landing-page h6 {
-  font-family: var(--font-heading), "Vortania", sans-serif;
+  font-family: Glancyr, Impact, sans-serif;
 }
 
-/* All headings use Vortania font */
+/* All headings use Glancyr with Impact fallback */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
-  font-family: var(--font-heading), "Vortania", sans-serif;
+  font-family: Glancyr, Impact, sans-serif;
 }
 
 /* Bottom sheet scroll styling */
