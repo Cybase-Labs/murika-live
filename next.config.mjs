@@ -1,7 +1,4 @@
 import createNextIntlPlugin from 'next-intl/plugin'
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
@@ -58,4 +55,4 @@ const nextConfig = {
   },
 }
 
-export default withNextIntl(nextConfig);
+export default withNextIntl(nextConfig)
