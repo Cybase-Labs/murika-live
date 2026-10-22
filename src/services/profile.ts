@@ -2,9 +2,9 @@ import axios, { AxiosError } from 'axios';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { getAuthToken, clearAllAuthData, getRefreshToken, refreshAccessToken, clearRefreshToken, isRefreshTokenExpired, isLoggingOut } from './auth';
 import { shouldRedirectToLogin } from '@/utils/publicRoutes';
+import { API_BASE_URL, API_FILE_URL } from '@/config/api';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-export const API_FILE_URL = process.env.NEXT_PUBLIC_API_FILE_URL || API_BASE_URL;
+export { API_FILE_URL };
 
 export const apiClient = axios.create({
     baseURL: `${API_BASE_URL}/v1`,
@@ -2346,4 +2346,3 @@ export const assignCreativeSupporterCategories = async (
     });
     return response.data;
 };
-

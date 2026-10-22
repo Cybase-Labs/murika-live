@@ -1,17 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { CalendarDays, Film, Loader2, Radio, Sparkles, UserRound, Video } from 'lucide-react';
+import { CalendarDays, Film, Loader2, Play, Radio, Sparkles, UserRound, Video } from 'lucide-react';
 
 import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
-import {
-  getFeaturedArtistLivestreams,
-  getLivestreams,
-  getRecordedAssets,
-} from '@/services/events';
+import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
 import { listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import BrowseSeeAllCard, { BrowseSeeAllCardItem } from '../../BrowseSeeAllCard';
@@ -26,6 +23,7 @@ type SectionKey = 'live' | 'upcoming' | 'recent-live' | 'vod' | 'replays' | 'art
 
 const PAGE_SIZE = 10;
 const FALLBACK_IMAGE = '/images/auth/122879.jpg.jpeg';
+const HERO_SLIDE_INTERVAL_MS = 14000;
 
 const SECTION_CONFIG: Record<
   SectionKey,
@@ -37,7 +35,7 @@ const SECTION_CONFIG: Record<
   }
 > = {
   live: {
-    title: 'Live Now',
+    title: 'Live on Murika',
     eyebrow: 'Now streaming',
     description: 'Watch creators and events currently broadcasting on Murika.',
     icon: Radio,
@@ -302,6 +300,36 @@ function getArtistName(source: any) {
   return 'Murika Creator';
 }
 
+function getOrganiserProfileImage(source: any) {
+  const event = source?.event || source || {};
+  const profile =
+    event?.organiserProfile ||
+    event?.organizerProfile ||
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.profile ||
+    {};
+
+  const fileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    profile?.profileImageFileID ||
+    profile?.avatar_file_id ||
+    profile?.avatarFileId;
+  const streamedImage = fileId ? getStreamUrl(fileId) : '';
+
+  return (
+    streamedImage ||
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    profile?.avatar_url ||
+    profile?.avatarUrl ||
+    ''
+  );
+}
+
 function extractViewerCount(source: any) {
   const possibleValues = [
     source?.viewerCount,
@@ -409,6 +437,7 @@ function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
       ls?.muxLiveStreamId,
     title,
     artist: getArtistName(ls),
+    ownerImage: getOrganiserProfileImage(ls),
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
     date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
@@ -423,6 +452,7 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
     event?.title || ls?.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Upcoming Stream';
+  const scheduledAt = event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
 
   return {
     id: String(ls?.id || ls?.muxLiveStreamId || event?.id || title),
@@ -436,9 +466,11 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
       ls?.muxLiveStreamId,
     title,
     artist: getArtistName(ls),
+    ownerImage: getOrganiserProfileImage(ls),
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
-    date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
+    date: scheduledAt,
+    scheduledAt,
     isLive: false,
     playbackId: extractPlaybackId(ls),
     viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
@@ -448,12 +480,46 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   };
 }
 
+function getRecordingIdFromLivestream(ls: any) {
+  const values = [
+    ls?.recordingId,
+    ls?.recording_id,
+    ls?.assetId,
+    ls?.asset_id,
+    ls?.activeAssetId,
+    ls?.active_asset_id,
+    ls?.muxAssetId,
+    ls?.mux_asset_id,
+    ls?.latestAssetId,
+    ls?.latest_asset_id,
+    ls?.asset?.id,
+    ls?.asset?.muxAssetId,
+    ls?.activeAsset?.id,
+    ls?.activeAsset?.muxAssetId,
+    ls?.recording?.id,
+    ls?.recording?.muxAssetId,
+    Array.isArray(ls?.recentAssetIds) ? ls.recentAssetIds[0] : undefined,
+    Array.isArray(ls?.recent_asset_ids) ? ls.recent_asset_ids[0] : undefined,
+    Array.isArray(ls?.assets) ? ls.assets[0]?.id || ls.assets[0]?.muxAssetId : undefined,
+    Array.isArray(ls?.recordings)
+      ? ls.recordings[0]?.id || ls.recordings[0]?.muxAssetId
+      : undefined,
+  ];
+
+  const recordingId = values.find(value => typeof value === 'string' && value.trim());
+
+  return recordingId ? String(recordingId) : undefined;
+}
+
 function mapRecentLiveToCard(ls: any): BrowseSeeAllCardItem {
   const item = mapLivestreamToCard(ls);
   const event = ls?.event || {};
+  const recordingId = getRecordingIdFromLivestream(ls);
 
   return {
     ...item,
+    recordingId,
+    muxAssetId: ls?.muxAssetId || ls?.mux_asset_id || item.muxAssetId,
     isLive: false,
     date:
       ls?.endedAt ||
@@ -482,18 +548,22 @@ function mapRecentLiveToCard(ls: any): BrowseSeeAllCardItem {
 
 function mapReplayToCard(source: any): BrowseSeeAllCardItem {
   const title = source?.title || source?.owner?.title || source?.event?.title || 'Replay';
+  const recordingId =
+    source?.id || source?.assetId || source?.asset_id || source?.recordingId || source?.muxAssetId;
 
   return {
-    id: String(source?.id || source?.assetId || source?.asset_id || source?.recordingId || title),
+    id: String(recordingId || title),
     eventId: source?.eventId || source?.event_id || source?.event?.id || source?.owner?.eventId,
+    recordingId,
+    muxAssetId: source?.muxAssetId || source?.mux_asset_id,
     streamRouteId:
       source?.liveStreamId ||
       source?.live_stream_id ||
       source?.streamId ||
-      source?.stream_id ||
-      source?.id,
+      source?.stream_id,
     title,
     artist: getArtistName(source),
+    ownerImage: getOrganiserProfileImage(source),
     description:
       source?.description || source?.owner?.description || source?.event?.description || '',
     image: getImageFromSource(source),
@@ -564,6 +634,7 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
       source?.creator_name ||
       source?.owner?.creative_names ||
       'Murika Creator',
+    creatorKey: getVodCreatorKey(source),
     description: source?.description || source?.summary || '',
     image: image || FALLBACK_IMAGE,
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
@@ -571,6 +642,63 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
     playbackId,
     type: 'vod',
   };
+}
+
+function slugifyCreatorKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function getVodCreatorKey(source: any) {
+  const profile =
+    source?.organiserProfile ||
+    source?.organizerProfile ||
+    source?.creativeProfile ||
+    source?.creative_profile ||
+    source?.profile ||
+    source?.userProfile ||
+    source?.user_profile ||
+    source?.owner?.organiserProfile ||
+    source?.owner?.organizerProfile ||
+    source?.owner?.creativeProfile ||
+    source?.owner?.creative_profile ||
+    source?.owner?.profile ||
+    {};
+
+  const key =
+    source?.creatorId ||
+    source?.creator_id ||
+    source?.creativeProfileId ||
+    source?.creative_profile_id ||
+    source?.profileId ||
+    source?.profile_id ||
+    source?.ownerId ||
+    source?.owner_id ||
+    source?.userId ||
+    source?.user_id ||
+    source?.owner?.id ||
+    source?.owner?.userId ||
+    source?.owner?.user_id ||
+    profile?.id ||
+    profile?.username ||
+    profile?.slug ||
+    source?.owner?.username ||
+    source?.creatorUsername ||
+    source?.creator_username;
+
+  if (typeof key === 'string' && key.trim()) return key.trim();
+  if (typeof key === 'number' && Number.isFinite(key)) return String(key);
+
+  return slugifyCreatorKey(getArtistName(source));
+}
+
+function getCreatorVideosHref(locale: string, creatorKey?: string) {
+  if (!creatorKey) return '';
+
+  return `/${locale}/browse/creators/${encodeURIComponent(creatorKey)}/videos`;
 }
 
 function mapArtistToCard(source: any): BrowseSeeAllCardItem {
@@ -640,6 +768,88 @@ function dedupeItems(items: BrowseSeeAllCardItem[]) {
   });
 
   return Array.from(unique.values());
+}
+
+function getHeroActionHref(locale: string, item?: BrowseSeeAllCardItem | null) {
+  if (!item) return '';
+
+  if (item.type === 'vod' && item.videoId) {
+    return `/${locale}/browse/videos/${item.videoId}`;
+  }
+
+  if (item.eventId) {
+    return `/${locale}/browse/events/${item.eventId}`;
+  }
+
+  return '';
+}
+
+function getHeroBackgroundVideoUrl(item?: BrowseSeeAllCardItem | null) {
+  if (!item) return '';
+  if (item.type !== 'vod' || !item.playbackId) return '';
+
+  return `https://stream.mux.com/${item.playbackId}.m3u8`;
+}
+
+function HeroBackgroundVideo({ src, poster }: { src: string; poster: string }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !src) return;
+
+    let hlsInstance: any = null;
+    let cancelled = false;
+
+    async function loadVideo() {
+      if (!video || cancelled) return;
+
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+
+      if (src.includes('.m3u8')) {
+        if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = src;
+        } else {
+          const Hls = (await import('hls.js')).default;
+
+          if (!cancelled && Hls.isSupported()) {
+            hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: false });
+            hlsInstance.loadSource(src);
+            hlsInstance.attachMedia(video);
+          } else {
+            video.src = src;
+          }
+        }
+      } else {
+        video.src = src;
+      }
+
+      await video.play().catch(() => {});
+    }
+
+    void loadVideo();
+
+    return () => {
+      cancelled = true;
+      hlsInstance?.destroy();
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [src]);
+
+  return (
+    <video
+      ref={ref}
+      poster={poster}
+      muted
+      playsInline
+      aria-hidden="true"
+      className="absolute inset-0 h-full w-full object-cover object-center md:object-[68%_center]"
+    />
+  );
 }
 
 export default function BrowseSeeAllPageClient({ locale, section }: Props) {
@@ -766,15 +976,14 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [isHeroReminderSaved, setIsHeroReminderSaved] = useState(false);
   const isUpcomingSection = sectionKey === 'upcoming';
-  const upcomingHeroItems = useMemo(
-    () => (isUpcomingSection ? items.slice(0, 5) : []),
-    [isUpcomingSection, items]
+  const isVodSection = sectionKey === 'vod';
+  const usesHeroCarousel = isUpcomingSection || isVodSection;
+  const heroCarouselItems = useMemo(
+    () => (usesHeroCarousel ? items.slice(0, 5) : []),
+    [usesHeroCarousel, items]
   );
-  const activeHeroIndexSafe = Math.min(
-    activeHeroIndex,
-    Math.max(0, upcomingHeroItems.length - 1)
-  );
-  const activeUpcomingHeroItem = upcomingHeroItems[activeHeroIndexSafe] || null;
+  const activeHeroIndexSafe = Math.min(activeHeroIndex, Math.max(0, heroCarouselItems.length - 1));
+  const activeCarouselHeroItem = heroCarouselItems[activeHeroIndexSafe] || null;
 
   useEffect(() => {
     if (!items.length) {
@@ -792,20 +1001,20 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   }, [items]);
 
   useEffect(() => {
-    if (activeHeroIndex < upcomingHeroItems.length) return;
+    if (activeHeroIndex < heroCarouselItems.length) return;
 
-    setActiveHeroIndex(Math.max(0, upcomingHeroItems.length - 1));
-  }, [activeHeroIndex, upcomingHeroItems.length]);
+    setActiveHeroIndex(Math.max(0, heroCarouselItems.length - 1));
+  }, [activeHeroIndex, heroCarouselItems.length]);
 
   useEffect(() => {
-    if (!isUpcomingSection || upcomingHeroItems.length <= 1) return;
+    if (!usesHeroCarousel || heroCarouselItems.length <= 1) return;
 
     const interval = window.setInterval(() => {
-      setActiveHeroIndex(current => (current + 1) % upcomingHeroItems.length);
-    }, 8000);
+      setActiveHeroIndex(current => (current + 1) % heroCarouselItems.length);
+    }, HERO_SLIDE_INTERVAL_MS);
 
     return () => window.clearInterval(interval);
-  }, [isUpcomingSection, upcomingHeroItems.length]);
+  }, [usesHeroCarousel, heroCarouselItems.length]);
 
   useEffect(() => {
     const element = loadMoreRef.current;
@@ -839,11 +1048,20 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     return () => observer.disconnect();
   }, [query.hasNextPage, query.isFetching, query.isFetchingNextPage, query.fetchNextPage]);
 
-  const displayHeroItem = isUpcomingSection ? activeUpcomingHeroItem : heroItem;
+  const displayHeroItem = usesHeroCarousel ? activeCarouselHeroItem : heroItem;
   const heroImage = displayHeroItem?.image || FALLBACK_IMAGE;
   const heroTitle = displayHeroItem?.title || config.title;
   const heroArtist = displayHeroItem?.artist || config.eyebrow;
   const heroDateLabel = formatHeroDate(displayHeroItem?.date);
+  const heroActionHref = getHeroActionHref(locale, displayHeroItem);
+  const heroCreatorHref =
+    isVodSection && displayHeroItem
+      ? getCreatorVideosHref(locale, displayHeroItem.creatorKey)
+      : '';
+  const heroDescription =
+    displayHeroItem?.description ||
+    (isVodSection ? 'Stream this video anytime on Murika.' : config.description);
+  const heroBackgroundVideoUrl = isVodSection ? getHeroBackgroundVideoUrl(displayHeroItem) : '';
 
   useEffect(() => {
     setIsHeroReminderSaved(
@@ -860,8 +1078,12 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
           className="absolute inset-0 h-full w-full object-cover object-center md:object-[68%_center]"
         />
 
-        <div className="absolute inset-0 bg-black/70" />
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.96)_0%,rgba(0,0,0,0.88)_20%,rgba(0,0,0,0.58)_42%,rgba(0,0,0,0.22)_72%,rgba(0,0,0,0.08)_100%)]" />
+        {heroBackgroundVideoUrl && (
+          <HeroBackgroundVideo src={heroBackgroundVideoUrl} poster={heroImage} />
+        )}
+
+        <div className="absolute inset-0 bg-black/45" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_68%_42%,rgba(247,24,73,0.12),transparent_30%),linear-gradient(90deg,rgba(0,0,0,0.97)_0%,rgba(0,0,0,0.9)_22%,rgba(0,0,0,0.58)_46%,rgba(0,0,0,0.18)_76%,rgba(0,0,0,0.06)_100%)]" />
         <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black via-black/65 to-transparent" />
 
         <div className="absolute inset-0 z-10 flex items-center">
@@ -879,22 +1101,30 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                   {heroTitle}
                 </h1>
 
-                {/* <p className="mt-5 max-w-2xl text-base leading-8 text-white/65 md:text-lg">
-                  {displayHeroItem?.description || config.description}
-                </p> */}
+                <p className="mt-5 max-w-2xl text-sm font-semibold leading-6 text-white/72 md:text-base">
+                  {heroDescription}
+                </p>
 
-                {isUpcomingSection && displayHeroItem && (
+                {displayHeroItem && (isUpcomingSection || isVodSection) && (
                   <div className="mt-6 flex flex-wrap items-center gap-4 text-sm font-black text-white/80">
-                    <span className="inline-flex items-center gap-2">
+                    <Link
+                      href={heroCreatorHref || '#'}
+                      aria-disabled={!heroCreatorHref}
+                      className={`inline-flex items-center gap-2 rounded-full transition ${
+                        heroCreatorHref
+                          ? 'cursor-pointer hover:text-white'
+                          : 'pointer-events-none cursor-default'
+                      }`}
+                    >
                       <span className="h-9 w-9 overflow-hidden rounded-full border border-white/20 bg-white/10">
                         <img
-                          src={displayHeroItem.image || FALLBACK_IMAGE}
+                          src={displayHeroItem.ownerImage || FALLBACK_IMAGE}
                           alt={heroArtist}
                           className="h-full w-full object-cover"
                         />
                       </span>
                       {heroArtist}
-                    </span>
+                    </Link>
 
                     {heroDateLabel && (
                       <span className="inline-flex items-center gap-2 text-white/70">
@@ -928,16 +1158,30 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                     } disabled:opacity-95`}
                   />
                 )}
+
+                {sectionKey === 'vod' && displayHeroItem && heroActionHref && (
+                  <Link
+                    href={heroActionHref}
+                    className="mt-8 inline-flex h-14 cursor-pointer items-center justify-center gap-3 rounded-full bg-white px-8 text-base font-black uppercase tracking-wide text-black shadow-[0_18px_40px_rgba(0,0,0,0.35)] transition hover:bg-white/90"
+                  >
+                    <Play className="h-5 w-5 fill-current" />
+                    Watch now
+                  </Link>
+                )}
               </div>
             </div>
           </div>
         </div>
 
-        {isUpcomingSection && upcomingHeroItems.length > 0 && (
+        {usesHeroCarousel && heroCarouselItems.length > 0 && (
           <div className="absolute bottom-8 left-0 right-0 z-20 px-4 sm:px-6 md:px-8">
             <div className="mx-auto w-full max-w-7xl">
+              <p className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-white/78">
+                {isVodSection ? 'Videos on Demand' : 'Coming soon'}
+              </p>
+
               <div className="flex max-w-4xl items-end gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                {upcomingHeroItems.map((item, index) => {
+                {heroCarouselItems.map((item, index) => {
                   const isActive = index === activeHeroIndexSafe;
                   const thumb = item.image || FALLBACK_IMAGE;
 
@@ -946,7 +1190,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveHeroIndex(index)}
-                      className="group shrink-0 text-left"
+                      className="group shrink-0 cursor-pointer text-left"
                       aria-label={`Show ${item.title}`}
                     >
                       <div
@@ -963,6 +1207,12 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                         />
 
                         <div className="absolute inset-0 bg-black/10" />
+
+                        {item.type === 'vod' && (
+                          <div className="absolute left-2 top-2 rounded-sm bg-primary px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+                            VOD
+                          </div>
+                        )}
                       </div>
 
                       <div
@@ -1008,7 +1258,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-                {items.map((item: BrowseSeeAllCardItem) => (
+                {items.map((item: BrowseSeeAllCardItem) =>
                   sectionKey === 'upcoming' ? (
                     <LiveSoonEventCard
                       key={`${sectionKey}-${item.id}`}
@@ -1025,7 +1275,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
                       onPreviewItem={setHeroItem}
                     />
                   )
-                ))}
+                )}
               </div>
 
               <div ref={loadMoreRef} className="h-12 w-full" />

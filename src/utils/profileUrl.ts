@@ -33,8 +33,7 @@ export const getPublicProfileUrl = (username: string, locale: string = 'en', use
     }
   }
   
-  // Get app URL from environment variable
-  const appUrl = process.env.NEXT_PUBLIC_API_APP_URL || '';
+  const appUrl = API_APP_URL;
   
   // If appUrl is provided, use it with locale
   if (appUrl) {
@@ -61,8 +60,7 @@ export const getAppBaseUrl = (): string => {
     return window.location.origin;
   }
   
-  // Server-side: use environment variable or default
-  const appUrl = process.env.NEXT_PUBLIC_API_APP_URL || '';
-  return appUrl.replace(/\/$/, '');
+  return API_APP_URL.replace(/\/$/, '');
 };
+import { API_APP_URL } from '@/config/api';
 

@@ -1,8 +1,8 @@
+import { API_BASE_URL } from '@/config/api';
 import axios, { AxiosError } from 'axios';
 import { getAuthToken } from './auth';
 import { shouldRedirectToLogin } from '@/utils/publicRoutes';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/v1`,

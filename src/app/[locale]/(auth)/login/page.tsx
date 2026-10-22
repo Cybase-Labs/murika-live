@@ -5,7 +5,7 @@ import Loading from '@/components/Loading';
 import { useTranslations, useLocale } from 'next-intl';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   storeTokens,
   loginWithEmail,
@@ -24,6 +24,7 @@ import Logo from '@/components/common/logo';
 
 function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const locale = useLocale();
 
   const [email, setEmail] = useState('');
@@ -35,22 +36,30 @@ function LoginPage() {
   const t = useTranslations('auth');
   const tc = useCommonTranslations('common');
 
-  const homePath = `/${locale}`;
+  const audienceDashboardPath = `/${locale}/dashboard`;
+  const creativeDashboardPath = `/${locale}/dashboard/creative`;
 
   useEffect(() => {
-    router.replace(`/${locale}/signin`);
-  }, [locale, router]);
+    const redirect = searchParams.get('redirect');
+    const redirectQuery = redirect ? `?redirect=${encodeURIComponent(redirect)}` : '';
+
+    router.replace(`/${locale}/signin${redirectQuery}`);
+  }, [locale, router, searchParams]);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  const resolveProfilePath = (userType?: string | null) => {
-    if (userType === 'CREATIVE_HUB') {
-      return `/${locale}/profile/creative-hub`;
+  const isCreativeUserType = (userType?: string | null) => {
+    return userType === 'CREATIVE_HUB' || userType === 'CREATIVE_ARTIST';
+  };
+
+  const resolvePostAuthPath = (userType?: string | null) => {
+    if (isCreativeUserType(userType)) {
+      return creativeDashboardPath;
     }
 
-    return `/${locale}/profile`;
+    return audienceDashboardPath;
   };
 
   const setProfileSkeletonFlag = (nextPath: string) => {
@@ -117,13 +126,13 @@ function LoginPage() {
       sessionStorage.removeItem('selectedProfileType');
     }
 
-    router.replace(homePath);
+    router.replace(audienceDashboardPath);
   };
 
   const redirectAfterSuccessfulAuth = (userType?: string | null) => {
     if (consumeApplyJobRedirect()) return;
 
-    const nextPath = resolveProfilePath(userType);
+    const nextPath = resolvePostAuthPath(userType);
     setProfileSkeletonFlag(nextPath);
     router.replace(nextPath);
   };
@@ -145,7 +154,7 @@ function LoginPage() {
     const userType = cachedProfile?.user_type || userTypeHint;
 
     if (!Number.isNaN(cachedScore) && cachedScore === 100) {
-      const nextPath = resolveProfilePath(userType);
+      const nextPath = resolvePostAuthPath(userType);
       setProfileSkeletonFlag(nextPath);
       router.replace(nextPath);
     }
@@ -174,7 +183,7 @@ function LoginPage() {
       const score = completenessResponse.data?.score ?? 0;
 
       if (score === 100) {
-        const profilePath = resolveProfilePath(profile.user_type || userTypeHint);
+        const profilePath = resolvePostAuthPath(profile.user_type || userTypeHint);
         setProfileSkeletonFlag(profilePath);
         router.replace(profilePath);
       }
@@ -234,7 +243,7 @@ function LoginPage() {
         const userType = cachedProfile?.user_type || getUserTypeHint();
 
         if (!Number.isNaN(cachedScore) && cachedScore === 100) {
-          const nextPath = resolveProfilePath(userType);
+          const nextPath = resolvePostAuthPath(userType);
           setProfileSkeletonFlag(nextPath);
           router.replace(nextPath);
           return;
@@ -268,7 +277,7 @@ function LoginPage() {
         const score = completenessResponse.data?.score ?? 0;
 
         if (score === 100) {
-          const profilePath = resolveProfilePath(profile.user_type || getUserTypeHint());
+          const profilePath = resolvePostAuthPath(profile.user_type || getUserTypeHint());
           setProfileSkeletonFlag(profilePath);
           router.replace(profilePath);
           return;

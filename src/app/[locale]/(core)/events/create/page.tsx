@@ -138,8 +138,8 @@ function EventTypesPicker({
                   type="button"
                   onClick={() => toggleEventType(type.id)}
                   className={`rounded-full px-4 py-2 text-xs font-black transition ${isSelected
-                      ? "bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
-                      : "bg-white text-[#3B424E] hover:bg-[#EAECF0]"
+                    ? "bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
+                    : "bg-white text-[#3B424E] hover:bg-[#EAECF0]"
                     }`}
                 >
                   {type.name || type.slug || "Untitled"}
@@ -526,10 +526,10 @@ function CreateEventPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F9FAFB] text-[#3B424E]">
+    <main className="min-h-screen bg-[#F9FAFB] text-[#3B424E] px-4 py-8 md:px-8">
       <form
         onSubmit={handleSubmit}
-        className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:px-8 lg:grid-cols-[1fr_380px]"
+        className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[1fr_380px]"
       >
         <div className="space-y-6">
           <section className="rounded-[2rem] border border-[#EAECF0] bg-white p-6 shadow-sm">
@@ -622,8 +622,8 @@ function CreateEventPage() {
                         type="button"
                         onClick={() => updateField("format", format)}
                         className={`rounded-2xl border px-4 py-4 text-sm font-black transition ${formData.format === format
-                            ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
-                            : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
+                          ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
+                          : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
                           }`}
                       >
                         {format.replace("_", " ")}
@@ -707,8 +707,8 @@ function CreateEventPage() {
                 type="button"
                 onClick={() => updateField("isLivestream", !formData.isLivestream)}
                 className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${formData.isLivestream
-                    ? "border-[#f71849] bg-[#f71849]/10"
-                    : "border-[#EAECF0] bg-[#F9FAFB] hover:bg-white"
+                  ? "border-[#f71849] bg-[#f71849]/10"
+                  : "border-[#EAECF0] bg-[#F9FAFB] hover:bg-white"
                   }`}
               >
                 <span>
@@ -721,8 +721,8 @@ function CreateEventPage() {
                 </span>
                 <span
                   className={`flex h-7 w-7 items-center justify-center rounded-full border ${formData.isLivestream
-                      ? "border-[#f71849] bg-[#f71849] text-white"
-                      : "border-[#EAECF0] bg-white text-transparent"
+                    ? "border-[#f71849] bg-[#f71849] text-white"
+                    : "border-[#EAECF0] bg-white text-transparent"
                     }`}
                 >
                   <CheckCheck className="h-4 w-4" />
@@ -730,7 +730,7 @@ function CreateEventPage() {
               </button>
 
               {formData.isLivestream ? (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2 items-end">
                   <label className="block">
                     <span className="text-sm font-black text-[#3B424E]">
                       Watch amount
@@ -751,22 +751,27 @@ function CreateEventPage() {
                       </span>
                     </div>
                   </label>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateField(
-                        "needsTechnicalSupport",
-                        !formData.needsTechnicalSupport,
-                      )
-                    }
-                    className={`rounded-2xl border px-4 py-4 text-left text-sm font-black transition ${formData.needsTechnicalSupport
-                        ? "border-[#f71849] bg-[#f71849] text-white"
+                  <div>
+                    <label
+                      className={`flex cursor-pointer items-center justify-between gap-4 rounded-2xl border px-4 py-4 text-left text-sm font-black transition ${formData.needsTechnicalSupport
+                        ? "border-[#f71849] bg-[#f71849]/10 text-[#3B424E]"
                         : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
-                      }`}
-                  >
-                    Need technical support
-                  </button>
+                        }`}
+                    >
+                      <span>Need technical support</span>
+                      <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={formData.needsTechnicalSupport}
+                          onChange={(event) =>
+                            updateField("needsTechnicalSupport", event.target.checked)
+                          }
+                          className="peer h-6 w-6 cursor-pointer appearance-none rounded-md border-2 border-[#D0D5DD] bg-white transition checked:border-[#f71849] checked:bg-[#f71849] focus:outline-none focus:ring-4 focus:ring-[#f71849]/15"
+                        />
+                        <CheckCheck className="pointer-events-none absolute h-4 w-4 text-white opacity-0 transition peer-checked:opacity-100" />
+                      </span>
+                    </label>
+                  </div>
                 </div>
               ) : null}
             </div>
@@ -788,8 +793,8 @@ function CreateEventPage() {
                     type="button"
                     onClick={() => updateField("ticketMode", mode)}
                     className={`rounded-2xl border px-4 py-4 text-sm font-black transition ${formData.ticketMode === mode
-                        ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
-                        : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
+                      ? "border-[#f71849] bg-[#f71849] text-white shadow-lg shadow-[#f71849]/20"
+                      : "border-[#EAECF0] bg-[#F9FAFB] text-[#3B424E] hover:bg-white"
                       }`}
                   >
                     {mode}

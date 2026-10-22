@@ -1,23 +1,91 @@
-# dependencies
-node_modules
+# Dependencies
+node_modules/
+.pnp/
+.pnp.*
 
-# next.js
-.next
-out
+# Next.js and build output
+.next/
+out/
+dist/
+build/
+.vercel/
 
-# production
-dist
-build
+# TypeScript and tooling caches
+*.tsbuildinfo
+.turbo/
+.swc/
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
 
-# env files
-.env
-.env.*
+# Test and coverage output
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+
+# Environment files and local secrets
 !.env.example
+!.env.*.example
+*.local
 
-# logs
+# Logs
+logs/
+*.log
 npm-debug.log*
 yarn-debug.log*
+yarn-error.log*
 pnpm-debug.log*
+lerna-debug.log*
 
-# macOS
+# Package-manager caches
+.npm/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnpm-store/
+
+# Local editor and IDE state
+.idea/
+.fleet/
+.history/
+*.code-workspace
+
+# Operating-system files
 .DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+# Temporary and backup files
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+branch_structure.json
+temp_auto_push.bat
+temp_interactive_push.bat
+config.bat
+
+# Local certificates and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+
+# Runtime state
+*.pid
+*.pid.lock
+*.seed
