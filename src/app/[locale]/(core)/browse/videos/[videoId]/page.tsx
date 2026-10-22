@@ -2,24 +2,21 @@
 
 "use client";
 
-import { use, useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Loader2,
   Lock,
-  Maximize2,
-  Pause,
-  Play,
-  RotateCcw,
-  RotateCw,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import MuxPlayer from "@mux/mux-player-react";
+import LoginModal from "@/components/auth/LoginModal";
+import Header from "@/components/common/navbar";
 import { getAuthToken } from "@/services/auth";
 import {
+  formatVodMoney,
   getOpenVodVideo,
   getVodPlayback,
   getVodThumbnail,
@@ -54,18 +51,6 @@ const UNPAID_STATUSES = new Set([
   "EXPIRED",
   "UNPAID",
 ]);
-
-function formatTime(seconds: number) {
-  if (!Number.isFinite(seconds)) return "0:00";
-
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-    : `${m}:${String(s).padStart(2, "0")}`;
-}
 
 function isValidUrl(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -173,12 +158,44 @@ function getMuxPosterUrl(video: any) {
   return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
 }
 
+function VodPosterPreview({
+  video,
+  className = "",
+}: {
+  video: any;
+  className?: string;
+}) {
+  return (
+    <img
+      src={getMuxPosterUrl(video)}
+      alt={video?.title || "Video preview"}
+      className={className}
+    />
+  );
+}
+
+function getMuxPlaybackIdFromUrl(playbackUrl?: string) {
+  if (!playbackUrl) return "";
+
+  const match = playbackUrl.match(/stream\.mux\.com\/([A-Za-z0-9_-]+)(?:\.m3u8)?/);
+
+  return match?.[1] || "";
+}
+
+function getMuxPlaybackTokenFromUrl(playbackUrl?: string) {
+  if (!playbackUrl) return "";
+
+  try {
+    return new URL(playbackUrl).searchParams.get("token") || "";
+  } catch {
+    const match = playbackUrl.match(/[?&]token=([^&]+)/);
+    return match?.[1] ? decodeURIComponent(match[1]) : "";
+  }
+}
+
 export default function VodPlayerPage({ params }: Props) {
   const { locale, videoId } = use(params);
   const router = useRouter();
-
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const shellRef = useRef<HTMLDivElement | null>(null);
 
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -186,16 +203,9 @@ export default function VodPlayerPage({ params }: Props) {
   const [playbackUrl, setPlaybackUrl] = useState("");
   const [hasPlaybackError, setHasPlaybackError] = useState(false);
   const [loadingPlayback, setLoadingPlayback] = useState(false);
-
-  const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(0.85);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
 
   const payHref = `/${locale}/browse/videos/${videoId}/pay`;
-  const loginHref = `/${locale}/login?redirectTo=${encodeURIComponent(payHref)}`;
 
   useEffect(() => {
     const token = getAuthToken?.();
@@ -267,15 +277,13 @@ export default function VodPlayerPage({ params }: Props) {
       contentLooksPaid(openVideo));
 
   const shouldLoginFirst =
-    authChecked && !isLoggedIn && Boolean(video) && contentLooksPaid(openVideo);
+    authChecked &&
+    !isLoggedIn &&
+    Boolean(video) &&
+    contentLooksPaid(openVideo);
 
   useEffect(() => {
     if (!authChecked || !video) return;
-
-    if (shouldLoginFirst) {
-      router.replace(loginHref);
-      return;
-    }
 
     if (shouldGoToPay) {
       router.replace(payHref);
@@ -286,7 +294,6 @@ export default function VodPlayerPage({ params }: Props) {
     shouldLoginFirst,
     shouldGoToPay,
     router,
-    loginHref,
     payHref,
   ]);
 
@@ -344,200 +351,12 @@ export default function VodPlayerPage({ params }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video?.id, authChecked, shouldLoginFirst, shouldGoToPay]);
 
-  useEffect(() => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl || !playbackUrl) return;
-
-    if (typeof playbackUrl !== "string") {
-      setHasPlaybackError(true);
-      return;
-    }
-
-    let hls: any;
-    let cancelled = false;
-
-    async function attachPlayback() {
-      if (!videoEl) return;
-
-      try {
-        videoEl.volume = volume;
-        videoEl.muted = muted;
-        videoEl.playsInline = true;
-
-        if (playbackUrl.includes(".m3u8")) {
-          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
-            videoEl.src = playbackUrl;
-          } else {
-            const Hls = (await import("hls.js")).default;
-
-            if (cancelled) return;
-
-            if (Hls.isSupported()) {
-              hls = new Hls({
-                enableWorker: true,
-                maxBufferLength: 60,
-                maxMaxBufferLength: 600,
-                lowLatencyMode: false,
-              });
-
-              hls.loadSource(playbackUrl);
-              hls.attachMedia(videoEl);
-
-              hls.on(Hls.Events.ERROR, (_event: any, data: any) => {
-                console.error("HLS playback error:", data);
-
-                if (data?.fatal) {
-                  setHasPlaybackError(true);
-                }
-              });
-            } else {
-              videoEl.src = playbackUrl;
-            }
-          }
-        } else {
-          videoEl.src = playbackUrl;
-        }
-
-        videoEl.load();
-      } catch (error) {
-        console.error("attachPlayback failed:", error);
-        setHasPlaybackError(true);
-      }
-    }
-
-    attachPlayback();
-
-    return () => {
-      cancelled = true;
-
-      try {
-        if (hls) hls.destroy();
-      } catch { }
-
-      try {
-        videoEl.pause();
-        videoEl.removeAttribute("src");
-        videoEl.load();
-      } catch { }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackUrl]);
-
-  useEffect(() => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl) return;
-
-    const onTime = () => setCurrentTime(videoEl.currentTime);
-    const onMeta = () => setDuration(videoEl.duration || 0);
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-    const onVolume = () => {
-      setVolume(videoEl.volume);
-      setMuted(videoEl.muted);
-    };
-
-    videoEl.addEventListener("timeupdate", onTime);
-    videoEl.addEventListener("loadedmetadata", onMeta);
-    videoEl.addEventListener("durationchange", onMeta);
-    videoEl.addEventListener("play", onPlay);
-    videoEl.addEventListener("pause", onPause);
-    videoEl.addEventListener("volumechange", onVolume);
-
-    return () => {
-      videoEl.removeEventListener("timeupdate", onTime);
-      videoEl.removeEventListener("loadedmetadata", onMeta);
-      videoEl.removeEventListener("durationchange", onMeta);
-      videoEl.removeEventListener("play", onPlay);
-      videoEl.removeEventListener("pause", onPause);
-      videoEl.removeEventListener("volumechange", onVolume);
-    };
-  }, [playbackUrl]);
-
-  useEffect(() => {
-    let timer: number | undefined;
-
-    if (playing && controlsVisible) {
-      timer = window.setTimeout(() => setControlsVisible(false), 3000);
-    }
-
-    return () => {
-      if (timer) window.clearTimeout(timer);
-    };
-  }, [playing, controlsVisible]);
-
-  const progress = useMemo(() => {
-    if (!duration) return 0;
-    return Math.min(100, Math.max(0, (currentTime / duration) * 100));
-  }, [currentTime, duration]);
-
-  const togglePlay = () => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl) return;
-
-    if (videoEl.paused) {
-      videoEl.play().catch((error) => console.error("play failed:", error));
-    } else {
-      videoEl.pause();
-    }
-  };
-
-  const skip = (seconds: number) => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl) return;
-
-    videoEl.currentTime = Math.max(
-      0,
-      Math.min(duration || 0, videoEl.currentTime + seconds)
-    );
-  };
-
-  const toggleMute = () => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl) return;
-
-    videoEl.muted = !videoEl.muted;
-  };
-
-  const handleVolume = (value: number) => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl) return;
-
-    videoEl.volume = value;
-    videoEl.muted = value === 0;
-  };
-
-  const handleSeek = (value: number) => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl || !duration) return;
-
-    videoEl.currentTime = (value / 100) * duration;
-  };
-
-  const toggleFullscreen = () => {
-    const shell = shellRef.current;
-
-    if (!shell) return;
-
-    if (!document.fullscreenElement) {
-      shell.requestFullscreen?.();
-    } else {
-      document.exitFullscreen?.();
-    }
-  };
-
   const isInitialLoading =
     !authChecked ||
     (isLoggedIn && videoQuery.isLoading) ||
     (!isLoggedIn && openVideoQuery.isLoading);
 
-  if (isInitialLoading || shouldLoginFirst || shouldGoToPay) {
+  if (isInitialLoading || shouldGoToPay) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070610] px-4 text-white">
         <div className="max-w-lg text-center">
@@ -554,6 +373,145 @@ export default function VodPlayerPage({ params }: Props) {
             We are checking your payment status before opening the player.
           </p>
         </div>
+      </main>
+    );
+  }
+
+  if (shouldLoginFirst) {
+    const priceLabel = formatVodMoney(
+      video?.amount,
+      video?.currency === "USD" ? "USD" : "RWF",
+    );
+
+    return (
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,43,99,0.14),transparent_30%),linear-gradient(180deg,#070610_0%,#090913_50%,#06050c_100%)] px-4 py-8 text-white md:px-8 lg:px-16">
+        <Header forceShow />
+
+        <section className="mx-auto max-w-7xl">
+          <div className="mt-36 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+            <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
+              <div className="relative aspect-video overflow-hidden">
+                <VodPosterPreview
+                  video={video}
+                  className="h-full w-full object-cover opacity-80"
+                />
+
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0912] via-black/45 to-black/10" />
+
+                <div className="absolute left-5 top-5 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-[#ff2b63] px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-[#ff2b63]/30">
+                    Sign in to watch
+                  </span>
+
+                  {getVideoAmount(video) > 0 ? (
+                    <span className="rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-xs font-black uppercase text-white/85 backdrop-blur">
+                      {priceLabel}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-black/45 backdrop-blur">
+                    <Lock className="h-9 w-9 text-[#ff2b63]" />
+                  </div>
+                </div>
+
+                <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
+                  <h1
+                    className="max-w-3xl text-3xl font-black uppercase leading-tight md:text-5xl"
+                    style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                  >
+                    Sign in to watch
+                  </h1>
+
+                  <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-white/70">
+                    Sign in or create an account to continue to this video.
+                    After that, we will check whether payment is required.
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-white/10 bg-[#0b0a13] p-6">
+                <h2
+                  className="line-clamp-2 text-2xl font-black uppercase"
+                  style={{ fontFamily: "Glancyr" }}
+                >
+                  {video?.title || "Video on demand"}
+                </h2>
+
+                <p className="mt-3 text-sm font-medium leading-7 text-white/60">
+                  {video?.description || "Watch this video on demand."}
+                </p>
+              </div>
+            </div>
+
+            <aside className="h-fit rounded-[2rem] border border-white/10 bg-[linear-gradient(180deg,rgba(20,18,34,0.96)_0%,rgba(12,10,22,0.98)_100%)] p-6 shadow-2xl backdrop-blur">
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#ff2b63]">
+                Account required
+              </p>
+
+              <h2
+                className="mt-4 text-3xl font-black uppercase leading-tight"
+                style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+              >
+                {video?.title || "Video on demand"}
+              </h2>
+
+              <p className="mt-4 text-sm font-medium leading-7 text-white/60">
+                Sign in to unlock the next step for this video.
+              </p>
+
+              <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm font-black text-white/50">
+                    Watch access
+                  </span>
+
+                  <span className="rounded-full bg-[#ff2b63]/15 px-3 py-1 text-xs font-black uppercase text-[#ff8aa9]">
+                    Sign in required
+                  </span>
+                </div>
+
+                {getVideoAmount(video) > 0 ? (
+                  <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/10 pt-4">
+                    <span className="text-sm font-black text-white/50">
+                      Amount
+                    </span>
+
+                    <span className="text-xl font-black text-white">
+                      {priceLabel}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSignupModalOpen(true)}
+                className="mt-6 inline-flex w-full items-center justify-center rounded-full bg-[#ff2b63] px-5 py-4 text-sm font-black text-white shadow-lg shadow-[#ff2b63]/25 transition hover:bg-[#e61e55]"
+              >
+                Sign in to watch
+              </button>
+
+              <Link
+                href={`/${locale}/browse/videos`}
+                className="mt-3 inline-flex w-full items-center justify-center rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white transition hover:bg-white/10"
+              >
+                Back to videos
+              </Link>
+            </aside>
+          </div>
+        </section>
+
+        <LoginModal
+          isOpen={isSignupModalOpen}
+          onClose={() => setIsSignupModalOpen(false)}
+          onLoginSuccess={() => {
+            setIsSignupModalOpen(false);
+            setIsLoggedIn(true);
+            router.refresh();
+          }}
+        />
       </main>
     );
   }
@@ -580,20 +538,35 @@ export default function VodPlayerPage({ params }: Props) {
     );
   }
 
+  const muxPlaybackId = getMuxPlaybackIdFromUrl(playbackUrl);
+  const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
+  const shouldUsePlaybackId = Boolean(muxPlaybackId && !muxPlaybackToken);
+
   return (
-    <main className="min-h-screen bg-black text-white">
-      <section
-        ref={shellRef}
-        className="relative flex min-h-screen flex-col bg-black"
-        onMouseMove={() => setControlsVisible(true)}
-      >
-        <video
-          ref={videoRef}
-          className="h-screen w-full bg-black object-contain"
-          poster={getMuxPosterUrl(video)}
-          playsInline
-          onClick={togglePlay}
-        />
+    <main className="fixed inset-0 h-[100dvh] w-screen overflow-hidden bg-[#111116] text-white">
+      <section className="relative h-full w-full overflow-hidden bg-[#111116]">
+        {playbackUrl && !hasPlaybackError && (
+          <MuxPlayer
+            key={`${videoId}-${muxPlaybackId || "mux-src"}-${muxPlaybackToken ? "signed" : "public"}`}
+            src={playbackUrl}
+            playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
+            poster={getMuxPosterUrl(video)}
+            streamType="on-demand"
+            autoPlay
+            className="absolute inset-0 h-full w-full bg-[#111116]"
+            style={{
+              width: "100%",
+              height: "100%",
+              backgroundColor: "#111116",
+              ["--media-object-fit" as any]: "cover",
+            }}
+            metadata={{
+              video_id: String(videoId),
+              video_title: video?.title || "Video on demand",
+            }}
+            onError={() => setHasPlaybackError(true)}
+          />
+        )}
 
         {loadingPlayback && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/70">
@@ -632,103 +605,12 @@ export default function VodPlayerPage({ params }: Props) {
           </div>
         )}
 
-        <div
-          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent p-4 transition-opacity ${controlsVisible || !playing ? "opacity-100" : "opacity-0"
-            }`}
-        >
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={progress}
-            onChange={(event) => handleSeek(Number(event.target.value))}
-            className="mb-4 h-1 w-full accent-[#ff2b63]"
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={togglePlay}
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
-              >
-                {playing ? (
-                  <Pause className="h-5 w-5 fill-current" />
-                ) : (
-                  <Play className="h-5 w-5 fill-current" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => skip(-10)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-              >
-                <RotateCcw className="h-5 w-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => skip(10)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-              >
-                <RotateCw className="h-5 w-5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleMute}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-              >
-                {muted || volume === 0 ? (
-                  <VolumeX className="h-5 w-5" />
-                ) : (
-                  <Volume2 className="h-5 w-5" />
-                )}
-              </button>
-
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={muted ? 0 : volume}
-                onChange={(event) => handleVolume(Number(event.target.value))}
-                className="hidden w-24 accent-[#ff2b63] md:block"
-              />
-
-              <span className="text-xs font-black text-white/70">
-                {formatTime(currentTime)} / {formatTime(duration)}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="hidden max-w-md text-right md:block">
-                <p className="line-clamp-1 text-sm font-black">
-                  {video.title}
-                </p>
-
-                <p className="line-clamp-1 text-xs text-white/50">
-                  {video.description}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-              >
-                <Maximize2 className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
         <Link
           href={`/${locale}/browse/videos`}
-          className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-sm font-black text-white backdrop-blur transition hover:bg-black/80"
+          className="absolute left-4 top-4 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full text-white/85 drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition hover:scale-105 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70 md:left-6 md:top-6"
+          aria-label="Back to videos"
         >
-          <ArrowLeft className="h-8 w-8 text-white" />
+          <ArrowLeft className="h-9 w-9" strokeWidth={2.3} />
         </Link>
       </section>
     </main>

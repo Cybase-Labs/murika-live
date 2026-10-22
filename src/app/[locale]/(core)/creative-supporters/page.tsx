@@ -1,4 +1,5 @@
 'use client';
+import { API_BASE_URL } from '@/config/api';
 
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Image from 'next/image';
@@ -17,7 +18,6 @@ import FilterBar from '@/components/FilterBar';
 import { SupporterMasonryCard } from '@/components/SupporterMasonryCard';
 import { getStreamUrl } from '@/utils/portfolioHelpers';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 function CreativeSupportersPage() {
   const router = useRouter();

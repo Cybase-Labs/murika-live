@@ -1,4 +1,5 @@
 "use client";
+import { API_BASE_URL } from '@/config/api';
 import dynamic from "next/dynamic";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
@@ -84,6 +85,7 @@ import ProfileImageCropModal from "@/components/ProfileImageCropModal";
 import Modal from "@/components/ui/Modal";
 import { CvPortfolioRadioPrompt } from "@/components/SkillsStep";
 import MyEventsTab from "@/components/profile/MyEventsTab";
+import MyVideosTab from "@/components/profile/MyVideosTab";
 import { getVerificationRequests } from "@/services/verification";
 import MyProductsTab from "@/components/profile/MyProductsTab";
 
@@ -95,6 +97,7 @@ type TabType =
   | "applications"
   | "applicants"
   | "my-events"
+  | "my-videos"
   | "services"
   | "products";
 
@@ -111,6 +114,7 @@ const PROFILE_TAB_IDS: TabType[] = [
   "applications",
   "applicants",
   "my-events",
+  "my-videos",
   "services",
   "products",
 ];
@@ -477,8 +481,7 @@ function ProfilePage() {
   const [showVerificationRequestsModal, setShowVerificationRequestsModal] =
     useState(false);
   const [showResumeModal, setShowResumeModal] = useState(false);
-  const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-  const [profileData, setProfileData] = useState({
+    const [profileData, setProfileData] = useState({
     name: "",
     username: "",
     stageName: "",
@@ -1299,6 +1302,7 @@ function ProfilePage() {
     }
 
     tabs.push({ id: "my-events", label: "My Events" });
+    tabs.push({ id: "my-videos", label: "My Videos" });
     tabs.push({ id: "products", label: "Products" });
 
     return tabs;
@@ -1853,6 +1857,7 @@ function ProfilePage() {
     const shouldShowManagerBar =
       (tab === "posts" && canManageCreativeContent) ||
       (tab === "services" && canManageCreativeContent) ||
+      (tab === "my-videos" && profileId) ||
       (tab === "products" && profileId) ||
       (tab === "featured-jobs" && profileId && canPostJobs);
 
@@ -1863,9 +1868,11 @@ function ProfilePage() {
         ? "Manage your projects"
         : tab === "services"
           ? "Manage your services"
-          : tab === "products"
-            ? "Manage your products"
-            : "Manage your featured jobs";
+          : tab === "my-videos"
+            ? "Manage your videos"
+            : tab === "products"
+              ? "Manage your products"
+              : "Manage your featured jobs";
 
     return (
       <div className="mt-5 flex flex-col gap-4 border-t border-[#EAECF0] pt-5 md:flex-row md:items-center md:justify-between">
@@ -1898,6 +1905,23 @@ function ProfilePage() {
           >
             <Plus className="h-3.5 w-3.5" />
             {t("addService") || "Add Service"}
+          </button>
+        )}
+
+        {tab === "my-videos" && profileId && (
+          <button
+            type="button"
+            onClick={() => {
+              const button = document.querySelector(
+                '[data-add-video-button="true"]',
+              ) as HTMLButtonElement | null;
+
+              button?.click();
+            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Video
           </button>
         )}
 
@@ -2028,6 +2052,10 @@ function ProfilePage() {
       return <MyEventsTab profileId={profileId} locale={locale} />;
     }
 
+    if (tab === "my-videos" && profileId) {
+      return <MyVideosTab locale={locale} profile={profileToDisplay} />;
+    }
+
     if (tab === "products" && profileId) {
       return <MyProductsTab locale={locale} profile={profileToDisplay} />;
     }
@@ -2073,9 +2101,11 @@ function ProfilePage() {
               ? t("noPortfolioItems")
               : tab === "featured-jobs"
                 ? t("noFeaturedJobsYet")
-                : tab === "products"
-                  ? "No products yet"
-                  : t("noProjectsYet")}
+                : tab === "my-videos"
+                  ? "No videos yet"
+                  : tab === "products"
+                    ? "No products yet"
+                    : t("noProjectsYet")}
           </p>
 
           <p className="text-sm text-gray-600">
@@ -2083,9 +2113,11 @@ function ProfilePage() {
               ? t("noPortfolioItemsDescription")
               : tab === "featured-jobs"
                 ? t("featuredJobsWillAppear")
-                : tab === "products"
-                  ? "Products you add will appear here and on the marketplace."
-                  : t("projectsWillAppear")}
+                : tab === "my-videos"
+                  ? "Videos you upload will appear here and on videos on demand."
+                  : tab === "products"
+                    ? "Products you add will appear here and on the marketplace."
+                    : t("projectsWillAppear")}
           </p>
         </div>
       </div>

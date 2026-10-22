@@ -88,7 +88,7 @@ export default function StreamUnavailableHero({
 
                     <div className="mt-8 flex flex-wrap items-center gap-3">
                         {actionLabel !== "Stream unavailable" && (
-                            <div className="inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-black text-black shadow-2xl">
+                            <div className="inline-flex items-center gap-3 rounded-full bg-murika-orange px-7 py-4 text-sm font-black text-black shadow-2xl">
                                 {actionLabel}
                             </div>
                         )}

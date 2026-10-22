@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-const API_FILE_URL = process.env.NEXT_PUBLIC_API_FILE_URL;
+import { API_FILE_URL } from '@/config/api';
 
 /**
  * GET /api/files/stream/id/[fileId]

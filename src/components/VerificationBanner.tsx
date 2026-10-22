@@ -1,5 +1,6 @@
 "use client"
 
+import { API_BASE_URL } from '@/config/api';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -8,8 +9,6 @@ import {
 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
 interface LegalDocumentFileDto {
   file_id: string;
@@ -164,7 +163,6 @@ export default function VerificationBanner({
     setDocTypesLoading(true);
     setDocTypesError(null);
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
       const token = (typeof window !== 'undefined' ? localStorage.getItem('authToken') : null) ?? '';
 
       const res = await fetch(`${API_BASE_URL}/v1/legal-documents/types`, {
@@ -298,7 +296,6 @@ export default function VerificationBanner({
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
       const token = (typeof window !== 'undefined' ? localStorage.getItem('authToken') : null) ?? '';
 
       const body = {
