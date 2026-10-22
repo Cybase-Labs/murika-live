@@ -2,7 +2,7 @@
 
 "use client";
 
-import { use, useEffect, useMemo, useRef, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,6 +15,13 @@ import {
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAuthToken } from "@/services/auth";
+import {
+  getIremboInvoiceNumber,
+  getIremboPayCallbackPayload,
+  getIremboPublicKey,
+  openIremboPayWidget,
+} from "@/components/payments/IremboPayCheckout";
+import { pollPayment } from "@/app/[locale]/(core)/features/stream-player/api/payments";
 import {
   formatVodMoney,
   getOpenVodVideo,
@@ -48,6 +55,13 @@ const UNPAID_STATUSES = new Set([
   "UNPAID",
 ]);
 
+type VodPaymentProvider = "irembo" | "mobile_money";
+
+const VOD_PAYMENT_PROVIDER: VodPaymentProvider =
+  process.env.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER === "mobile_money"
+    ? "mobile_money"
+    : "irembo";
+
 function getVideoAmount(video: any) {
   return Number(video?.amount || 0);
 }
@@ -66,6 +80,27 @@ function getPaymentStatus(video: any) {
     "";
 
   return String(rawStatus).toUpperCase();
+}
+
+function getPaymentId(payment: any) {
+  return (
+    payment?.id ||
+    payment?.paymentId ||
+    payment?.payment_id ||
+    payment?.data?.id ||
+    payment?.data?.paymentId ||
+    ""
+  );
+}
+
+function isSuccessStatus(status: string) {
+  return PAID_STATUSES.has(String(status || "").toUpperCase());
+}
+
+function isFailedStatus(status: string) {
+  return ["FAILED", "CANCELLED", "CANCELED", "EXPIRED"].includes(
+    String(status || "").toUpperCase()
+  );
 }
 
 function hasPaidAccess(video: any) {
@@ -134,109 +169,17 @@ function getMuxPosterUrl(video: any) {
   return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
 }
 
-function getMuxPreviewUrl(video: any) {
-  const playbackId = getMuxPlaybackId(video);
-
-  if (!playbackId) return "";
-
-  return `https://stream.mux.com/${playbackId}.m3u8`;
-}
-
-function MuxPreviewVideo({
+function VodPosterPreview({
   video,
   className = "",
 }: {
   video: any;
   className?: string;
 }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  const previewUrl = useMemo(() => getMuxPreviewUrl(video), [video]);
-  const posterUrl = useMemo(() => getMuxPosterUrl(video), [video]);
-
-  useEffect(() => {
-    const videoEl = videoRef.current;
-
-    if (!videoEl || !previewUrl) return;
-
-    let hls: any;
-    let cancelled = false;
-
-    async function attachPreview() {
-      if (!videoEl) return;
-
-      try {
-        videoEl.muted = true;
-        videoEl.loop = true;
-        videoEl.playsInline = true;
-        videoEl.autoplay = true;
-
-        if (previewUrl.includes(".m3u8")) {
-          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
-            videoEl.src = previewUrl;
-          } else {
-            const Hls = (await import("hls.js")).default;
-
-            if (cancelled) return;
-
-            if (Hls.isSupported()) {
-              hls = new Hls({
-                enableWorker: true,
-                lowLatencyMode: false,
-                maxBufferLength: 20,
-              });
-
-              hls.loadSource(previewUrl);
-              hls.attachMedia(videoEl);
-            } else {
-              videoEl.src = previewUrl;
-            }
-          }
-        } else {
-          videoEl.src = previewUrl;
-        }
-
-        await videoEl.play().catch(() => { });
-      } catch {
-        // keep poster fallback
-      }
-    }
-
-    attachPreview();
-
-    return () => {
-      cancelled = true;
-
-      try {
-        if (hls) hls.destroy();
-      } catch { }
-
-      try {
-        videoEl.pause();
-        videoEl.removeAttribute("src");
-        videoEl.load();
-      } catch { }
-    };
-  }, [previewUrl]);
-
-  if (!previewUrl) {
-    return (
-      <img
-        src={posterUrl}
-        alt={video?.title || "Video preview"}
-        className={className}
-      />
-    );
-  }
-
   return (
-    <video
-      ref={videoRef}
-      poster={posterUrl}
-      muted
-      loop
-      playsInline
-      autoPlay
+    <img
+      src={getMuxPosterUrl(video)}
+      alt={video?.title || "Video preview"}
       className={className}
     />
   );
@@ -254,6 +197,10 @@ export default function VodPaymentPage({ params }: Props) {
   const [paymentCreated, setPaymentCreated] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState("");
+  const [paymentId, setPaymentId] = useState("");
+  const [paymentButtonLabel, setPaymentButtonLabel] = useState("Pay now");
+
+  const isIremboPayment = VOD_PAYMENT_PROVIDER === "irembo";
 
   const playerHref = `/${locale}/browse/videos/${videoId}`;
   const loginHref = `/${locale}/login?redirectTo=${encodeURIComponent(
@@ -313,18 +260,27 @@ export default function VodPaymentPage({ params }: Props) {
 
   const paymentMutation = useMutation({
     mutationFn: async () => {
-      const formattedPhone = normalizePhone(phone);
+      const formattedPhone = isIremboPayment ? "" : normalizePhone(phone);
 
-      if (!formattedPhone) {
+      if (!isIremboPayment && !formattedPhone) {
         throw new Error("Please enter your mobile money phone number.");
       }
 
-      return payForVodVideo(videoId, formattedPhone);
+      return payForVodVideo(videoId, {
+        provider: VOD_PAYMENT_PROVIDER,
+        paymentProvider: VOD_PAYMENT_PROVIDER,
+        payment_provider: VOD_PAYMENT_PROVIDER,
+        ...(isIremboPayment ? getIremboPayCallbackPayload() : {}),
+        ...(formattedPhone ? { phone: formattedPhone } : {}),
+      });
     },
     onMutate: () => {
       setPaymentError("");
+      setPaymentButtonLabel(
+        isIremboPayment ? "Creating IremboPay invoice..." : "Starting payment..."
+      );
     },
-    onSuccess: async () => {
+    onSuccess: async (payment: any) => {
       setPaymentCreated(true);
 
       await queryClient.invalidateQueries({ queryKey: ["vod-video", videoId] });
@@ -335,21 +291,90 @@ export default function VodPaymentPage({ params }: Props) {
         queryKey: ["vod-video-open", videoId],
       });
       await queryClient.invalidateQueries({ queryKey: ["vod-videos"] });
+
+      const createdPaymentId = getPaymentId(payment);
+      setPaymentId(createdPaymentId);
+
+      if (!isIremboPayment) {
+        setPaymentButtonLabel("Check payment status");
+        return;
+      }
+
+      const invoiceNumber = getIremboInvoiceNumber(payment);
+      const iremboPublicKey = getIremboPublicKey(payment);
+
+      if (!createdPaymentId) {
+        throw new Error("Payment was created, but no payment ID was returned.");
+      }
+
+      if (!invoiceNumber) {
+        throw new Error(
+          "Payment was created, but no IremboPay invoice number was returned."
+        );
+      }
+
+      if (!iremboPublicKey) {
+        throw new Error("IremboPay public key is not configured.");
+      }
+
+      setPaymentButtonLabel("Opening IremboPay...");
+
+      await openIremboPayWidget({
+        invoiceNumber,
+        publicKey: iremboPublicKey,
+        onSuccess: () => {
+          setPaymentButtonLabel("Checking payment...");
+          void checkPaymentStatus(createdPaymentId);
+        },
+        onError: (error: any) => {
+          const message =
+            error?.errors?.[0]?.detail ||
+            error?.message ||
+            "IremboPay could not complete this payment.";
+
+          setPaymentError(message);
+          setPaymentButtonLabel("Pay with IremboPay");
+        },
+      });
+
+      setPaymentButtonLabel("Waiting for IremboPay...");
     },
     onError: (error: any) => {
+      const rawMessage = error?.response?.data?.message || error?.message || "";
+      const message =
+        isIremboPayment && rawMessage.toLowerCase().includes("required field")
+          ? "IremboPay invoice creation is missing a required backend field. The /pay endpoint should create an Irembo invoice without requiring a phone number, then return invoiceNumber."
+          : rawMessage || "Failed to initiate payment. Please try again.";
+
       setPaymentError(
-        error?.response?.data?.message ||
-        error?.message ||
-        "Failed to initiate payment. Please try again."
+        message
       );
+      setPaymentButtonLabel(isIremboPayment ? "Pay with IremboPay" : "Pay now");
     },
   });
 
-  const checkPaymentStatus = async () => {
+  const checkPaymentStatus = async (paymentIdToPoll = paymentId) => {
     setCheckingPayment(true);
     setPaymentError("");
 
     try {
+      if (paymentIdToPoll) {
+        const paymentStatus = await pollPayment(paymentIdToPoll);
+        const status = getPaymentStatus(paymentStatus);
+
+        if (isSuccessStatus(status)) {
+          router.push(playerHref);
+          return;
+        }
+
+        if (isFailedStatus(status)) {
+          setPaymentError(
+            "The payment failed. Please try again or choose another payment method."
+          );
+          return;
+        }
+      }
+
       const result = await accessQuery.refetch();
       const freshVideo = result.data;
 
@@ -439,7 +464,7 @@ export default function VodPaymentPage({ params }: Props) {
           <div className="mt-8 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
               <div className="relative aspect-video overflow-hidden">
-                <MuxPreviewVideo
+                <VodPosterPreview
                   video={displayVideo}
                   className="h-full w-full object-cover opacity-80"
                 />
@@ -515,7 +540,7 @@ export default function VodPaymentPage({ params }: Props) {
         <div className="mt-36 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
             <div className="relative aspect-video overflow-hidden">
-              <MuxPreviewVideo
+              <VodPosterPreview
                 video={displayVideo}
                 className="h-full w-full object-cover opacity-80"
               />
@@ -554,7 +579,10 @@ export default function VodPaymentPage({ params }: Props) {
             </div>
 
             <div className="border-t border-white/10 bg-[#0b0a13] p-6">
-              <h2 className="line-clamp-2 text-2xl font-black uppercase">
+              <h2
+                className="line-clamp-2 text-2xl font-black uppercase"
+                style={{ fontFamily: "Glancyr" }}
+              >
                 {displayVideo.title}
               </h2>
 
@@ -579,8 +607,8 @@ export default function VodPaymentPage({ params }: Props) {
                 </h2>
 
                 <p className="mt-3 text-sm leading-6 text-white/60">
-                  Complete the mobile money prompt on your phone. Once payment is
-                  successful, check access below.
+                  Complete the {isIremboPayment ? "IremboPay checkout" : "mobile money prompt on your phone"}.
+                  Once payment is successful, check access below.
                 </p>
 
                 {paymentError ? (
@@ -594,7 +622,7 @@ export default function VodPaymentPage({ params }: Props) {
                 <button
                   type="button"
                   disabled={checkingPayment}
-                  onClick={checkPaymentStatus}
+                  onClick={() => checkPaymentStatus()}
                   className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#ff2b63] px-5 py-4 text-sm font-black text-white transition hover:bg-[#e61e55] disabled:opacity-50"
                 >
                   {checkingPayment ? (
@@ -626,7 +654,7 @@ export default function VodPaymentPage({ params }: Props) {
                 </h2>
 
                 <p className="mt-4 text-sm font-medium leading-7 text-white/60">
-                  Pay with mobile money to unlock this video.
+                  Pay with {isIremboPayment ? "IremboPay" : "mobile money"} to unlock this video.
                 </p>
 
                 <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
@@ -654,18 +682,20 @@ export default function VodPaymentPage({ params }: Props) {
                   </div>
                 </div>
 
-                <label className="mt-7 block">
-                  <span className="text-sm font-black text-white/80">
-                    Mobile money phone
-                  </span>
+                {!isIremboPayment && (
+                  <label className="mt-7 block">
+                    <span className="text-sm font-black text-white/80">
+                      Mobile money phone
+                    </span>
 
-                  <input
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    placeholder="079 or 250788123456"
-                    className="mt-2 h-12 w-full rounded-2xl border border-white/10 bg-white/10 px-4 text-sm font-bold text-white outline-none placeholder:text-white/30 focus:border-[#ff2b63] focus:ring-4 focus:ring-[#ff2b63]/10"
-                  />
-                </label>
+                    <input
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value)}
+                      placeholder="079 or 250788123456"
+                      className="mt-2 h-12 w-full rounded-2xl border border-white/10 bg-white/10 px-4 text-sm font-bold text-white outline-none placeholder:text-white/30 focus:border-[#ff2b63] focus:ring-4 focus:ring-[#ff2b63]/10"
+                    />
+                  </label>
+                )}
 
                 {paymentError ? (
                   <div className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 p-4">
@@ -677,7 +707,7 @@ export default function VodPaymentPage({ params }: Props) {
 
                 <button
                   type="button"
-                  disabled={!phone.trim() || paymentMutation.isPending}
+                  disabled={(!isIremboPayment && !phone.trim()) || paymentMutation.isPending}
                   onClick={() => paymentMutation.mutate()}
                   className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#ff2b63] px-5 py-4 text-sm font-black text-white shadow-lg shadow-[#ff2b63]/25 transition hover:bg-[#e61e55] disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -686,13 +716,17 @@ export default function VodPaymentPage({ params }: Props) {
                   ) : (
                     <CreditCard className="h-4 w-4" />
                   )}
-                  Pay now
+                  {paymentMutation.isPending
+                    ? paymentButtonLabel
+                    : isIremboPayment
+                      ? "Pay with IremboPay"
+                      : "Pay now"}
                 </button>
 
                 <button
                   type="button"
                   disabled={checkingPayment}
-                  onClick={checkPaymentStatus}
+                  onClick={() => checkPaymentStatus()}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/10 bg-white/5 px-5 py-4 text-sm font-black text-white transition hover:bg-white/10 disabled:opacity-50"
                 >
                   {checkingPayment ? (

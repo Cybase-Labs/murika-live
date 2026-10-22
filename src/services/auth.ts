@@ -1,8 +1,8 @@
+import { API_BASE_URL } from '@/config/api';
 import axios, { AxiosError } from 'axios';
 import { shouldRedirectToLogin } from '@/utils/publicRoutes';
 import { isTokenExpired } from '@/utils/tokenUtils';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 // Global flag to prevent interceptors from refreshing tokens during logout
 let _isLoggingOut = false;
@@ -369,8 +369,21 @@ export const verifyCode = async (credentials: any): Promise<LoginResponse> => {
  * Login with Google OAuth token
  */
 export const loginWithGoogle = async (request: GoogleLoginRequest): Promise<LoginResponse> => {
-  const response = await apiClient.post<LoginResponse>('/auth/google-login', request);
-  return response.data;
+  try {
+    const response = await apiClient.post<LoginResponse>('/auth/google-login', request);
+    return response.data;
+  } catch (error: any) {
+    const status = error?.response?.status;
+    const responseData = error?.response?.data;
+
+    console.error('❌ [loginWithGoogle] Google login failed:', {
+      status,
+      data: responseData,
+      message: error?.message,
+    });
+
+    throw error;
+  }
 };
 
 /**

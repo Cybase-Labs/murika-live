@@ -1184,7 +1184,7 @@
     "muteAriaLabel": "Unmute preview",
     "unmuteAriaLabel": "Mute preview",
     "stats": {
-      "liveNow": "Live Now",
+      "liveNow": "Live on Murika",
       "upcoming": "Upcoming",
       "venues": "Venues",
       "fansOnline": "Fans Online",
@@ -1209,7 +1209,7 @@
       "introBrand": "Murika",
       "introText": "to spark ideas and creative momentum.",
       "seeAll": "View all",
-      "liveNow": "Live Now",
+      "liveNow": "Live on Murika",
       "allAccess": "All Access",
       "new": "New",
       "replay": "Replay",
@@ -1233,7 +1233,7 @@
       "disclaimer": "No credit card · Cancel anytime"
     },
     "hero": {
-      "watchingLive": "Watching Live Now",
+      "watchingLive": "Watching Live on Murika",
       "location": "Nov 12 // Kigali, Rwanda",
       "event": "Creative Systems",
       "eventLive": "Live",

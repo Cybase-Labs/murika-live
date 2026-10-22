@@ -4,12 +4,9 @@ import { use, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
-    ArrowLeft,
-    Film,
     Loader2,
     Play,
-    Sparkles,
-    Video,
+    RefreshCw,
 } from "lucide-react";
 
 import { listVodVideos } from "@/services/vod";
@@ -174,9 +171,15 @@ export default function BrowseVideosPage({ params }: Props) {
 
     const videosQuery = useQuery({
         queryKey: ["browse-videos-page", "vod"],
-        queryFn: () => listVodVideos(),
+        queryFn: () =>
+            (listVodVideos as any)({
+                page: 1,
+                limit: 48,
+            }),
         staleTime: 60_000,
         retry: 1,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
     });
 
     const videos = useMemo(() => {
@@ -201,7 +204,7 @@ export default function BrowseVideosPage({ params }: Props) {
 
     return (
         <main className="min-h-screen bg-[#05050b] text-white">
-            <section className="relative min-h-screen overflow-hidden">
+            <section className="relative min-h-[560px] overflow-hidden md:min-h-[640px]">
                 <img
                     src={heroImage}
                     alt={featuredVideo?.title || "Videos on demand"}
@@ -214,8 +217,8 @@ export default function BrowseVideosPage({ params }: Props) {
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_24%,rgba(249,141,33,0.16),transparent_30%)]" />
                 <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(2,6,23,0.94)_0%,rgba(2,6,23,0.74)_42%,rgba(0,0,0,0.68)_100%)]" />
                 <div className="px-4 sm:px-6 md:px-8 lg:px-10">
-                    <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col">
-                        <div className="mt-auto grid gap-8 pb-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
+                    <div className="relative z-10 mx-auto flex min-h-[560px] w-full max-w-7xl flex-col md:min-h-[640px]">
+                        <div className="mt-auto grid gap-8 pb-12 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
                             <div className="max-w-5xl">
                                 <h1
                                     className="max-w-5xl text-3xl font-black uppercase leading-[0.88] tracking-wide text-white sm:text-4xl md:text-5xl lg:text-[3.3rem]"
@@ -245,7 +248,7 @@ export default function BrowseVideosPage({ params }: Props) {
                     </div>
                 </div>
             </section>
-            <div className="px-4 sm:px-6 md:px-8 lg:px-10">
+            <div className="px-4 pb-16 sm:px-6 md:px-8 lg:px-10">
                 <section className="mx-auto max-w-7xl">
                     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
@@ -259,26 +262,49 @@ export default function BrowseVideosPage({ params }: Props) {
                     </div>
 
                     {videosQuery.isLoading ? (
-                        <div className="flex min-h-[320px] items-center justify-center rounded-[2rem] border border-white/10 bg-white/[0.04]">
+                        <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
                             <Loader2 className="h-10 w-10 animate-spin text-[#f71849]" />
                         </div>
                     ) : videosQuery.isError ? (
-                        <div className="rounded-[2rem] border border-[#f71849]/20 bg-[#f71849]/10 p-10 text-center">
-                            <Sparkles className="mx-auto h-10 w-10 text-[#f71849]" />
+                        <div className="mb-6 rounded-2xl border border-white/10 bg-white/[0.04] p-6 sm:p-8">
+                            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                                <div className="max-w-xl">
+                                    <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
+                                        Videos unavailable
+                                    </p>
 
-                            <h3 className="mt-4 text-2xl font-black uppercase text-white">
-                                Failed to load videos
-                            </h3>
+                                    <h3 className="mt-3 text-2xl font-black uppercase text-white">
+                                        We could not load videos on demand.
+                                    </h3>
 
-                            <p className="mt-2 text-sm font-semibold text-white/55">
-                                Please refresh the page and try again.
-                            </p>
+                                    <p className="mt-2 text-sm font-semibold leading-6 text-white/55">
+                                        The video service did not respond. Try again, or go back to
+                                        browse while we reconnect.
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-col gap-3 sm:flex-row">
+                                    <button
+                                        type="button"
+                                        onClick={() => videosQuery.refetch()}
+                                        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition hover:bg-white/90"
+                                    >
+                                        <RefreshCw className="h-4 w-4" />
+                                        Try again
+                                    </button>
+
+                                    <Link
+                                        href={`/${locale}/browse`}
+                                        className="inline-flex h-12 items-center justify-center rounded-full border border-white/15 px-5 text-sm font-black text-white/80 transition hover:border-white/35 hover:text-white"
+                                    >
+                                        Back to browse
+                                    </Link>
+                                </div>
+                            </div>
                         </div>
                     ) : videos.length === 0 ? (
-                        <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-12 text-center">
-                            <Sparkles className="mx-auto h-10 w-10 text-white/30" />
-
-                            <h3 className="mt-4 text-2xl font-black uppercase text-white">
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
+                            <h3 className="text-2xl font-black uppercase text-white">
                                 No videos yet
                             </h3>
 

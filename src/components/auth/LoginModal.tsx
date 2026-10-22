@@ -105,7 +105,7 @@ export default function LoginModal({
             localStorage.setItem('profileType', responseData.profile.user_type);
           }
         }
-
+// Store user email
         if (
           (responseData.user?.email || responseData.email) &&
           typeof window !== 'undefined'
@@ -287,6 +287,15 @@ export default function LoginModal({
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-gray-200 bg-primary px-5 text-sm font-black text-white transition hover:border-primary hover:text-white cursor-pointer"
             >
               Continue to sign in
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignupClick}
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-5 text-sm font-black text-primary transition hover:border-primary/50 hover:bg-primary/15"
+            >
+              Sign up to continue
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

@@ -11,7 +11,7 @@ type Props = {
 
 export default function CoreChromeGate({ children }: Props) {
   const pathname = usePathname() || ''
-  const hideSiteChrome = /^\/[^/]+\/(m|browse\/(?:streams|events)\/[^/]+\/player)(\/|$)|^\/[^/]+\/browse\/videos\/[^/]+\/?$/.test(pathname)
+  const hideSiteChrome = /^\/[^/]+\/(dashboard|m|browse\/(?:streams|events)\/[^/]+\/player)(\/|$)|^\/[^/]+\/browse\/videos\/[^/]+\/?$/.test(pathname)
 
   return (
     <>
