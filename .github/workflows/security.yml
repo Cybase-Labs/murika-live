@@ -1,0 +1,84 @@
+name: Security checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-security:
+    name: Secrets and repository policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+
+      - name: Reject tracked environment and key files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          invalid_paths="$({
+            git ls-files | awk '
+              /(^|\/)\.env($|\.)/ && $0 !~ /(^|\/)\.env\.example$/ && $0 !~ /(^|\/)\.env\..*\.example$/ { print }
+              /\.(pem|key|p12|pfx|jks|keystore)$/ { print }
+              /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/ { print }
+            '
+          } | sort -u)"
+
+          if [[ -n "$invalid_paths" ]]; then
+            echo "Tracked secret-bearing file paths are not allowed:"
+            echo "$invalid_paths"
+            exit 1
+          fi
+
+          if git grep -I -l -E -- '-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----' -- .; then
+            echo "A tracked file contains a private-key header."
+            exit 1
+          fi
+
+      - name: Check package lifecycle scripts
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          node -e '
+            const scripts = require("./package.json").scripts || {};
+            const installHooks = ["preinstall", "install", "postinstall", "prepare", "prestart", "poststart"];
+            const risky = /(curl|wget|powershell|pwsh|bash\s+-c|sh\s+-c|child_process|eval\s*\(|base64|\/tmp\/|node\s+(?:\.\/)?[^&| ]+)/i;
+            const failures = [];
+            for (const [name, command] of Object.entries(scripts)) {
+              if (installHooks.includes(name)) failures.push(`${name}: lifecycle hook requires security review`);
+              if (risky.test(command)) failures.push(`${name}: suspicious command pattern`);
+            }
+            if (failures.length) {
+              console.error(failures.join("\n"));
+              process.exit(1);
+            }
+          '
+
+          if [[ -n "${BASE_SHA:-}" && ! "$BASE_SHA" =~ ^0+$ ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            changed_scripts="$(git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- package.json | grep -E '^[+-][[:space:]]*"(preinstall|install|postinstall|prepare|prestart|poststart|start|dev|build)"' || true)"
+            if [[ -n "$changed_scripts" ]]; then
+              echo "Lifecycle/startup scripts changed; current values passed policy checks."
+            fi
+          fi
+
+      - name: Scan complete Git history with Gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -w /repo \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --redact --no-banner --verbose --log-opts="--all" /repo
