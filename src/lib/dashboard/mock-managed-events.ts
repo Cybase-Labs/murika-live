@@ -100,7 +100,7 @@ export const mockManagedEvents: ManagedEvent[] = [
       enabled: true,
       status: "ready",
       rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "murika_evt_001_7QK9-R4MT-22HD",
+      streamKey: "mock-stream-key-not-a-secret",
       lastSignalReceivedAt: "2026-07-03T09:24:00Z",
     },
     replay: {

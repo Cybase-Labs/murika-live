@@ -47,7 +47,7 @@ export const mockCreativeEvents: DashboardEvent[] = [
     payoutStatus: "scheduled",
     stream: {
       rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "murika_evt_001_7QK9-R4MT-22HD",
+      streamKey: "mock-stream-key-not-a-secret",
       status: "ready",
     },
   },
@@ -70,7 +70,7 @@ export const mockCreativeEvents: DashboardEvent[] = [
     payoutStatus: "pending",
     stream: {
       rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "murika_evt_002_3PN8-KD61-X0LA",
+      streamKey: "mock-stream-key-not-a-secret",
       status: "not_ready",
     },
   },
@@ -93,7 +93,7 @@ export const mockCreativeEvents: DashboardEvent[] = [
     payoutStatus: "on_hold",
     stream: {
       rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "murika_evt_003_C4T2-PL90-M8VA",
+      streamKey: "mock-stream-key-not-a-secret",
       status: "not_ready",
     },
   },
@@ -116,7 +116,7 @@ export const mockCreativeEvents: DashboardEvent[] = [
     payoutStatus: "paid",
     stream: {
       rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "murika_evt_004_W8HR-5UPE-T1NZ",
+      streamKey: "mock-stream-key-not-a-secret",
       status: "ended",
     },
   },
@@ -139,7 +139,7 @@ export const mockCreativeEvents: DashboardEvent[] = [
     payoutStatus: "pending",
     stream: {
       rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "murika_evt_005_9XJ2-N6RA-Q5KC",
+      streamKey: "mock-stream-key-not-a-secret",
       status: "ready",
     },
   },
