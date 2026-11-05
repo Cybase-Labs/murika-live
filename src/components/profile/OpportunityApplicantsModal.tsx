@@ -2,10 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
 import toast from "react-hot-toast";
 import Modal from "@/components/ui/Modal";
 import Loading from "@/components/Loading";
@@ -315,53 +314,6 @@ const OpportunityApplicantsModal: React.FC<OpportunityApplicantsModalProps> = ({
     }
   };
 
-  const exportExcel = async () => {
-    if (!opportunityId) return;
-    try {
-      setIsExporting(true);
-      const allRows = await fetchAllRowsForActiveTab().catch(() => {
-        toast.error("Could not load all applications for export.");
-        return [] as ApplicantWithSource[];
-      });
-      const exportRows = getExportRows(allRows);
-      if (!exportRows.length) return toast.error("No data to export.");
-      const worksheetRows = exportRows.map((row) =>
-        Object.fromEntries(
-          exportColumns.map((column) => [column.label, String(row[column.key] ?? "")])
-        )
-      );
-      const worksheet = XLSX.utils.json_to_sheet(worksheetRows);
-      worksheet["!cols"] = [
-        { wch: 20 },
-        { wch: 14 },
-        { wch: 28 },
-        { wch: 16 },
-        { wch: 14 },
-        { wch: 14 },
-        { wch: 60 },
-        { wch: 42 },
-        { wch: 36 },
-        { wch: 80 },
-        { wch: 36 },
-        { wch: 28 },
-        { wch: 18 },
-      ];
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Applications");
-      const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-      const fileName = `${resolveExportBaseName()}.xlsx`;
-      downloadBlob(
-        excelBuffer,
-        fileName,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      );
-      setIsExportModalOpen(false);
-      toast.success(`Excel file exported as ${fileName}.`);
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const exportPdf = async () => {
     if (!opportunityId) return;
     try {
@@ -646,17 +598,6 @@ const OpportunityApplicantsModal: React.FC<OpportunityApplicantsModalProps> = ({
                 <span className="flex flex-col items-center gap-2">
                   <FileText className="h-5 w-5" />
                   CSV
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={exportExcel}
-                disabled={isExporting}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-              >
-                <span className="flex flex-col items-center gap-2">
-                  <FileSpreadsheet className="h-5 w-5" />
-                  Excel
                 </span>
               </button>
               <button
