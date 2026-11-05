@@ -31,20 +31,25 @@ const readPackage = (revision) => {
   try {
     return JSON.parse(runGit("show", `${revision}:package.json`));
   } catch {
-    return { scripts: {} };
+    return null;
   }
 };
 
 const head = process.env.HEAD_SHA || "HEAD";
 const baseCandidate = process.env.BASE_SHA;
 const base = baseCandidate && !/^0+$/.test(baseCandidate) ? baseCandidate : `${head}^`;
-const before = readPackage(base).scripts || {};
-const after = readPackage(head).scripts || {};
+const beforePackage = readPackage(base);
+const before = beforePackage?.scripts || {};
+const after = readPackage(head)?.scripts || {};
 
 for (const name of sensitiveScripts) {
   if (before[name] === after[name]) continue;
   const command = after[name] || "";
-  const newlyAddedLifecycle = /^(?:pre|post)?(?:install|start)$|^prepare$/.test(name) && !before[name];
+  // A force-push can make github.event.before unreachable. In that case, still
+  // inspect every current command for dangerous behavior, but do not classify
+  // ordinary existing lifecycle scripts as newly added.
+  const newlyAddedLifecycle =
+    beforePackage && /^(?:pre|post)?(?:install|start)$|^prepare$/.test(name) && !before[name];
   if (newlyAddedLifecycle || suspiciousCommand.test(command)) {
     failures.push(`Suspicious package.json script change: ${name}`);
   }
