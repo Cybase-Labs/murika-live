@@ -40,6 +40,9 @@ jobs:
             NEXT_PUBLIC_API_BASE_URL=${{ secrets.DEFAULT_API_BASE_URL || 'https://api.murika.rw/api' }}
             NEXT_PUBLIC_API_FILE_URL=${{ secrets.DEFAULT_API_FILE_URL || 'https://files.murika.rw/api' }}
             NEXT_PUBLIC_API_APP_URL=${{ secrets.DEFAULT_API_APP_URL || 'https://murika.rw' }}
+            NEXT_PUBLIC_ACCOUNTS_URL=${{ secrets.NEXT_PUBLIC_ACCOUNTS_URL || 'https://murika.live' }}
+            NEXT_PUBLIC_ACCOUNTS_SESSION_URL=${{ secrets.NEXT_PUBLIC_ACCOUNTS_SESSION_URL || 'https://murika.live/api/auth/session' }}
+            NEXT_PUBLIC_AUTH_REDIRECT_ORIGINS=${{ secrets.NEXT_PUBLIC_AUTH_REDIRECT_ORIGINS || 'https://api.murika.rw,https://murika.live' }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
             NEXT_PUBLIC_PREVIEW_PIN=${{ secrets.NEXT_PUBLIC_PREVIEW_PIN }}
             NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER=${{ secrets.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER }}
