@@ -6,6 +6,7 @@ import { setRequestLocale } from 'next-intl/server'
 import { Providers } from '../../providers'
 import { Toaster } from 'react-hot-toast'
 import CoreChromeGate from '@/components/common/CoreChromeGate'
+import AuthExpiryWatcher from '@/components/auth/AuthExpiryWatcher'
 
 export const metadata: Metadata = {
   title: "Murika",
@@ -35,6 +36,7 @@ export default async function LocaleLayout({
   return (
     <Providers>
       <NextIntlClientProvider locale={locale} messages={messages}>
+        <AuthExpiryWatcher />
         <CoreChromeGate>{children}</CoreChromeGate>
         <Toaster
           position="top-right"

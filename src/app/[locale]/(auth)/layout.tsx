@@ -6,6 +6,7 @@ import { locales } from '@/i18n/config'
 import { setRequestLocale } from 'next-intl/server'
 import { Toaster } from 'react-hot-toast'
 import { Providers } from "@/app/providers";
+import AuthExpiryWatcher from '@/components/auth/AuthExpiryWatcher'
 
 export const metadata: Metadata = {
   title: "Murika",
@@ -35,6 +36,7 @@ export default async function LocaleLayout({
   return (
     <Providers>
       <NextIntlClientProvider locale={locale} messages={messages}>
+        <AuthExpiryWatcher />
         {children}
         <Toaster
           position="top-right"

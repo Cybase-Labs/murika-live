@@ -6,12 +6,9 @@ import { getCurrentUserProfile } from "@/services/profile";
 import {
     clearAllAuthData,
     getAuthToken,
-    getRefreshToken,
-    refreshAccessToken,
     clearRefreshToken,
-    isRefreshTokenExpired,
 } from "@/services/auth";
-import { isTokenExpired, decodeJWT } from "@/utils/tokenUtils";
+import { isTokenExpired } from "@/utils/tokenUtils";
 import Loading from "@/components/Loading";
 
 const isUnauthorizedError = (error: unknown): boolean => {
@@ -75,31 +72,11 @@ export function withAuth<T extends object>(
                         return;
                     }
 
-                    if (token && isTokenExpired(token)) {
-                        const refreshToken = getRefreshToken();
-                        if (refreshToken && !isRefreshTokenExpired()) {
-                            try {
-                                const newToken = await refreshAccessToken();
-                                if (!newToken && requireAuth) {
-                                    clearAllAuthData();
-                                    clearRefreshToken();
-                                    router.push("/signin");
-                                    return;
-                                }
-                            } catch {
-                                if (requireAuth) {
-                                    clearAllAuthData();
-                                    clearRefreshToken();
-                                    router.push("/signin");
-                                    return;
-                                }
-                            }
-                        } else if (requireAuth) {
-                            clearAllAuthData();
-                            clearRefreshToken();
-                            router.push("/signin");
-                            return;
-                        }
+                    if (token && isTokenExpired(token, 0) && requireAuth) {
+                        clearAllAuthData();
+                        clearRefreshToken();
+                        router.push("/signin");
+                        return;
                     }
 
                     if (!options?.allowedRoles || options.allowedRoles.length === 0) {
