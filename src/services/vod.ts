@@ -2,7 +2,7 @@ import { API_BASE_URL } from '@/config/api';
 // src/services/vod.ts
 
 import axios from "axios";
-import { getAuthToken } from "@/services/auth";
+import { getAuthToken, refreshAccessToken } from "@/services/auth";
 
 
 const vodApi = axios.create({
@@ -18,6 +18,34 @@ vodApi.interceptors.request.use((config) => {
 
   return config;
 });
+
+vodApi.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error?.config;
+
+    if (
+      error?.response?.status !== 401 ||
+      !originalRequest ||
+      originalRequest._isRetry
+    ) {
+      return Promise.reject(error);
+    }
+
+    originalRequest._isRetry = true;
+
+    const newToken = await refreshAccessToken();
+
+    if (!newToken) return Promise.reject(error);
+
+    originalRequest.headers = {
+      ...originalRequest.headers,
+      Authorization: `Bearer ${newToken}`,
+    };
+
+    return vodApi(originalRequest);
+  }
+);
 
 export type VodVisibility = "public" | "unlisted" | "private";
 export type VodCurrency = "RWF" | "USD";
@@ -114,12 +142,6 @@ export type VodPaymentProvider = "irembo" | "mobile_money";
 export type PayVodPayload = {
   phone?: string;
   provider?: VodPaymentProvider;
-  paymentProvider?: VodPaymentProvider;
-  payment_provider?: VodPaymentProvider;
-  callbackUrl?: string;
-  callback_url?: string;
-  webhookUrl?: string;
-  webhook_url?: string;
 };
 
 function unwrap<T>(response: any): T {
