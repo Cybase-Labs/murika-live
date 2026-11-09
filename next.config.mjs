@@ -47,13 +47,6 @@ const nextConfig = {
         pathname: '/**',
       },
 
-      // Staging image server
-      {
-        protocol: 'https',
-        hostname: 'files-api.staging.murika.rw',
-        pathname: '/**',
-      },
-
       // Production file server
       {
         protocol: 'https',
