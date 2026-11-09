@@ -1,16 +1,19 @@
 import { NextResponse } from 'next/server'
+import { timingSafeEqual } from 'node:crypto'
 
 export async function POST(req: Request) {
   try {
     const body = await req.json()
     const password = body?.password
-    const expected = process.env.NEXT_PUBLIC_PREVIEW_PIN
+    const expected = process.env.PREVIEW_PIN
 
-    if (!expected) {
+    if (!expected || expected.length < 12) {
       return NextResponse.json({ ok: false, message: 'Server not configured' }, { status: 500 })
     }
 
-    if (password === expected) {
+    const supplied = Buffer.from(typeof password === 'string' ? password : '')
+    const configured = Buffer.from(expected)
+    if (supplied.length === configured.length && timingSafeEqual(supplied, configured)) {
       return NextResponse.json({ ok: true })
     }
 

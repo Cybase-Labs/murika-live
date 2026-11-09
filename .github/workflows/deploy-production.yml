@@ -1,8 +1,14 @@
+
 name: Build & Deploy murika-live
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: murika-live-production
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -12,6 +18,7 @@ jobs:
   build:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
       packages: write
@@ -23,63 +30,134 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GHCR
+      - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build & push
+      - name: Build & Push
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ${{ env.IMAGE }}:production
+          tags: |
+            ${{ env.IMAGE }}:production
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/Cybase-Labs/murika-live
           build-args: |
-            NEXT_PUBLIC_API_BASE_URL=${{ secrets.DEFAULT_API_BASE_URL || 'https://api.murika.rw/api' }}
-            NEXT_PUBLIC_API_FILE_URL=${{ secrets.DEFAULT_API_FILE_URL || 'https://files.murika.rw/api' }}
-            NEXT_PUBLIC_API_APP_URL=${{ secrets.DEFAULT_API_APP_URL || 'https://murika.rw' }}
-            NEXT_PUBLIC_ACCOUNTS_URL=${{ secrets.NEXT_PUBLIC_ACCOUNTS_URL || 'https://murika.live' }}
-            NEXT_PUBLIC_ACCOUNTS_SESSION_URL=${{ secrets.NEXT_PUBLIC_ACCOUNTS_SESSION_URL || 'https://murika.live/api/auth/session' }}
-            NEXT_PUBLIC_AUTH_REDIRECT_ORIGINS=${{ secrets.NEXT_PUBLIC_AUTH_REDIRECT_ORIGINS || 'https://api.murika.rw,https://murika.live' }}
+            NEXT_PUBLIC_API_BASE_URL=https://api.murika.rw/api
+            NEXT_PUBLIC_API_FILE_URL=https://api.murika.rw/api
+            NEXT_PUBLIC_API_APP_URL=https://murika.live
+            NEXT_PUBLIC_ACCOUNTS_URL=https://murika.live
+            NEXT_PUBLIC_ACCOUNTS_SESSION_URL=https://murika.live/api/auth/session
+            NEXT_PUBLIC_AUTH_REDIRECT_ORIGINS=https://api.murika.rw,https://murika.live
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
             NEXT_PUBLIC_PREVIEW_PIN=${{ secrets.NEXT_PUBLIC_PREVIEW_PIN }}
+            NEXT_PUBLIC_GA_ID=G-1QY1HF3N6L
             NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER=${{ secrets.NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER }}
             NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL=${{ secrets.NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL }}
             NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY=${{ secrets.NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          pull: true
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=murika-live-security-v2
+          cache-to: type=gha,mode=max,scope=murika-live-security-v2
 
   deploy:
     name: Deploy to VPS
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Copy docker-compose to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          source: docker-compose.prod.yml
-          target: /opt/murika-live/
-
-      - name: Pull & restart
+      - name: Deploy Murika Live
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          GHCR_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USERNAME: ${{ github.actor }}
+          DEPLOY_IMAGE: ghcr.io/cybase-labs/murika-live:sha-${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: GHCR_PASSWORD,GHCR_USERNAME,DEPLOY_IMAGE
+          command_timeout: 10m
           script: |
-            cd /opt/murika-live
-            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d
-            docker image prune -f
-            echo "✅ murika-live deployed!"
-            docker ps --filter "name=murika-live"
+            set -eu
+
+            cd /opt/apps/murika-live
+
+            test -f production.env
+            test -f docker-compose.yml
+
+            echo "Logging into GHCR..."
+            printf '%s' "$GHCR_PASSWORD" | \
+              docker login ghcr.io \
+              -u "$GHCR_USERNAME" \
+              --password-stdin
+
+            echo "Configuring production image..."
+            printf 'services:\n  live:\n    image: %s\n' \
+              "$DEPLOY_IMAGE" > docker-compose.ghcr.yml
+
+            echo "Validating Docker Compose..."
+            docker compose \
+              --env-file production.env \
+              -f docker-compose.yml \
+              -f docker-compose.ghcr.yml \
+              config --quiet
+
+            echo "Pulling production image..."
+            docker compose \
+              --env-file production.env \
+              -f docker-compose.yml \
+              -f docker-compose.ghcr.yml \
+              pull live
+
+            echo "Deploying Murika Live..."
+            docker compose \
+              --env-file production.env \
+              -f docker-compose.yml \
+              -f docker-compose.ghcr.yml \
+              up -d --no-build --no-deps live
+
+            echo "Checking container status..."
+            docker compose \
+              --env-file production.env \
+              -f docker-compose.yml \
+              -f docker-compose.ghcr.yml \
+              ps
+
+            CID=$(docker compose \
+              --env-file production.env \
+              -f docker-compose.yml \
+              -f docker-compose.ghcr.yml \
+              ps -q live)
+
+            test -n "$CID"
+
+            for i in $(seq 1 20); do
+              STATUS=$(docker inspect \
+                --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+                "$CID")
+
+              if [ "$STATUS" = "healthy" ]; then
+                echo "Murika Live deployed successfully!"
+                exit 0
+              fi
+
+              if [ "$STATUS" = "unhealthy" ] || [ "$STATUS" = "exited" ]; then
+                docker logs --tail 80 "$CID"
+                exit 1
+              fi
+
+              sleep 5
+            done
+
+            echo "Container health check timed out"
+            exit 1

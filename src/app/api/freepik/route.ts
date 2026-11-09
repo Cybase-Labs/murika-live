@@ -4,13 +4,13 @@ export const runtime = "nodejs"; // keep it server-side
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const title = (searchParams.get("title") || "").trim();
+  const title = (searchParams.get("title") || "").trim().slice(0, 120);
 
   if (!title) {
     return NextResponse.json({ ok: false, error: "Missing title" }, { status: 400 });
   }
 
-  const apiKey = process.env.NEXT_PUBLIC_FREEPIK_API_KEY;
+  const apiKey = process.env.FREEPIK_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ ok: false, error: "Missing FREEPIK_API_KEY" }, { status: 500 });
   }
