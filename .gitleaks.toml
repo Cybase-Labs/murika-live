@@ -1,0 +1,9 @@
+[allowlist]
+description = "Ignore the synthetic stream key used only in dashboard mock data."
+condition = "AND"
+paths = [
+  '''^src/lib/dashboard/mock-(?:managed-)?events\.ts$''',
+]
+regexes = [
+  '''^mock-stream-key-not-a-secret$''',
+]
