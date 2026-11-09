@@ -5,10 +5,6 @@ WORKDIR /app
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Copy source, including patches used by installation scripts
-COPY . .
-
-RUN npm ci
 
 # Production build variables
 ARG NEXT_PUBLIC_API_BASE_URL
@@ -32,6 +28,14 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
     NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER=$NEXT_PUBLIC_STREAM_PAYMENT_PROVIDER \
     NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL=$NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL \
     NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY=$NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY
+
+
+
+
+# Copy source, including patches used by installation scripts
+COPY . .
+
+RUN npm ci
 
 # Prevent accidental builds with missing production API URLs
 RUN test -n "$NEXT_PUBLIC_API_BASE_URL" && \
