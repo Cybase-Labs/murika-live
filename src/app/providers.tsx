@@ -6,11 +6,12 @@ import { ReactNode } from 'react';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 0, // Always consider data stale - fetch fresh data on mount and window focus
-      gcTime: 1000 * 60 * 5, // 5 minutes (garbage collection time)
-      refetchOnWindowFocus: true, // Refetch when window regains focus
-      refetchOnMount: true, // Refetch when component mounts
-      refetchOnReconnect: true, // Refetch when network reconnects
+      // Cached data stays usable for a minute, so navigating back to a page
+      // or refocusing the window no longer re-hits every endpoint.
+      staleTime: 1000 * 60,
+      gcTime: 1000 * 60 * 5,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   },
 });

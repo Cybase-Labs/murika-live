@@ -1,20 +1,16 @@
 // src/app/[locale]/(core)/browse/videos/[videoId]/page.tsx
 
-"use client";
+'use client';
 
-import { use, useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Loader2,
-  Lock,
-} from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import MuxPlayer from "@mux/mux-player-react";
-import LoginModal from "@/components/auth/LoginModal";
-import Header from "@/components/common/navbar";
-import { getAuthToken } from "@/services/auth";
+import { use, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Loader2, Lock } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import MuxPlayer from '@mux/mux-player-react';
+import LoginModal from '@/components/auth/LoginModal';
+import Header from '@/components/common/navbar';
+import { getAuthToken } from '@/services/auth';
 import {
   formatVodMoney,
   getOpenVodVideo,
@@ -22,7 +18,7 @@ import {
   getVodThumbnail,
   getVodVideo,
   watchVodVideo,
-} from "@/services/vod";
+} from '@/services/vod';
 
 type Props = {
   params: Promise<{
@@ -32,28 +28,28 @@ type Props = {
 };
 
 const PAID_STATUSES = new Set([
-  "PAID",
-  "SUCCESS",
-  "SUCCESSFUL",
-  "COMPLETED",
-  "CONFIRMED",
-  "APPROVED",
+  'PAID',
+  'SUCCESS',
+  'SUCCESSFUL',
+  'COMPLETED',
+  'CONFIRMED',
+  'APPROVED',
 ]);
 
 const UNPAID_STATUSES = new Set([
-  "PENDING",
-  "PROCESSING",
-  "INITIATED",
-  "WAITING",
-  "FAILED",
-  "CANCELLED",
-  "CANCELED",
-  "EXPIRED",
-  "UNPAID",
+  'PENDING',
+  'PROCESSING',
+  'INITIATED',
+  'WAITING',
+  'FAILED',
+  'CANCELLED',
+  'CANCELED',
+  'EXPIRED',
+  'UNPAID',
 ]);
 
 function isValidUrl(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0;
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function getPlaybackUrlFromResponse(response: any) {
@@ -70,17 +66,17 @@ function getPlaybackUrlFromResponse(response: any) {
   if (directUrl) return directUrl;
 
   const publicPlaybackId =
-    typeof data?.playbackIds?.public === "string"
+    typeof data?.playbackIds?.public === 'string'
       ? data.playbackIds.public
-      : typeof data?.publicPlaybackId === "string"
+      : typeof data?.publicPlaybackId === 'string'
         ? data.publicPlaybackId
-        : "";
+        : '';
 
   if (publicPlaybackId) {
     return `https://stream.mux.com/${publicPlaybackId}.m3u8`;
   }
 
-  return "";
+  return '';
 }
 
 function getVideoAmount(video: any) {
@@ -98,7 +94,7 @@ function getPaymentStatus(video: any) {
     video?.lastPayment?.status ||
     video?.vodPayment?.status ||
     video?.purchase?.status ||
-    "";
+    '';
 
   return String(rawStatus).toUpperCase();
 }
@@ -123,27 +119,27 @@ function hasKnownUnpaidStatus(video: any) {
 
 function isPaymentRequiredError(error: any) {
   const statusCode = error?.response?.status || error?.status;
-  const message = String(
-    error?.response?.data?.message || error?.message || ""
-  ).toLowerCase();
+  const message = String(error?.response?.data?.message || error?.message || '').toLowerCase();
 
-  return statusCode === 403 && message.includes("payment required");
+  return statusCode === 403 && message.includes('payment required');
+}
+
+function isNotFoundError(error: any) {
+  return (error?.response?.status || error?.status) === 404;
 }
 
 function getMuxPlaybackId(video: any) {
   if (video?.publicPlaybackId) return video.publicPlaybackId;
   if (video?.playbackId) return video.playbackId;
 
-  if (typeof video?.playbackIds?.public === "string") {
+  if (typeof video?.playbackIds?.public === 'string') {
     return video.playbackIds.public;
   }
 
-  const playbackIds = Array.isArray(video?.playbackIds)
-    ? video.playbackIds
-    : [];
+  const playbackIds = Array.isArray(video?.playbackIds) ? video.playbackIds : [];
 
   const publicPlayback = playbackIds.find(
-    (item: { id?: string; policy?: string }) => item?.policy === "public"
+    (item: { id?: string; policy?: string }) => item?.policy === 'public'
   );
 
   if (publicPlayback?.id) return publicPlayback.id;
@@ -158,38 +154,28 @@ function getMuxPosterUrl(video: any) {
   return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
 }
 
-function VodPosterPreview({
-  video,
-  className = "",
-}: {
-  video: any;
-  className?: string;
-}) {
+function VodPosterPreview({ video, className = '' }: { video: any; className?: string }) {
   return (
-    <img
-      src={getMuxPosterUrl(video)}
-      alt={video?.title || "Video preview"}
-      className={className}
-    />
+    <img src={getMuxPosterUrl(video)} alt={video?.title || 'Video preview'} className={className} />
   );
 }
 
 function getMuxPlaybackIdFromUrl(playbackUrl?: string) {
-  if (!playbackUrl) return "";
+  if (!playbackUrl) return '';
 
   const match = playbackUrl.match(/stream\.mux\.com\/([A-Za-z0-9_-]+)(?:\.m3u8)?/);
 
-  return match?.[1] || "";
+  return match?.[1] || '';
 }
 
 function getMuxPlaybackTokenFromUrl(playbackUrl?: string) {
-  if (!playbackUrl) return "";
+  if (!playbackUrl) return '';
 
   try {
-    return new URL(playbackUrl).searchParams.get("token") || "";
+    return new URL(playbackUrl).searchParams.get('token') || '';
   } catch {
     const match = playbackUrl.match(/[?&]token=([^&]+)/);
-    return match?.[1] ? decodeURIComponent(match[1]) : "";
+    return match?.[1] ? decodeURIComponent(match[1]) : '';
   }
 }
 
@@ -200,7 +186,7 @@ export default function VodPlayerPage({ params }: Props) {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  const [playbackUrl, setPlaybackUrl] = useState("");
+  const [playbackUrl, setPlaybackUrl] = useState('');
   const [hasPlaybackError, setHasPlaybackError] = useState(false);
   const [loadingPlayback, setLoadingPlayback] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
@@ -225,7 +211,7 @@ export default function VodPlayerPage({ params }: Props) {
   type VodVideoError = unknown; // Replace with actual error type if available
 
   const videoQuery = useQuery<VodVideo, VodVideoError>({
-    queryKey: ["vod-video", videoId],
+    queryKey: ['vod-video', videoId],
     queryFn: () => getVodVideo(videoId),
     enabled: authChecked && isLoggedIn,
     retry: false,
@@ -239,14 +225,12 @@ export default function VodPlayerPage({ params }: Props) {
   type OpenVodVideo = Awaited<ReturnType<typeof getOpenVodVideo>>;
   type OpenVodVideoError = unknown; // Replace with actual error type if available
 
+  const shouldFetchOpenVideo = authChecked && (!isLoggedIn || videoQuery.isError);
+
   const openVideoQuery = useQuery<OpenVodVideo, OpenVodVideoError>({
-    queryKey: ["vod-video-open", videoId],
+    queryKey: ['vod-video-open', videoId],
     queryFn: () => getOpenVodVideo(videoId),
-    enabled:
-      authChecked &&
-      (!isLoggedIn ||
-        videoQuery.isError ||
-        Boolean((videoQuery as { error?: unknown }).error && isPaymentRequiredError((videoQuery as { error?: unknown }).error))),
+    enabled: shouldFetchOpenVideo,
     retry: false,
   });
 
@@ -254,8 +238,7 @@ export default function VodPlayerPage({ params }: Props) {
   const openVideo = openVideoQuery.data;
   const video = protectedVideo || openVideo;
 
-  const protectedPaymentRequired =
-    videoQuery.isError && isPaymentRequiredError(videoQuery.error);
+  const protectedPaymentRequired = videoQuery.isError && isPaymentRequiredError(videoQuery.error);
 
   const userHasPaid = hasPaidAccess(protectedVideo);
   const userKnownUnpaid = hasKnownUnpaidStatus(protectedVideo);
@@ -277,10 +260,7 @@ export default function VodPlayerPage({ params }: Props) {
       contentLooksPaid(openVideo));
 
   const shouldLoginFirst =
-    authChecked &&
-    !isLoggedIn &&
-    Boolean(video) &&
-    contentLooksPaid(openVideo);
+    authChecked && !isLoggedIn && Boolean(video) && contentLooksPaid(openVideo);
 
   useEffect(() => {
     if (!authChecked || !video) return;
@@ -288,52 +268,31 @@ export default function VodPlayerPage({ params }: Props) {
     if (shouldGoToPay) {
       router.replace(payHref);
     }
-  }, [
-    authChecked,
-    video,
-    shouldLoginFirst,
-    shouldGoToPay,
-    router,
-    payHref,
-  ]);
+  }, [authChecked, video, shouldLoginFirst, shouldGoToPay, router, payHref]);
 
   const loadPlayback = async () => {
     setHasPlaybackError(false);
     setLoadingPlayback(true);
 
     try {
-      const watchResponse = await watchVodVideo(videoId);
-      const watchUrl = getPlaybackUrlFromResponse(watchResponse);
-
-      if (watchUrl) {
-        setPlaybackUrl(watchUrl);
-        return;
-      }
-
-      const playbackResponse = await getVodPlayback(videoId);
-      const fallbackUrl = getPlaybackUrlFromResponse(playbackResponse);
-
-      if (!fallbackUrl) {
-        throw new Error("No playback URL returned.");
-      }
-
-      setPlaybackUrl(fallbackUrl);
-    } catch (error) {
-      console.error("watch playback failed:", error);
+      let watchUrl = '';
 
       try {
-        const playbackResponse = await getVodPlayback(videoId);
-        const fallbackUrl = getPlaybackUrlFromResponse(playbackResponse);
-
-        if (!fallbackUrl) {
-          throw new Error("No playback URL returned.");
-        }
-
-        setPlaybackUrl(fallbackUrl);
-      } catch (finalError) {
-        console.error("fallback playback failed:", finalError);
-        setHasPlaybackError(true);
+        watchUrl = getPlaybackUrlFromResponse(await watchVodVideo(videoId));
+      } catch (error) {
+        console.error('watch playback failed:', error);
       }
+
+      const resolvedUrl = watchUrl || getPlaybackUrlFromResponse(await getVodPlayback(videoId));
+
+      if (!resolvedUrl) {
+        throw new Error('No playback URL returned.');
+      }
+
+      setPlaybackUrl(resolvedUrl);
+    } catch (error) {
+      console.error('fallback playback failed:', error);
+      setHasPlaybackError(true);
     } finally {
       setLoadingPlayback(false);
     }
@@ -354,7 +313,7 @@ export default function VodPlayerPage({ params }: Props) {
   const isInitialLoading =
     !authChecked ||
     (isLoggedIn && videoQuery.isLoading) ||
-    (!isLoggedIn && openVideoQuery.isLoading);
+    (shouldFetchOpenVideo && openVideoQuery.isPending);
 
   if (isInitialLoading || shouldGoToPay) {
     return (
@@ -364,7 +323,7 @@ export default function VodPlayerPage({ params }: Props) {
 
           <h1
             className="mt-5 text-3xl font-black uppercase md:text-5xl"
-            style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+            style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
           >
             Checking access
           </h1>
@@ -378,10 +337,7 @@ export default function VodPlayerPage({ params }: Props) {
   }
 
   if (shouldLoginFirst) {
-    const priceLabel = formatVodMoney(
-      video?.amount,
-      video?.currency === "USD" ? "USD" : "RWF",
-    );
+    const priceLabel = formatVodMoney(video?.amount, video?.currency === 'USD' ? 'USD' : 'RWF');
 
     return (
       <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,43,99,0.14),transparent_30%),linear-gradient(180deg,#070610_0%,#090913_50%,#06050c_100%)] px-4 py-8 text-white md:px-8 lg:px-16">
@@ -391,10 +347,7 @@ export default function VodPlayerPage({ params }: Props) {
           <div className="mt-36 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
               <div className="relative aspect-video overflow-hidden">
-                <VodPosterPreview
-                  video={video}
-                  className="h-full w-full object-cover opacity-80"
-                />
+                <VodPosterPreview video={video} className="h-full w-full object-cover opacity-80" />
 
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0a0912] via-black/45 to-black/10" />
 
@@ -419,14 +372,14 @@ export default function VodPlayerPage({ params }: Props) {
                 <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
                   <h1
                     className="max-w-3xl text-3xl font-black uppercase leading-tight md:text-5xl"
-                    style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                    style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
                   >
                     Sign in to watch
                   </h1>
 
                   <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-white/70">
-                    Sign in or create an account to continue to this video.
-                    After that, we will check whether payment is required.
+                    Sign in or create an account to continue to this video. After that, we will
+                    check whether payment is required.
                   </p>
                 </div>
               </div>
@@ -434,13 +387,13 @@ export default function VodPlayerPage({ params }: Props) {
               <div className="border-t border-white/10 bg-[#0b0a13] p-6">
                 <h2
                   className="line-clamp-2 text-2xl font-black uppercase"
-                  style={{ fontFamily: "Glancyr" }}
+                  style={{ fontFamily: 'Glancyr' }}
                 >
-                  {video?.title || "Video on demand"}
+                  {video?.title || 'Video on demand'}
                 </h2>
 
                 <p className="mt-3 text-sm font-medium leading-7 text-white/60">
-                  {video?.description || "Watch this video on demand."}
+                  {video?.description || 'Watch this video on demand.'}
                 </p>
               </div>
             </div>
@@ -452,9 +405,9 @@ export default function VodPlayerPage({ params }: Props) {
 
               <h2
                 className="mt-4 text-3xl font-black uppercase leading-tight"
-                style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
               >
-                {video?.title || "Video on demand"}
+                {video?.title || 'Video on demand'}
               </h2>
 
               <p className="mt-4 text-sm font-medium leading-7 text-white/60">
@@ -463,9 +416,7 @@ export default function VodPlayerPage({ params }: Props) {
 
               <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-black text-white/50">
-                    Watch access
-                  </span>
+                  <span className="text-sm font-black text-white/50">Watch access</span>
 
                   <span className="rounded-full bg-[#ff2b63]/15 px-3 py-1 text-xs font-black uppercase text-[#ff8aa9]">
                     Sign in required
@@ -474,13 +425,9 @@ export default function VodPlayerPage({ params }: Props) {
 
                 {getVideoAmount(video) > 0 ? (
                   <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/10 pt-4">
-                    <span className="text-sm font-black text-white/50">
-                      Amount
-                    </span>
+                    <span className="text-sm font-black text-white/50">Amount</span>
 
-                    <span className="text-xl font-black text-white">
-                      {priceLabel}
-                    </span>
+                    <span className="text-xl font-black text-white">{priceLabel}</span>
                   </div>
                 ) : null}
               </div>
@@ -517,22 +464,48 @@ export default function VodPlayerPage({ params }: Props) {
   }
 
   if (!video) {
+    const isMissing = isNotFoundError(videoQuery.error) || isNotFoundError(openVideoQuery.error);
+    const isRetrying = videoQuery.isFetching || openVideoQuery.isFetching;
+
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070610] px-4 text-white">
         <div className="max-w-lg text-center">
           <h1
             className="text-3xl font-black uppercase md:text-5xl"
-            style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+            style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
           >
-            Video not found
+            {isMissing ? 'Video not found' : 'We could not load this video'}
           </h1>
 
-          <Link
-            href={`/${locale}/browse/videos`}
-            className="mt-6 inline-flex rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white"
-          >
-            Back to videos
-          </Link>
+          <p className="mt-3 text-sm font-medium text-white/50">
+            {isMissing
+              ? 'This video is no longer available.'
+              : 'Something went wrong while checking your access.'}
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {!isMissing && (
+              <button
+                type="button"
+                disabled={isRetrying}
+                onClick={() => {
+                  void videoQuery.refetch();
+                  void openVideoQuery.refetch();
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white disabled:opacity-60"
+              >
+                {isRetrying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {isRetrying ? 'Retrying' : 'Try again'}
+              </button>
+            )}
+
+            <Link
+              href={`/${locale}/browse/videos`}
+              className="inline-flex rounded-full border border-white/15 px-6 py-3 text-sm font-black text-white/80"
+            >
+              Back to videos
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -547,7 +520,7 @@ export default function VodPlayerPage({ params }: Props) {
       <section className="relative h-full w-full overflow-hidden bg-[#111116]">
         {playbackUrl && !hasPlaybackError && (
           <MuxPlayer
-            key={`${videoId}-${muxPlaybackId || "mux-src"}-${muxPlaybackToken ? "signed" : "public"}`}
+            key={`${videoId}-${muxPlaybackId || 'mux-src'}-${muxPlaybackToken ? 'signed' : 'public'}`}
             src={playbackUrl}
             playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
             poster={getMuxPosterUrl(video)}
@@ -555,14 +528,14 @@ export default function VodPlayerPage({ params }: Props) {
             autoPlay
             className="absolute inset-0 h-full w-full bg-[#111116]"
             style={{
-              width: "100%",
-              height: "100%",
-              backgroundColor: "#111116",
-              ["--media-object-fit" as any]: "cover",
+              width: '100%',
+              height: '100%',
+              backgroundColor: '#111116',
+              ['--media-object-fit' as any]: 'cover',
             }}
             metadata={{
               video_id: String(videoId),
-              video_title: video?.title || "Video on demand",
+              video_title: video?.title || 'Video on demand',
             }}
             onError={() => setHasPlaybackError(true)}
           />
@@ -585,7 +558,7 @@ export default function VodPlayerPage({ params }: Props) {
             <div className="max-w-md">
               <h2
                 className="text-2xl font-black uppercase md:text-4xl"
-                style={{ fontFamily: "Glancyr, Impact, sans-serif" }}
+                style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
               >
                 Playback unavailable
               </h2>

@@ -1,6 +1,5 @@
 import { API_BASE_URL } from '@/config/api';
 import axios, { AxiosError } from 'axios';
-import { shouldRedirectToLogin } from '@/utils/publicRoutes';
 import { isTokenExpired } from '@/utils/tokenUtils';
 
 
@@ -113,196 +112,35 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Helper function to get locale from pathname, cookies, or localStorage
-const getLocaleFromPath = (): string => {
-  if (typeof window === 'undefined') return 'en';
+// A single expired-session notification per burst: concurrent 401s must not
+// each trigger a logout.
+let sessionExpiredNotifiedAt = 0;
 
-  const validLocales = ['en', 'fr', 'rw'];
-  const defaultLocale = 'en';
+/**
+ * Clear the session and let AuthExpiryWatcher move to signin with the SPA
+ * router, so an expired token never costs a page refresh.
+ */
+export const notifySessionExpired = () => {
+  if (typeof window === 'undefined') return;
+  if (_isLoggingOut) return;
 
-  // First, try to get locale from current pathname
-  const pathname = window.location.pathname;
-  // Match locale pattern: /en/, /fr/, /rw/, etc. (with or without trailing slash)
-  // Also handle cases like /en/login, /fr/profile, etc.
-  const localeMatch = pathname.match(/^\/([a-z]{2})(?:\/|$)/);
-  if (localeMatch && localeMatch[1] && validLocales.includes(localeMatch[1])) {
-    // Store it in localStorage for future use
-    localStorage.setItem('locale', localeMatch[1]);
-    return localeMatch[1];
-  }
+  const now = Date.now();
+  if (now - sessionExpiredNotifiedAt < 2000) return;
+  sessionExpiredNotifiedAt = now;
 
-  // If no locale in path (e.g., /login), check localStorage first
-  const savedLocale = localStorage.getItem('locale');
-  if (savedLocale && validLocales.includes(savedLocale)) {
-    return savedLocale;
-  }
-
-  // Check cookies for locale (Next.js might store it there)
-  try {
-    const cookies = document.cookie.split(';');
-    for (const cookie of cookies) {
-      const [name, value] = cookie.trim().split('=');
-      if (name === 'NEXT_LOCALE' || name === 'locale') {
-        const cookieLocale = value?.trim();
-        if (cookieLocale && validLocales.includes(cookieLocale)) {
-          localStorage.setItem('locale', cookieLocale);
-          return cookieLocale;
-        }
-      }
-    }
-  } catch (e) {
-    // Ignore cookie parsing errors
-  }
-
-  // Check if there's a locale in the URL hash or query params (unlikely but possible)
-  try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlLocale = urlParams.get('locale');
-    if (urlLocale && validLocales.includes(urlLocale)) {
-      localStorage.setItem('locale', urlLocale);
-      return urlLocale;
-    }
-  } catch (e) {
-    // Ignore URL parsing errors
-  }
-
-  // Default to 'en' if nothing found - always ensure we have a valid locale
-  localStorage.setItem('locale', defaultLocale);
-  return defaultLocale;
+  clearAllAuthData();
+  clearRefreshToken();
+  window.dispatchEvent(new Event('auth:expired'));
 };
 
-// Track if we're currently refreshing to avoid multiple simultaneous refresh attempts
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value?: any) => void;
-  reject: (error?: any) => void;
-}> = [];
-
-const processQueue = (error: any, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
-
-// Handle 401 Unauthorized errors - try refresh token first, then redirect to login
+// Handle 401 Unauthorized errors - the session is gone; log out once per burst.
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError) => {
-    const originalRequest = error.config as any;
-
-    // Skip all 401 handling during logout to prevent token refresh race conditions
-    if (_isLoggingOut) {
-      return Promise.reject(error);
+  (error: AxiosError) => {
+    if (!_isLoggingOut && error.response?.status === 401) {
+      notifySessionExpired();
     }
 
-    // Only handle 401 errors
-    if (error.response?.status === 401) {
-      // If we're already refreshing, queue this request
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            if (originalRequest) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-              return apiClient(originalRequest);
-            }
-          })
-          .catch((err) => {
-            return Promise.reject(err);
-          });
-      }
-
-      // Check if we have a refresh token
-      const refreshToken = getRefreshToken();
-
-      if (refreshToken && originalRequest && !originalRequest._retry) {
-        // Check if refresh token is expired before attempting refresh
-        if (isRefreshTokenExpired()) {
-          // Refresh token expired, redirect to login
-          if (typeof window !== 'undefined') {
-            const pathname = window.location.pathname;
-            if (shouldRedirectToLogin(pathname)) {
-              // Clear data (hoisted in JS, but defined below. In modules, this might be issue. 
-              // But usually function declarations are hoisted. 
-              // To be safe, we rely on clearAllAuthData being available or use simple clear logic here if fails, 
-              // but better to move clearAllAuthData up or rely on hoisting)
-              clearAllAuthData();
-              clearRefreshToken();
-              const locale = getLocaleFromPath();
-              const validLocale = locale && ['en', 'fr', 'rw'].includes(locale) ? locale : 'en';
-              const loginUrl = `/${validLocale}/signin`;
-              window.location.replace(loginUrl);
-            }
-          }
-          return Promise.reject(new Error('Refresh token expired'));
-        }
-
-        isRefreshing = true;
-        originalRequest._retry = true;
-
-        try {
-          // Try to refresh the token
-          const newToken = await refreshAccessToken();
-
-          if (newToken) {
-            // Token refresh successful - update the original request and retry
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-
-            // Process queued requests
-            processQueue(null, newToken);
-            isRefreshing = false;
-
-            // Retry the original request
-            return apiClient(originalRequest);
-          } else {
-            // Refresh token is also expired or invalid
-            throw new Error('Refresh token expired');
-          }
-        } catch (refreshError) {
-          // Refresh failed - clear auth and redirect to login
-          processQueue(refreshError, null);
-          isRefreshing = false;
-
-          if (typeof window !== 'undefined') {
-            const pathname = window.location.pathname;
-            if (shouldRedirectToLogin(pathname)) {
-              // Clear all auth data including refresh token
-              clearAllAuthData();
-              clearRefreshToken();
-
-              // Get current locale and redirect to login page with locale
-              const locale = getLocaleFromPath();
-              const validLocale = locale && ['en', 'fr', 'rw'].includes(locale) ? locale : 'en';
-              const loginUrl = `/${validLocale}/signin`;
-              window.location.replace(loginUrl);
-            }
-          }
-          return Promise.reject(refreshError);
-        }
-      } else {
-        // No refresh token or request already retried - redirect to login
-        if (typeof window !== 'undefined') {
-          const pathname = window.location.pathname;
-          if (shouldRedirectToLogin(pathname)) {
-            // Clear all auth data
-            clearAllAuthData();
-            clearRefreshToken();
-
-            // Get current locale and redirect to login page with locale
-            const locale = getLocaleFromPath();
-            const validLocale = locale && ['en', 'fr', 'rw'].includes(locale) ? locale : 'en';
-            const loginUrl = `/${validLocale}/signin`;
-            window.location.replace(loginUrl);
-          }
-        }
-      }
-    }
     return Promise.reject(error);
   }
 );

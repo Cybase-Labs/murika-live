@@ -1,7 +1,6 @@
 import { API_BASE_URL } from '@/config/api';
 import axios, { AxiosError } from 'axios';
-import { getAuthToken } from './auth';
-import { shouldRedirectToLogin } from '@/utils/publicRoutes';
+import { getAuthToken, notifySessionExpired } from './auth';
 
 
 const apiClient = axios.create({
@@ -17,28 +16,14 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 errors - don't redirect on knowledge hub routes (they're public)
+// Handle 401 errors - clear the session; knowledge hub pages stay put.
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     if (error.response?.status === 401) {
-      if (typeof window !== 'undefined') {
-        const pathname = window.location.pathname;
-        // Only redirect if it's not a public route (knowledge hub is public)
-        if (shouldRedirectToLogin(pathname)) {
-          // Clear auth token
-          localStorage.removeItem('authToken');
-          localStorage.removeItem('profileId');
-          // Get current locale and redirect to login page with locale
-          const locale = pathname.split('/')[1] || 'en';
-          const validLocale = ['en', 'fr', 'rw'].includes(locale) ? locale : 'en';
-          const loginUrl = `/${validLocale}/signin`;
-          // Use replace to avoid adding to history
-          window.location.replace(loginUrl);
-        }
-        // If it's a public route (like knowledge-hub), just reject the promise without redirecting
-      }
+      notifySessionExpired();
     }
+
     return Promise.reject(error);
   }
 );

@@ -33,11 +33,9 @@ import {
   clearRefreshToken,
   getAuthToken,
   getProfileData,
-  getRefreshToken,
   getUserRole,
-  isRefreshTokenExpired,
   logoutUser,
-  refreshAccessToken,
+  notifySessionExpired,
   setLoggingOut,
 } from '@/services/auth';
 import { getCurrentUserProfile } from '@/services/profile';
@@ -208,38 +206,10 @@ export default function Header({ forceShow = false }: HeaderProps) {
       return;
     }
 
-    if (isTokenExpired(token)) {
-      const refreshToken = getRefreshToken();
-
-      if (!refreshToken || isRefreshTokenExpired()) {
-        clearAllAuthData();
-        clearRefreshToken();
-        setIsAuthenticated(false);
-        setIsAuthChecking(false);
-        return;
-      }
-
-      try {
-        const newToken = await refreshAccessToken();
-
-        if (!newToken) {
-          clearAllAuthData();
-          clearRefreshToken();
-          setIsAuthenticated(false);
-          setIsAuthChecking(false);
-          return;
-        }
-
-        setIsAuthenticated(true);
-        setIsAuthChecking(false);
-        queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
-      } catch {
-        clearAllAuthData();
-        clearRefreshToken();
-        setIsAuthenticated(false);
-        setIsAuthChecking(false);
-      }
-
+    if (isTokenExpired(token, 0)) {
+      notifySessionExpired();
+      setIsAuthenticated(false);
+      setIsAuthChecking(false);
       return;
     }
 
@@ -270,26 +240,18 @@ export default function Header({ forceShow = false }: HeaderProps) {
   useEffect(() => {
     const timeout = window.setTimeout(checkAuth, 50);
 
-    const handleStorageChange = () => {
-      checkAuth();
-      queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
-    };
-
     const handleAuthChanged = () => {
       checkAuth();
       queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
     };
 
-    window.addEventListener('storage', handleStorageChange);
-
-    const interval = window.setInterval(checkAuth, 30000);
+    window.addEventListener('storage', handleAuthChanged);
+    window.addEventListener('auth:changed', handleAuthChanged);
 
     return () => {
       window.clearTimeout(timeout);
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('murika:auth-changed', handleAuthChanged);
-      window.removeEventListener('focus', handleAuthChanged);
-      window.clearInterval(interval);
+      window.removeEventListener('storage', handleAuthChanged);
+      window.removeEventListener('auth:changed', handleAuthChanged);
     };
   }, [checkAuth, queryClient]);
 
@@ -306,8 +268,6 @@ export default function Header({ forceShow = false }: HeaderProps) {
     enabled: isAuthenticated && userRole !== 'ADMIN',
     staleTime: 1000 * 60 * 2,
     retry: false,
-    refetchOnWindowFocus: true,
-    refetchOnMount: true,
   });
 
   const isNormalUserAccount = useMemo(() => {
