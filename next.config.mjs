@@ -19,6 +19,7 @@ const securityHeaders = [
 ]
 
 const nextConfig = {
+  output: 'standalone',
   poweredByHeader: false,
   images: {
     unoptimized: true,
@@ -55,4 +56,4 @@ const nextConfig = {
   },
 }
 
-export default withNextIntl(nextConfig)
+export default withNextIntl(nextConfig);
