@@ -6,4 +6,5 @@ if [ -z "$security_node" ] || [ ! -x "$security_node" ]; then
   echo "Activate Node 22 and run npm run security:install-hooks before committing or pushing." >&2
   exit 1
 fi
-exec "$security_node" scripts/security/check-git-integrity.cjs --pre-push
+security_directory="$(git rev-parse --absolute-git-dir)/murika-security"
+exec "$security_node" "$security_directory/check-git-integrity.cjs" --pre-push

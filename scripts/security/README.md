@@ -13,3 +13,5 @@ Protect main/master with required pull requests, at least one independent approv
 Local hook installation does not transfer through Git; each clone must install them. No scanner guarantees detection of every new or obfuscated payload, compromised dependency, or stolen-account action. Historical infected commits remain in this repository; do not execute them. Repository cleanup does not certify previously affected hosts.
 
 Start new feature work from the cleaned default branch. Do not merge old infected branch history into it; migrate needed changes through a reviewed clean patch instead. Hooks remember the Node executable for GUI Git clients; rerun installation after changing Node versions.
+
+The installer copies reviewed hook/guard code into private Git metadata and activates that trusted copy. Branch changes cannot replace it automatically. Only install or refresh hooks from a reviewed clean default branch; rerun installation after reviewing security tooling updates.

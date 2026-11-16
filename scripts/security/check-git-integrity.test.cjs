@@ -53,9 +53,15 @@ test('allows clean staged changes and clean pushes; deletions do not publish cod
 
 function hookFixture(t) {
   const f = fixture(t);
-  for (const name of ['check-source-integrity.cjs', 'check-git-integrity.cjs']) f.write('scripts/security/' + name, fs.readFileSync(path.join(__dirname, name)));
+  for (const name of ['check-source-integrity.cjs', 'check-git-integrity.cjs']) {
+    f.write('scripts/security/' + name, fs.readFileSync(path.join(__dirname, name)));
+    f.write('.git/murika-security/' + name, fs.readFileSync(path.join(__dirname, name)));
+  }
+  for (const name of ['pre-commit', 'pre-push']) f.write('.git/murika-security/hooks/' + name, fs.readFileSync(path.resolve(__dirname, '../../.githooks', name)));
+  const hooks = path.join(f.root, '.git/murika-security/hooks');
+  for (const name of ['pre-commit', 'pre-push']) fs.chmodSync(path.join(hooks, name), 0o755);
   f.git('config', 'murika.securityNode', process.execPath);
-  return { ...f, hooks: path.resolve(__dirname, '../../.githooks') };
+  return { ...f, hooks };
 }
 test('the real pre-commit hook prevents committing a staged loader', t => {
   const f = hookFixture(t); f.write('init', 'inert fixture'); f.git('add', 'init'); fs.unlinkSync(path.join(f.root, 'init'));
@@ -66,4 +72,12 @@ test('the real pre-push hook rejects a deleted-at-tip payload before network pub
   const f = hookFixture(t); f.write('init', 'inert fixture'); f.commit('introduce fixture'); fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('hide fixture');
   const result = spawnSync('/bin/sh', [path.join(f.hooks, 'pre-push')], { cwd: f.root, input: `refs/heads/feature ${head} refs/heads/feature ${'0'.repeat(40)}\n`, encoding: 'utf8' });
   assert.notEqual(result.status, 0); assert.match(result.stderr, /known loader path/);
+});
+
+test('working-tree edits cannot replace an already installed trusted guard', t => {
+  const f = hookFixture(t); f.write('init', 'inert fixture'); f.git('add', 'init');
+  f.write('scripts/security/check-git-integrity.cjs', 'process.exit(0);');
+  f.write('.githooks/pre-commit', '#!/bin/sh\nexit 0\n');
+  const result = spawnSync('git', ['-C', f.root, '-c', 'core.hooksPath=' + f.hooks, 'commit', '-m', 'must be rejected'], { encoding: 'utf8' });
+  assert.notEqual(result.status, 0); assert.match(result.stderr, /known loader path/); assert.equal(f.git('rev-parse', 'HEAD'), f.base);
 });
