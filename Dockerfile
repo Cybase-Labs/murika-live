@@ -35,6 +35,7 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
 # Copy source, including patches used by installation scripts
 COPY . .
 
+RUN node scripts/security/check-source-integrity.cjs
 RUN npm ci
 
 # Prevent accidental builds with missing production API URLs

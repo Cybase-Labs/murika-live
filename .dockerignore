@@ -10,3 +10,7 @@ dist
 npm-debug.log
 Dockerfile
 docker-compose.staging.yml
+
+.git
+.env
+.env.*
