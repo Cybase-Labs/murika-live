@@ -45,7 +45,14 @@ export default function MyTicketsPageClient() {
         onTabChange={setActiveTab}
         onSearchChange={setSearch}
       />
-      <TicketList tickets={visibleTickets} />
+      <TicketList
+        tickets={visibleTickets}
+        hasFilters={activeTab !== "all" || Boolean(search.trim())}
+        onClearFilters={() => {
+          setActiveTab("all");
+          setSearch("");
+        }}
+      />
     </section>
   );
 }

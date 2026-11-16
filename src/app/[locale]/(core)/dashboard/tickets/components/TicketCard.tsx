@@ -1,4 +1,7 @@
-import { CalendarClock, CreditCard, Receipt, UserRound } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { CalendarClock, UserRound } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard";
 import {
   formatAudienceCurrency,
@@ -14,52 +17,68 @@ import {
 } from "./ticket-utils";
 
 export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
-  const hasReceipt = Boolean(ticket.receiptUrl);
+  const [coverUnavailable, setCoverUnavailable] = useState(false);
+  const paymentNeedsAttention = ticket.paymentStatus !== "paid";
+  const statusLabel = paymentNeedsAttention
+    ? paymentStatusLabel(ticket.paymentStatus)
+    : ticketStatusLabel(ticket.ticketStatus);
+  const statusColor = paymentNeedsAttention
+    ? paymentTone(ticket.paymentStatus)
+    : statusTone(ticket.ticketStatus);
 
   return (
-    <article className="overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.045] shadow-2xl shadow-black/15">
-      <div className="grid gap-0 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="relative min-h-[220px] bg-zinc-900">
-          <img
-            src={ticket.coverImage}
-            alt=""
-            className="h-full min-h-[220px] w-full object-cover opacity-90"
-          />
+    <article className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.045] shadow-xl shadow-black/15">
+      <div className="grid gap-0 lg:grid-cols-[230px_minmax(0,1fr)]">
+        <div className="relative min-h-[156px] bg-zinc-900 sm:min-h-[190px] lg:min-h-full">
+          {!coverUnavailable && ticket.coverImage ? (
+            <img
+              src={ticket.coverImage}
+              alt=""
+              onError={() => setCoverUnavailable(true)}
+              className="absolute inset-0 h-full w-full object-cover opacity-90"
+            />
+          ) : (
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_30%,rgba(247,24,73,0.35),transparent_40%),linear-gradient(135deg,#24212c,#101017)]" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-          <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-            <StatusBadge label="Livestream" tone="blue" />
-            <StatusBadge label={ticketStatusLabel(ticket.ticketStatus)} tone={statusTone(ticket.ticketStatus)} />
+          <div className="absolute left-3 top-3">
+            <StatusBadge label={statusLabel} tone={statusColor} />
           </div>
         </div>
 
-        <div className="p-5 md:p-6">
-          <div className="grid gap-5">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge label={paymentStatusLabel(ticket.paymentStatus)} tone={paymentTone(ticket.paymentStatus)} />
-                <StatusBadge label="Stream access" tone="purple" />
-                {hasReceipt && <StatusBadge label="Receipt available" tone="gray" />}
+        <div className="flex min-w-0 flex-col justify-between p-4 md:p-5">
+          <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important] md:text-2xl">
+                  {ticket.eventTitle}
+                </h2>
+                <p className="mt-1.5 flex items-center gap-2 text-sm text-zinc-400">
+                  <UserRound className="h-4 w-4 shrink-0 text-primary" />
+                  {ticket.organizerName}
+                </p>
               </div>
-
-              <h2 className="mt-4 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
-                {ticket.eventTitle}
-              </h2>
-              <p className="mt-2 flex items-center gap-2 text-sm text-zinc-400">
-                <UserRound className="h-4 w-4 text-primary" />
-                {ticket.organizerName}
-              </p>
-
-              <div className="mt-5 grid gap-3 md:grid-cols-2">
-                <Info icon={CalendarClock} label="Date and time" value={formatTicketDate(ticket.eventDate, ticket.eventTime)} />
-                <Info icon={Receipt} label="Access type" value="Livestream access" />
-                <Info icon={CreditCard} label="Amount paid" value={formatAudienceCurrency(ticket.amountPaid, ticket.currency)} />
-                <Info icon={CreditCard} label="Payment method" value={ticket.paymentMethod} />
-              </div>
-
-              <div className="mt-5">
-                <TicketActions ticket={ticket} />
+              <div className="shrink-0 sm:text-right">
+                <p className="text-lg font-bold text-white">
+                  {formatAudienceCurrency(ticket.amountPaid, ticket.currency)}
+                </p>
+                <p className={`mt-1 text-xs font-semibold ${paymentNeedsAttention ? "text-zinc-400" : "text-emerald-300"}`}>
+                  {paymentNeedsAttention ? ticket.paymentMethod : `Paid · ${ticket.paymentMethod}`}
+                </p>
               </div>
             </div>
+
+            <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-4">
+              <Info
+                icon={CalendarClock}
+                label="Event date"
+                value={formatTicketDate(ticket.eventDate, ticket.eventTime)}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 border-t border-white/10 pt-4">
+            <TicketActions ticket={ticket} />
           </div>
         </div>
       </div>
@@ -77,12 +96,12 @@ function Info({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl bg-white/[0.035] p-4">
-      <p className="flex items-center gap-2 text-xs font-semibold text-zinc-500">
-        <Icon className="h-4 w-4 text-primary" />
-        {label}
-      </p>
-      <p className="mt-2 text-sm font-bold text-white">{value}</p>
+    <div className="flex items-start gap-2.5">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{label}</p>
+        <p className="mt-1 text-sm font-medium text-zinc-200">{value}</p>
+      </div>
     </div>
   );
 }
