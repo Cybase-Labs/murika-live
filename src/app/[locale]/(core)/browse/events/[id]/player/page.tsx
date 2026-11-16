@@ -905,9 +905,8 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
         refetchInterval: (query) => {
             const data = query.state.data as any
             const appStatus = String(data?.livestream?.appStatus || '').toLowerCase()
-            return data?.isLivestream && appStatus !== 'live' && appStatus !== 'ended'
-                ? 8_000
-                : false
+            if (!data?.isLivestream || appStatus === 'ended') return false
+            return appStatus === 'live' ? 15_000 : 8_000
         },
     })
 
@@ -940,6 +939,14 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
         staleTime: 0,
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
+        refetchInterval: (query) => {
+            const appStatus = String(event?.livestream?.appStatus || '').toLowerCase()
+            return event?.isLivestream &&
+                appStatus === 'live' &&
+                !query.state.data?.playbackUrl
+                ? 5_000
+                : false
+        },
     })
 
     const isOwnerViewer = useMemo(() => {
@@ -992,13 +999,23 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
             true,
         )
     }
-    if (playbackError) {
+    const streamAppStatus = String(event.livestream?.appStatus || '').toLowerCase()
+    const playbackErrorStatus =
+        (playbackError as any)?.response?.status ?? (playbackError as any)?.status
+    const isPendingPlaybackError =
+        !playbackErrorStatus ||
+        [400, 404, 408, 409, 425, 429].includes(playbackErrorStatus) ||
+        playbackErrorStatus >= 500
+    const isWaitingForLivePlayback =
+        event.isLivestream &&
+        streamAppStatus === 'live' &&
+        (!playbackError || isPendingPlaybackError)
+    if (playbackError && !isWaitingForLivePlayback) {
         const msg = (playbackError as any)?.response?.data?.message || (playbackError as any)?.message || 'Playback is temporarily unavailable.'
-        return renderError('Stream Unavailable', msg, (playbackError as any)?.response?.status === 401)
+        return renderError('Stream Unavailable', msg, playbackErrorStatus === 401)
     }
 
     const playbackUrl = playback?.playbackUrl || ''
-    const streamAppStatus = String(event.livestream?.appStatus || '').toLowerCase()
     if (event.isLivestream && streamAppStatus === 'ended') {
         return renderError('Stream Ended', 'This livestream has ended.', false)
     }
@@ -1017,7 +1034,9 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
                         <Radio className="h-10 w-10 animate-pulse text-primary" />
                     </div>
                     <p className="max-w-3xl text-3xl md:text-5xl font-black uppercase tracking-tighter">{event.title}</p>
-                    <p className="mt-4 text-sm font-bold tracking-[0.25em] text-white/40 uppercase">Broadcasting Soon</p>
+                    <p className="mt-4 text-sm font-bold tracking-[0.25em] text-white/40 uppercase">
+                        {streamAppStatus === 'live' ? 'Connecting to the live stream' : 'Broadcasting Soon'}
+                    </p>
 
                     {isOwnerViewer && !!streamId && (
                         <div className="mt-12 w-full max-w-md p-6 bg-white/5 border border-white/10 rounded-2xl backdrop-blur-xl">
