@@ -10,6 +10,7 @@ import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
 import { createEvent, type CreateEventPayload } from "@/services/events";
 import BasicInfoSection from "./BasicInfoSection";
 import EventMediaSection from "./EventMediaSection";
+import StreamCredentialsModal from "../../components/StreamCredentialsModal";
 import {
   type CreateEventErrors,
   type CreateEventFormState,
@@ -46,6 +47,7 @@ export default function CreateEventPageClient() {
   const [form, setForm] = useState<CreateEventFormState>(defaultCreateEventState);
   const [errors, setErrors] = useState<CreateEventErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [credentialsEvent, setCredentialsEvent] = useState<{ id: string; title: string } | null>(null);
 
   const statusTone = form.publishing.status === "published" ? "green" : "yellow";
   const statusLabel = form.publishing.status === "published" ? "Published" : "Draft";
@@ -149,7 +151,9 @@ export default function CreateEventPageClient() {
                 .filter(Boolean)
                 .join(", "),
         isLivestream: nextForm.livestream.enabled,
-        livestreamPlaybackPolicy: "public",
+        livestreamPlaybackPolicy: ticketOptions.some((option) => option.name === "Livestream Access")
+          ? "signed"
+          : "public",
         coverImageUrl: nextPayload.coverImage || undefined,
         capacity:
           Number(nextForm.location.capacity) ||
@@ -157,6 +161,9 @@ export default function CreateEventPageClient() {
           0,
         ticketMode: ticketOptions.length > 0 ? "PAID" : "FREE",
         ticketOptions,
+        streamPrice: ticketOptions.some((option) => option.name === "Livestream Access")
+          ? Number(ticketOptions.find((option) => option.name === "Livestream Access")?.price) || 0
+          : undefined,
         visibility:
           nextForm.publishing.visibility === "public"
             ? "PUBLIC"
@@ -167,10 +174,15 @@ export default function CreateEventPageClient() {
         status: status === "published" ? "PUBLISHED" : "DRAFT",
       };
 
-      await createEvent(apiPayload);
+      const createdEvent = await createEvent(apiPayload);
+      if (!createdEvent.id) throw new Error("The event was created without an event ID.");
       await queryClient.invalidateQueries({ queryKey: ["creative-events"] });
       toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
-      router.push(`/${locale}/dashboard/creative/events`);
+      if (apiPayload.isLivestream) {
+        setCredentialsEvent({ id: createdEvent.id, title: createdEvent.title });
+      } else {
+        router.push(`/${locale}/dashboard/creative/events`);
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create the event.");
     } finally {
@@ -260,6 +272,13 @@ export default function CreateEventPageClient() {
           </div>
         </div>
       </form>
+      <StreamCredentialsModal
+        event={credentialsEvent}
+        onClose={() => {
+          setCredentialsEvent(null);
+          router.push(`/${locale}/dashboard/creative/events`);
+        }}
+      />
     </section>
   );
 }

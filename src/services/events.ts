@@ -696,6 +696,7 @@ export const getFeaturedArtistLivestreams = async (): Promise<any[]> => {
 export const setupLivestream = async (id: string): Promise<any> => {
   try {
     const token = getAuthToken()
+    if (!token) throw new Error('Authentication required to setup livestream')
     const response = await axios.post(`${API_BASE_URL}/v1/events/${id}/livestream/setup`, {}, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -923,12 +924,43 @@ export const getStreamGoLiveConfig = async (id: string): Promise<any> => {
 export const getLivestreamEventInfo = async (id: string): Promise<any> => {
   try {
     const token = getAuthToken()
+    if (!token) throw new Error('Authentication required to fetch livestream credentials')
     const response = await axios.get(`${API_BASE_URL}/v1/events/${id}/livestream/eventInfo`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     return response.data?.data || response.data
   } catch (error) {
     console.error('Failed to fetch full livestream info:', error)
+    throw error
+  }
+}
+
+export type RegeneratedStreamKey = {
+  id: string;
+  eventId: string;
+  muxLiveStreamId: string;
+  streamKey: string;
+  rtmpUrl?: string | null;
+  ingest?: {
+    rtmp?: {
+      url?: string | null;
+      streamKey?: string | null;
+    };
+  };
+};
+
+export const regenerateStreamKey = async (streamId: string): Promise<RegeneratedStreamKey> => {
+  try {
+    const token = getAuthToken()
+    if (!token) throw new Error('Authentication required to regenerate the stream key')
+    const response = await axios.post(
+      `${API_BASE_URL}/v1/events/streams/${streamId}/regenerate-key`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    return response.data?.data || response.data
+  } catch (error) {
+    console.error('Failed to regenerate stream key:', error)
     throw error
   }
 }

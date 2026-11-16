@@ -824,7 +824,7 @@ function buildStreamEvent(stream: any, id: string, isReplayAssetRoute: boolean) 
         description: stream?.event?.description || '',
         artist: stream?.event?.creative_names || 'Murika Artist',
         coverImageUrl: stream?.event?.coverImageUrl,
-        isLivestream: stream?.appStatus === 'live' || stream?.status === 'active',
+        isLivestream: true,
         isAssetOnly: isReplayAssetRoute,
         recordingLookupId: id,
     }
@@ -902,6 +902,13 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
         queryFn: () => fetchEventData(id, isReplayAssetRoute),
         retry: 0,
         staleTime: 30_000,
+        refetchInterval: (query) => {
+            const data = query.state.data as any
+            const appStatus = String(data?.livestream?.appStatus || '').toLowerCase()
+            return data?.isLivestream && appStatus !== 'live' && appStatus !== 'ended'
+                ? 8_000
+                : false
+        },
     })
 
     // Playback URL
@@ -924,7 +931,11 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
                 throw err
             }
         },
-        enabled: !!event,
+        enabled:
+            !!event &&
+            (Boolean(event.isAssetOnly) ||
+                !event.isLivestream ||
+                String(event.livestream?.appStatus || '').toLowerCase() === 'live'),
         retry: 0,
         staleTime: 0,
         refetchOnWindowFocus: false,
@@ -987,6 +998,10 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
     }
 
     const playbackUrl = playback?.playbackUrl || ''
+    const streamAppStatus = String(event.livestream?.appStatus || '').toLowerCase()
+    if (event.isLivestream && streamAppStatus === 'ended') {
+        return renderError('Stream Ended', 'This livestream has ended.', false)
+    }
     const isIdle = event.isLivestream && !playbackUrl
 
     // Pre-live idle screen

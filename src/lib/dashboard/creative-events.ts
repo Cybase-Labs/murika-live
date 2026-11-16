@@ -33,6 +33,7 @@ export function toDashboardEvent(event: Event): DashboardEvent {
           : "virtual",
     status,
     coverImage: event.coverImageUrl || "",
+    isLivestream: event.isLivestream ?? false,
     date,
     time,
     venue:

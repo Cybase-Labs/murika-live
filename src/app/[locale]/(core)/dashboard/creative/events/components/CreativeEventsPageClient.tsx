@@ -9,12 +9,15 @@ import { EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
 import { getMyEvents } from "@/services/events";
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 import EventCard from "./EventCard";
+import StreamCredentialsModal from "./StreamCredentialsModal";
+import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
 type EventFilter = "all" | "upcoming" | "draft" | "completed";
 
 export default function CreativeEventsPageClient() {
   const locale = useLocale();
   const [activeFilter, setActiveFilter] = useState<EventFilter>("all");
+  const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["creative-events"],
     queryFn: () => getMyEvents({ page: 1, limit: 50 }),
@@ -71,7 +74,13 @@ export default function CreativeEventsPageClient() {
             </button>
           </div>
         ) : filteredEvents.length > 0 ? (
-          filteredEvents.map((event) => <EventCard key={event.id} event={event} />)
+          filteredEvents.map((event) => (
+            <EventCard
+              key={event.id}
+              event={event}
+              onCredentials={setCredentialsEvent}
+            />
+          ))
         ) : (
           <EmptyState
             title={events.length === 0 ? "No events yet" : "No events match this filter"}
@@ -84,6 +93,10 @@ export default function CreativeEventsPageClient() {
           />
         )}
       </div>
+      <StreamCredentialsModal
+        event={credentialsEvent}
+        onClose={() => setCredentialsEvent(null)}
+      />
     </section>
   );
 }

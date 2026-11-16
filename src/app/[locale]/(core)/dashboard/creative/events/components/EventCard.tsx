@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import { useLocale } from "next-intl";
 import { CalendarDays } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard";
 import { type DashboardEvent, formatEventStatus } from "@/lib/dashboard/mock-events";
 
 type EventCardProps = {
   event: DashboardEvent;
+  onCredentials: (event: DashboardEvent) => void;
 };
 
 const statusTone: Record<DashboardEvent["status"], "green" | "yellow" | "blue" | "gray"> = {
@@ -28,7 +31,9 @@ function formatEventDate(date: string, time: string) {
   }).format(eventDate);
 }
 
-export default function EventCard({ event }: EventCardProps) {
+export default function EventCard({ event, onCredentials }: EventCardProps) {
+  const locale = useLocale();
+
   return (
     <article className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -44,7 +49,32 @@ export default function EventCard({ event }: EventCardProps) {
             <span>{event.venue}</span>
           </div>
         </div>
-        <StatusBadge label={formatEventStatus(event.status)} tone={statusTone[event.status]} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge label={formatEventStatus(event.status)} tone={statusTone[event.status]} />
+          {event.isLivestream && (
+            <>
+              <button
+                type="button"
+                onClick={() => onCredentials(event)}
+                className="rounded-xl border border-white/10 px-3 py-2 text-sm font-bold text-white transition hover:bg-white/[0.08]"
+              >
+                Stream credentials
+              </button>
+              <Link
+                href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
+                className="rounded-xl bg-primary px-3 py-2 text-sm font-bold text-white transition hover:bg-primary/90"
+              >
+                Open player
+              </Link>
+              <Link
+                href={`/${locale}/dashboard/creative/events/${event.id}`}
+                className="rounded-xl border border-white/10 px-3 py-2 text-sm font-bold text-white transition hover:bg-white/[0.08]"
+              >
+                Manage
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </article>
   );
