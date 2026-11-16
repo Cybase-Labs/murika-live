@@ -2511,30 +2511,30 @@ function RailUnavailableState({
   tone?: 'empty' | 'error';
 }) {
   return (
-    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-6 py-8 shadow-[0_18px_48px_rgba(0,0,0,0.2)] backdrop-blur sm:px-8 md:py-10">
-      <div className="flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center">
+    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-3xl shrink-0 rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.06),rgba(255,255,255,0.025))] p-4 shadow-lg shadow-black/15 backdrop-blur sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div
-          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border ${
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
             tone === 'error'
               ? 'border-primary/35 bg-primary/15 text-primary'
               : 'border-white/15 bg-white/10 text-white'
           }`}
         >
-          <Icon className="h-6 w-6" />
+          <Icon className="h-5 w-5" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <h3 className="text-xl font-semibold uppercase tracking-wider text-white md:text-2xl">
+          <h3 className="text-base font-semibold text-white md:text-lg">
             {title}
           </h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65 md:text-base">{message}</p>
+          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-white/65">{message}</p>
         </div>
 
         {onAction && actionLabel && (
           <button
             type="button"
             onClick={onAction}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white transition hover:bg-primary/90"
           >
             <RefreshCw className="h-4 w-4" />
             {actionLabel}
@@ -2549,12 +2549,24 @@ function EmptyRailMessage({
   title,
   message,
   icon,
+  actionLabel,
+  onAction,
 }: {
   title: string;
   message: string;
   icon: ComponentType<{ className?: string }>;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
-  return <RailUnavailableState title={title} message={message} icon={icon} />;
+  return (
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={icon}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />
+  );
 }
 
 function FeaturedArtistCard({ artist }: { artist: any }) {
@@ -4110,9 +4122,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </>
           ) : (
             <EmptyRailMessage
-              title="Content coming soon"
-              message="No streams are live right now. New broadcasts will appear here as soon as they start."
+              title="Nothing live right now"
+              message="Browse upcoming broadcasts and come back when a show goes live."
               icon={Radio}
+              actionLabel="Browse upcoming"
+              onAction={() => router.push(`/${locale}/browse/see-all/upcoming`)}
             />
           )}
         </InlineRail>
@@ -4168,8 +4182,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </>
           ) : (
             <EmptyRailMessage
-              title="Content coming soon"
-              message="No upcoming streams are scheduled yet. New announcements will appear here as soon as they are ready."
+              title="No upcoming streams yet"
+              message="New broadcasts will appear here as soon as they are scheduled."
               icon={CalendarClock}
             />
           )}
@@ -4236,8 +4250,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </>
           ) : (
             <EmptyRailMessage
-              title="Content coming soon"
-              message="Recently ended livestreams will appear here after broadcasts finish."
+              title="No recent streams yet"
+              message="Recently ended broadcasts will appear here after a show finishes."
               icon={Radio}
             />
           )}
