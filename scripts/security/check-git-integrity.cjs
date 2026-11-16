@@ -43,11 +43,25 @@ function baseline(root) {
   throw new Error('Fetch the default branch before publishing a new branch.');
 }
 
+function inspectBranchUpdate(root, remoteRef, remote, local) {
+  if (!hex.test(remote) || !hex.test(local)) throw new Error('Expected full commit SHAs.');
+  try { git(root, ['merge-base', '--is-ancestor', remote, local]); }
+  catch (error) {
+    if (error.status === 1) return [`${remoteRef}: non-fast-forward update blocked; force-pushing branch history is forbidden`];
+    throw new Error('Cannot verify remote branch history. Fetch the remote and retry.');
+  }
+  return [];
+}
+
 function inspectPush(root, input) {
   return input.trim().split('\n').filter(Boolean).flatMap(line => {
-    const [, local, , remote] = line.trim().split(/\s+/);
+    const [, local, remoteRef, remote] = line.trim().split(/\s+/);
     if (!hex.test(local || '') || !hex.test(remote || '')) throw new Error('Invalid pre-push input.');
     if (zero.test(local)) return [];
+    if (!zero.test(remote) && remoteRef.startsWith('refs/heads/')) {
+      const findings = inspectBranchUpdate(root, remoteRef, remote, local);
+      if (findings.length) return findings;
+    }
     return inspectRange(root, zero.test(remote) ? baseline(root) : remote, local);
   });
 }
@@ -60,7 +74,9 @@ if (require.main === module) {
     else if (process.argv[2] === '--ci') {
       const head = process.env.HEAD_SHA || git(root, ['rev-parse', 'HEAD']).toString().trim();
       const base = process.env.BASE_SHA;
-      findings = inspectRange(root, base && !zero.test(base) ? base : baseline(root), head);
+      const ref = process.env.GITHUB_REF || '';
+      findings = process.env.GITHUB_EVENT_NAME === 'push' && ref.startsWith('refs/heads/') && base && !zero.test(base) ? inspectBranchUpdate(root, ref, base, head) : [];
+      if (!findings.length) findings = inspectRange(root, base && !zero.test(base) ? base : baseline(root), head);
     } else throw new Error('Use --staged, --pre-push, or --ci.');
     if (findings.length) { console.error(findings.join('\n')); process.exitCode = 1; }
     else console.log('Git snapshot integrity checks passed.');

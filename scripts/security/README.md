@@ -15,3 +15,7 @@ Local hook installation does not transfer through Git; each clone must install t
 Start new feature work from the cleaned default branch. Do not merge old infected branch history into it; migrate needed changes through a reviewed clean patch instead. Hooks remember the Node executable for GUI Git clients; rerun installation after changing Node versions.
 
 The installer copies reviewed hook/guard code into private Git metadata and activates that trusted copy. Branch changes cannot replace it automatically. Only install or refresh hooks from a reviewed clean default branch; rerun installation after reviewing security tooling updates.
+
+The pre-push guard rejects non-fast-forward updates to existing branches, including rewinds and divergent replacements requested with --force or --force-with-lease. Normal fast-forward updates and new branches remain allowed. This is local enforcement; GitHub-side enforcement requires supported branch protection/rulesets. Branch deletion and tag changes are separate policies.
+
+The same ancestry check runs for branch-push CI events, stopping deployment after a history rewrite if the security workflow is intact. It does not apply the push-ancestry rule to pull requests, where divergence from the target is normal. This CI gate cannot undo or prevent the GitHub ref update itself.

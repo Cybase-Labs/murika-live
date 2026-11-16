@@ -81,3 +81,31 @@ test('working-tree edits cannot replace an already installed trusted guard', t =
   const result = spawnSync('git', ['-C', f.root, '-c', 'core.hooksPath=' + f.hooks, 'commit', '-m', 'must be rejected'], { encoding: 'utf8' });
   assert.notEqual(result.status, 0); assert.match(result.stderr, /known loader path/); assert.equal(f.git('rev-parse', 'HEAD'), f.base);
 });
+
+test('rejects clean branch rewinds and divergent history replacements', t => {
+  const f = fixture(t); f.write('README.md', 'published change'); const remote = f.commit('published change');
+  const tree = f.git('rev-parse', f.base + '^{tree}'); const replacement = f.git('commit-tree', tree, '-p', f.base, '-m', 'alternative clean history');
+  for (const local of [f.base, replacement]) {
+    assert.match(inspectPush(f.root, `refs/heads/main ${local} refs/heads/main ${remote}\n`).join('\n'), /non-fast-forward update blocked/);
+  }
+  assert.deepEqual(inspectPush(f.root, `refs/heads/main ${remote} refs/heads/main ${f.base}\n`), []);
+});
+
+test('the installed pre-push hook blocks a history rewrite before publication', t => {
+  const f = hookFixture(t); f.write('README.md', 'published change'); const remote = f.commit('published change');
+  const result = spawnSync('/bin/sh', [path.join(f.hooks, 'pre-push')], { cwd: f.root, input: `refs/heads/main ${f.base} refs/heads/main ${remote}\n`, encoding: 'utf8' });
+  assert.notEqual(result.status, 0); assert.match(result.stderr, /non-fast-forward update blocked/);
+});
+
+test('CI rejects a forced branch update before deployment', t => {
+  const f = fixture(t); f.write('README.md', 'published change'); const remote = f.commit('published change');
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'check-git-integrity.cjs'), '--ci'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', BASE_SHA: remote, HEAD_SHA: f.base } });
+  assert.notEqual(result.status, 0); assert.match(result.stderr, /non-fast-forward update blocked/);
+});
+
+test('PR checks allow a clean feature branch that diverged from its base', t => {
+  const f = fixture(t); f.write('README.md', 'base branch change'); const base = f.commit('base advances');
+  const feature = f.git('commit-tree', f.git('rev-parse', f.base + '^{tree}'), '-p', f.base, '-m', 'feature');
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'check-git-integrity.cjs'), '--ci'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_REF: 'refs/pull/1/merge', BASE_SHA: base, HEAD_SHA: feature } });
+  assert.equal(result.status, 0, result.stderr);
+});
