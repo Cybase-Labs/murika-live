@@ -15,7 +15,29 @@ env:
   IMAGE: ghcr.io/cybase-labs/murika-live
 
 jobs:
+  security:
+    name: Deployment security gate (deploy-production)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/security/*.test.cjs
+      - name: Check incoming source before build or deployment
+        env:
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/security/check-git-integrity.cjs --ci
+      - run: npm audit --package-lock-only --ignore-scripts --audit-level=high --no-fund
   build:
+    needs: security
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
 

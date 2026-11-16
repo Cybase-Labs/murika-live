@@ -1,0 +1,14 @@
+'use strict';
+const { execFileSync, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../..');
+if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Activate Node 22 before installing these hooks.');
+const previous = spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], { cwd: root, encoding: 'utf8' });
+if (previous.status !== 0 && previous.status !== 1) throw new Error('Could not read Git hook configuration.');
+const configured = previous.stdout.trim();
+if (configured && configured !== '.githooks') throw new Error(`Existing custom hook path ${configured}; integrate the security hooks there before replacing it.`);
+for (const name of ['pre-commit', 'pre-push']) fs.chmodSync(path.join(root, '.githooks', name), 0o755);
+execFileSync('git', ['config', '--local', 'core.hooksPath', '.githooks'], { cwd: root });
+execFileSync('git', ['config', '--local', 'murika.securityNode', process.execPath], { cwd: root });
+console.log('Security pre-commit and pre-push hooks enabled for this checkout.');

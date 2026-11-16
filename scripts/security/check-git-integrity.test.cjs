@@ -1,0 +1,69 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { inspectGit, inspectRange, inspectPush } = require('./check-git-integrity.cjs');
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'murika-git-guard-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-C', root, ...args], { encoding: 'utf8' }).trim();
+  git('init', '-q', '--initial-branch=main'); git('config', 'user.name', 'Security Test'); git('config', 'user.email', 'test@example.invalid');
+  const write = (name, text) => { const p = path.join(root, name); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+  const commit = message => { git('add', '-A'); git('commit', '-qm', message); return git('rev-parse', 'HEAD'); };
+  write('.gitignore', '.env\n.env.*\n!.env.example\n'); write('package.json', '{"scripts":{"build":"next build"}}');
+  const base = commit('safe baseline'); git('update-ref', 'refs/remotes/origin/main', base); git('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  return { root, git, write, commit, base };
+}
+test('scans staged package scripts even if the working file is cleaned afterward', t => {
+  const f = fixture(t); f.write('package.json', '{"scripts":{"build":"node init && next build"}}'); f.git('add', 'package.json');
+  f.write('package.json', '{"scripts":{"build":"next build"}}');
+  assert.match(inspectGit(f.root).join('\n'), /blocked command/);
+});
+test('detects staged payloads deleted from disk before committing', t => {
+  const f = fixture(t); f.write('init', 'inert fixture'); f.git('add', 'init'); fs.unlinkSync(path.join(f.root, 'init'));
+  assert.match(inspectGit(f.root).join('\n'), /known loader path/);
+});
+test('checks snapshot build configuration and disguised font content', t => {
+  const f = fixture(t); f.write('postcss.config.mjs', 'export default {}; function splitLane() {}'); f.write('public/fonts/icon.woff2', 'inert JavaScript fixture');
+  f.git('add', '-A'); const output = inspectGit(f.root).join('\n');
+  assert.match(output, /obfuscated build configuration/); assert.match(output, /binary signature/);
+});
+test('catches a payload added then deleted inside an incoming commit range', t => {
+  const f = fixture(t); f.write('init', 'inert fixture'); const bad = f.commit('introduce fixture');
+  fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('remove fixture');
+  assert.deepEqual(inspectGit(f.root, head), []);
+  assert.match(inspectRange(f.root, f.base, head).join('\n'), new RegExp(bad.slice(0, 12) + ':init'));
+});
+test('permits cleanup when compromised history is already in the base', t => {
+  const f = fixture(t); f.write('init', 'inert fixture'); const bad = f.commit('historical fixture');
+  fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('cleanup'); assert.deepEqual(inspectRange(f.root, bad, head), []);
+});
+test('new-branch pushes inspect all commits since the fetched default branch', t => {
+  const f = fixture(t); f.write('init', 'inert fixture'); f.commit('introduce fixture'); fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('hide fixture');
+  assert.match(inspectPush(f.root, `refs/heads/feature ${head} refs/heads/feature ${'0'.repeat(40)}\n`).join('\n'), /known loader path/);
+});
+test('allows clean staged changes and clean pushes; deletions do not publish code', t => {
+  const f = fixture(t); f.write('README.md', 'safe documentation'); const head = f.commit('safe change');
+  assert.deepEqual(inspectGit(f.root), []); assert.deepEqual(inspectPush(f.root, `refs/heads/main ${head} refs/heads/main ${f.base}\n`), []);
+  assert.deepEqual(inspectPush(f.root, `(delete) ${'0'.repeat(40)} refs/heads/feature ${head}\n`), []);
+});
+
+function hookFixture(t) {
+  const f = fixture(t);
+  for (const name of ['check-source-integrity.cjs', 'check-git-integrity.cjs']) f.write('scripts/security/' + name, fs.readFileSync(path.join(__dirname, name)));
+  f.git('config', 'murika.securityNode', process.execPath);
+  return { ...f, hooks: path.resolve(__dirname, '../../.githooks') };
+}
+test('the real pre-commit hook prevents committing a staged loader', t => {
+  const f = hookFixture(t); f.write('init', 'inert fixture'); f.git('add', 'init'); fs.unlinkSync(path.join(f.root, 'init'));
+  const result = spawnSync('git', ['-C', f.root, '-c', 'core.hooksPath=' + f.hooks, 'commit', '-m', 'must be rejected'], { encoding: 'utf8' });
+  assert.notEqual(result.status, 0); assert.match(result.stderr, /known loader path/); assert.equal(f.git('rev-parse', 'HEAD'), f.base);
+});
+test('the real pre-push hook rejects a deleted-at-tip payload before network publication', t => {
+  const f = hookFixture(t); f.write('init', 'inert fixture'); f.commit('introduce fixture'); fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('hide fixture');
+  const result = spawnSync('/bin/sh', [path.join(f.hooks, 'pre-push')], { cwd: f.root, input: `refs/heads/feature ${head} refs/heads/feature ${'0'.repeat(40)}\n`, encoding: 'utf8' });
+  assert.notEqual(result.status, 0); assert.match(result.stderr, /known loader path/);
+});

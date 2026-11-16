@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+security_node="$(git config --local --get murika.securityNode || command -v node || true)"
+if [ -z "$security_node" ] || [ ! -x "$security_node" ]; then
+  echo "Activate Node 22 and run npm run security:install-hooks before committing or pushing." >&2
+  exit 1
+fi
+exec "$security_node" scripts/security/check-git-integrity.cjs --staged

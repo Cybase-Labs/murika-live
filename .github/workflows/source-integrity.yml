@@ -4,11 +4,33 @@ permissions:
   contents: read
 jobs:
   source-integrity:
+    name: Source integrity
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test scripts/security/check-source-integrity.test.cjs
-      - run: node scripts/security/check-source-integrity.cjs
+      - run: node --test scripts/security/*.test.cjs
+      - name: Inspect proposed Git snapshots without executing app code
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/security/check-git-integrity.cjs --ci
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reject high or critical dependency advisories without install scripts
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high --no-fund
