@@ -6,7 +6,6 @@ import PaymentFilters from "./PaymentFilters";
 import PaymentHistoryList from "./PaymentHistoryList";
 import PaymentSummaryCards from "./PaymentSummaryCards";
 import PaymentsHeader from "./PaymentsHeader";
-import ReceiptCenter from "./ReceiptCenter";
 import { matchesPaymentTab, type PaymentTab } from "./payment-utils";
 
 export default function PaymentsPageClient() {
@@ -40,7 +39,6 @@ export default function PaymentsPageClient() {
     <section className="space-y-5">
       <PaymentsHeader />
       <PaymentSummaryCards payments={mockAudiencePayments} />
-      <ReceiptCenter />
       <PaymentFilters
         payments={mockAudiencePayments}
         activeTab={activeTab}
@@ -48,7 +46,14 @@ export default function PaymentsPageClient() {
         onTabChange={setActiveTab}
         onSearchChange={setSearch}
       />
-      <PaymentHistoryList payments={visiblePayments} />
+      <PaymentHistoryList
+        payments={visiblePayments}
+        hasFilters={activeTab !== "all" || Boolean(search.trim())}
+        onClearFilters={() => {
+          setActiveTab("all");
+          setSearch("");
+        }}
+      />
     </section>
   );
 }
