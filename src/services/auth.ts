@@ -13,26 +13,25 @@ const apiClient = axios.create({
 });
 
 /**
- * Retrieve auth token from localStorage
+ * Retrieve auth token from browser storage
  * CRITICAL: This is client-side only - will return null on server
- * Tries: localStorage → sessionStorage → null
+ * Tries common token keys in localStorage and sessionStorage, then cookies
  */
 export const getAuthToken = (): string | null => {
   if (typeof window !== 'undefined') {
     // Return null immediately if logging out
     if (_isLoggingOut) return null;
 
-    // Try localStorage first (primary)
-    let token = localStorage.getItem('authToken');
+    for (const storage of [localStorage, sessionStorage]) {
+      const token =
+        storage.getItem('authToken') ||
+        storage.getItem('accessToken') ||
+        storage.getItem('access_token') ||
+        storage.getItem('token');
 
-    if (token) {
-      return token;
-    }
-
-    // Fallback to sessionStorage ONLY if localStorage is empty
-    token = sessionStorage.getItem('authToken');
-    if (token && !_isLoggingOut) {
-      return token;
+      if (token) {
+        return token;
+      }
     }
 
     // Finally try cookies (client-side)

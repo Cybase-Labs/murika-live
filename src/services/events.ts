@@ -23,6 +23,7 @@ export interface CreateEventTypeData {
 }
 export interface Event {
   id: string
+  slug?: string
   title: string
   description: string
   startAt: string
@@ -371,6 +372,7 @@ export const getMyEvents = async (params?: {
 }): Promise<{ events: Event[]; hasMore: boolean }> => {
   try {
     const token = getAuthToken()
+    if (!token) throw new Error('Authentication required to fetch your events')
     const response = await axios.get(`${API_BASE_URL}/v1/events/my-events`, {
       params: {
         page: params?.page || 1,
@@ -380,7 +382,14 @@ export const getMyEvents = async (params?: {
         Authorization: `Bearer ${token}`,
       },
     })
-    const events = response.data?.data || response.data || []
+    const payload = response.data?.data ?? response.data ?? []
+    const events = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload.data)
+        ? payload.data
+        : Array.isArray(payload.events)
+        ? payload.events
+        : []
     return {
       events,
       hasMore: events.length === (params?.limit || 8),
@@ -415,6 +424,7 @@ export const getEventById = async (id: string, authToken?: string): Promise<Crea
 export const createEvent = async (data: CreateEventPayload): Promise<Event> => {
   try {
     const token = getAuthToken()
+    if (!token) throw new Error('Authentication required to create an event')
     const payload: CreateEventPayload = {
       ...data,
       status: data.status ?? 'DRAFT',

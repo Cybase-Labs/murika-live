@@ -859,6 +859,19 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const pendingAfterLoginActionRef = useRef<(() => void) | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [hasAuthToken, setHasAuthToken] = useState(false);
+
+  useEffect(() => {
+    const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
+    updateAuthState();
+    window.addEventListener("auth:changed", updateAuthState);
+    window.addEventListener("murika:auth-changed", updateAuthState);
+
+    return () => {
+      window.removeEventListener("auth:changed", updateAuthState);
+      window.removeEventListener("murika:auth-changed", updateAuthState);
+    };
+  }, []);
 
   const requireAuthAction = useCallback((action: () => void) => {
     if (getAuthToken()) {
@@ -937,6 +950,9 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     },
     getNextPageParam: (lastPage, allPages) =>
       resolveNextPageParam(lastPage, allPages, allPages.length),
+    enabled:
+      hasAuthToken ||
+      !["live", "upcoming", "recent-live", "replays"].includes(sectionKey),
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: 1,

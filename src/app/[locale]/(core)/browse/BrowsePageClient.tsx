@@ -3136,6 +3136,19 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [viewerCounts, setViewerCounts] = useState<Record<string, number>>({});
   const [paidWatchedStreams, setPaidWatchedStreams] = useState<ShowCard[]>([]);
+  const [hasAuthToken, setHasAuthToken] = useState(false);
+
+  useEffect(() => {
+    const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
+    updateAuthState();
+    window.addEventListener("auth:changed", updateAuthState);
+    window.addEventListener("murika:auth-changed", updateAuthState);
+
+    return () => {
+      window.removeEventListener("auth:changed", updateAuthState);
+      window.removeEventListener("murika:auth-changed", updateAuthState);
+    };
+  }, []);
 
   const safeT = (key: string, fallback: string) => {
     try {
@@ -3209,6 +3222,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 300000,
     gcTime: 15 * 60_000,
     retry: 1,
@@ -3238,6 +3252,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 900000,
     gcTime: 15 * 60_000,
     retry: 1,
@@ -3266,6 +3281,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 600000,
     gcTime: 15 * 60_000,
     retry: 1,
@@ -3294,6 +3310,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 600000,
     gcTime: 15 * 60_000,
     retry: 1,

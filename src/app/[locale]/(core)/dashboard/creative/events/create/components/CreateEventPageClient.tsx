@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { CheckCircle2, Save, Send } from "lucide-react";
+import { Save, Send } from "lucide-react";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
+import { createEvent, type CreateEventPayload } from "@/services/events";
 import BasicInfoSection from "./BasicInfoSection";
 import EventMediaSection from "./EventMediaSection";
 import {
@@ -29,15 +31,20 @@ function validateEvent(form: CreateEventFormState): CreateEventErrors {
   ) {
     errors.livestreamAmount = "Stream amount is required.";
   }
+  if (form.date && form.startTime && form.endTime) {
+    const start = new Date(`${form.date}T${form.startTime}`);
+    const end = new Date(`${form.date}T${form.endTime}`);
+    if (end <= start) errors.endTime = "End time must be after start time.";
+  }
   return errors;
 }
 
 export default function CreateEventPageClient() {
   const locale = useLocale();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<CreateEventFormState>(defaultCreateEventState);
   const [errors, setErrors] = useState<CreateEventErrors>({});
-  const [created, setCreated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const statusTone = form.publishing.status === "published" ? "green" : "yellow";
@@ -77,7 +84,7 @@ export default function CreateEventPageClient() {
 
   const payload = useMemo(() => createEventPayload(form), [form]);
 
-  const submitEvent = (status: "draft" | "published") => {
+  const submitEvent = async (status: "draft" | "published") => {
     const nextForm = {
       ...form,
       publishing: {
@@ -95,14 +102,80 @@ export default function CreateEventPageClient() {
     }
 
     setSubmitting(true);
-    const nextPayload = createEventPayload(nextForm);
-    console.log("Murika event payload", nextPayload);
-    toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
-    setCreated(true);
+    try {
+      const nextPayload = createEventPayload(nextForm);
+      const ticketOptions = [
+        ...(nextForm.ticketing.isPaid && nextForm.ticketing.physicalTicket.enabled
+          ? [{
+              name: nextForm.ticketing.physicalTicket.name,
+              price: nextForm.ticketing.physicalTicket.amount || "0",
+              currency: nextForm.ticketing.currency,
+              seatsLimit: Number(nextForm.ticketing.physicalTicket.quantity) || 0,
+            }]
+          : []),
+        ...(nextForm.ticketing.isPaid &&
+        nextForm.ticketing.streamAccess.enabled &&
+        nextForm.livestream.accessType === "paid_stream_access"
+          ? [{
+              name: "Livestream Access",
+              price: nextForm.ticketing.streamAccess.amount || nextForm.livestream.streamAmount || "0",
+              currency: nextForm.ticketing.currency,
+              seatsLimit: Number(nextForm.ticketing.streamAccess.limit) || 0,
+            }]
+          : []),
+      ];
+      const apiPayload: CreateEventPayload = {
+        title: nextPayload.title,
+        description: [nextPayload.shortDescription, nextPayload.description]
+          .filter(Boolean)
+          .join("\n\n"),
+        startAt: new Date(`${nextPayload.date}T${nextPayload.startTime}`).toISOString(),
+        endAt: new Date(`${nextPayload.date}T${nextPayload.endTime}`).toISOString(),
+        format:
+          nextPayload.format === "in_person"
+            ? "IN_PERSON"
+            : nextPayload.format === "hybrid"
+              ? "HYBRID"
+              : "VIRTUAL",
+        typeIds: [],
+        location:
+          nextPayload.format === "virtual"
+            ? undefined
+            : [
+                nextPayload.location.venueName,
+                nextPayload.location.address,
+                nextPayload.location.city,
+              ]
+                .filter(Boolean)
+                .join(", "),
+        isLivestream: nextForm.livestream.enabled,
+        livestreamPlaybackPolicy: "public",
+        coverImageUrl: nextPayload.coverImage || undefined,
+        capacity:
+          Number(nextForm.location.capacity) ||
+          Number(nextForm.ticketing.streamAccess.limit) ||
+          0,
+        ticketMode: ticketOptions.length > 0 ? "PAID" : "FREE",
+        ticketOptions,
+        visibility:
+          nextForm.publishing.visibility === "public"
+            ? "PUBLIC"
+            : nextForm.publishing.visibility === "unlisted"
+              ? "PRIVATE_LINK"
+              : "MEMBERS_ONLY",
+        disciplines: nextPayload.category ? [nextPayload.category] : [],
+        status: status === "published" ? "PUBLISHED" : "DRAFT",
+      };
 
-    setTimeout(() => {
+      await createEvent(apiPayload);
+      await queryClient.invalidateQueries({ queryKey: ["creative-events"] });
+      toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
       router.push(`/${locale}/dashboard/creative/events`);
-    }, 900);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the event.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -133,13 +206,6 @@ export default function CreateEventPageClient() {
           </div>
         }
       />
-
-      {created && (
-        <div className="mb-5 flex items-center gap-3 rounded-3xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-emerald-100">
-          <CheckCircle2 className="h-5 w-5 shrink-0" />
-          <p className="text-sm font-semibold">Event created successfully.</p>
-        </div>
-      )}
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <StatusBadge label={statusLabel} tone={statusTone} />
