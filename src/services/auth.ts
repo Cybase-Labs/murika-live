@@ -182,9 +182,7 @@ export interface GoogleLoginRequest {
  * Login with email/signin or passwordless (email only)
  */
 export const loginUser = async (credentials: LoginRequest): Promise<LoginResponse> => {
-  console.log('🔐 [loginUser] Calling /auth/login with credentials:', credentials.username);
   const response = await apiClient.post<LoginResponse>('/auth/login', credentials);
-  console.log('✅ [loginUser] Response received:', response.data);
   return response.data;
 };
 

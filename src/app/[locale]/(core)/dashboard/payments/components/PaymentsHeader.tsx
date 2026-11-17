@@ -10,7 +10,7 @@ export default function PaymentsHeader() {
     <PageHeader
       eyebrow="Audience"
       title="Payments"
-      description="Review your livestream purchases, payment status, and receipts."
+      description="Review your purchases, payment status, and invoice numbers."
       action={
         <Link
           href={`/${locale}/browse`}

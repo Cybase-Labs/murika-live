@@ -36,7 +36,7 @@ export default function PaymentRecordCard({ payment }: { payment: AudiencePaymen
           <div className="mt-4 flex flex-wrap gap-x-7 gap-y-3 border-t border-white/10 pt-4">
             <Info label="Payment method" value={payment.paymentMethod} />
             <Info label="Date" value={formatPaymentDate(payment.paidAt)} />
-            <Info label="Receipt" value={payment.receiptNumber || "Not issued"} />
+            {payment.receiptNumber && <Info label="Invoice" value={payment.receiptNumber} />}
           </div>
 
           {payment.refund.status !== "none" && (

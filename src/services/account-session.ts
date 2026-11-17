@@ -190,8 +190,16 @@ export const buildAccountsSignupUrl = (redirectUrl?: string) => {
 };
 
 export const readAccountsSession = async (): Promise<AccountsSession | null> => {
+  const sessionUrl = getAccountsSessionUrl();
+  if (typeof window !== "undefined") {
+    const url = new URL(sessionUrl, window.location.origin);
+    if (url.origin === window.location.origin && url.pathname === "/api/auth/session") {
+      return null;
+    }
+  }
+
   try {
-    const response = await fetch(getAccountsSessionUrl(), {
+    const response = await fetch(sessionUrl, {
       method: "GET",
       credentials: "include",
       headers: {

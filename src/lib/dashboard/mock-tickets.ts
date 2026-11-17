@@ -1,30 +1,10 @@
-export type AudienceStreamPaymentStatus = "paid" | "pending" | "failed" | "refunded";
-export type AudienceStreamAccessStatus =
-  | "live_available"
-  | "upcoming"
-  | "active"
-  | "completed"
-  | "refunded"
-  | "failed";
+import type { AudienceTicket } from "./audience-types";
 
-export type AudienceTicket = {
-  id: string;
-  eventId: string;
-  eventSlug: string;
-  eventTitle: string;
-  organizerName: string;
-  coverImage: string;
-  eventDate: string;
-  eventTime: string;
-  accessType: "stream";
-  paymentStatus: AudienceStreamPaymentStatus;
-  ticketStatus: AudienceStreamAccessStatus;
-  amountPaid: number;
-  currency: string;
-  paymentMethod: string;
-  receiptUrl: string;
-  purchasedAt: string;
-};
+export type {
+  AudienceStreamAccessStatus,
+  AudienceStreamPaymentStatus,
+  AudienceTicket,
+} from "./audience-types";
 
 export const mockAudienceTickets: AudienceTicket[] = [
   {
