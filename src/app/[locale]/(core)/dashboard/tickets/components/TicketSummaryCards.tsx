@@ -1,6 +1,6 @@
 import { CalendarClock, CheckCircle2, Clock, Receipt } from "lucide-react";
 import { MetricCard } from "@/components/dashboard";
-import { formatAudienceCurrency, type AudienceTicket } from "@/lib/dashboard/mock-tickets";
+import { formatAudienceCurrency, type AudienceTicket } from "@/lib/dashboard/audience-types";
 
 export default function TicketSummaryCards({ tickets }: { tickets: AudienceTicket[] }) {
   const paidTickets = tickets.filter((ticket) => ticket.paymentStatus === "paid");
@@ -16,7 +16,7 @@ export default function TicketSummaryCards({ tickets }: { tickets: AudienceTicke
       <MetricCard label="Upcoming Streams" value={upcoming.toLocaleString()} icon={CalendarClock} />
       <MetricCard label="Live & Active" value={liveAccess.toLocaleString()} icon={Clock} />
       <MetricCard label="Completed Streams" value={completed.toLocaleString()} icon={CheckCircle2} />
-      <MetricCard label="Total Spent" value={formatAudienceCurrency(totalSpent)} icon={Receipt} />
+      <MetricCard label="Total Spent" value={formatAudienceCurrency(totalSpent, paidTickets[0]?.currency)} icon={Receipt} />
     </div>
   );
 }

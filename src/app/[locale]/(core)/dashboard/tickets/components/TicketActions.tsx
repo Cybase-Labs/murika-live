@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { Download, ExternalLink } from "lucide-react";
-import type { AudienceTicket } from "@/lib/dashboard/mock-tickets";
+import { ExternalLink } from "lucide-react";
+import type { AudienceTicket } from "@/lib/dashboard/audience-types";
 
 export default function TicketActions({ ticket }: { ticket: AudienceTicket }) {
   const locale = useLocale();
-  const publicEventHref = `/${locale}/events/${ticket.eventSlug}`;
-  const hasReceipt = Boolean(ticket.receiptUrl);
+  if (!ticket.eventId) return null;
+  const publicEventHref = `/${locale}/browse/events/${ticket.eventId}`;
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -18,14 +18,6 @@ export default function TicketActions({ ticket }: { ticket: AudienceTicket }) {
       >
         <ExternalLink className="h-4 w-4" />View event
       </Link>
-      {hasReceipt && (
-        <Link
-          href={ticket.receiptUrl}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.09]"
-        >
-          <Download className="h-4 w-4" />Receipt
-        </Link>
-      )}
     </div>
   );
 }

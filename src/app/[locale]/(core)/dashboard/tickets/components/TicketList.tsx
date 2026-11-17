@@ -30,7 +30,7 @@ export default function TicketList({
               Clear filters
             </button>
           ) : (
-            <Link href={`/${locale}/events`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90">
+            <Link href={`/${locale}/browse`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90">
               Explore events
             </Link>
           )

@@ -3,10 +3,7 @@
 import { useState } from "react";
 import { CalendarClock, UserRound } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard";
-import {
-  formatAudienceCurrency,
-  type AudienceTicket,
-} from "@/lib/dashboard/mock-tickets";
+import { formatAudienceCurrency, type AudienceTicket } from "@/lib/dashboard/audience-types";
 import TicketActions from "./TicketActions";
 import {
   formatTicketDate,
@@ -53,10 +50,12 @@ export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
                 <h2 className="text-xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important] md:text-2xl">
                   {ticket.eventTitle}
                 </h2>
-                <p className="mt-1.5 flex items-center gap-2 text-sm text-zinc-400">
-                  <UserRound className="h-4 w-4 shrink-0 text-primary" />
-                  {ticket.organizerName}
-                </p>
+                {ticket.organizerName && (
+                  <p className="mt-1.5 flex items-center gap-2 text-sm text-zinc-400">
+                    <UserRound className="h-4 w-4 shrink-0 text-primary" />
+                    {ticket.organizerName}
+                  </p>
+                )}
               </div>
               <div className="shrink-0 sm:text-right">
                 <p className="text-lg font-bold text-white">

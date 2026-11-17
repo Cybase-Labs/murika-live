@@ -12,10 +12,10 @@ export default function MyTicketsHeader() {
     <PageHeader
       eyebrow="Audience"
       title="My Stream Access"
-      description="Your livestream access and receipts, all in one place."
+      description="Your livestream access and purchase details, all in one place."
       action={
         <Link
-          href={`/${locale}/events`}
+          href={`/${locale}/browse`}
           className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90"
         >
           <Search className="h-4 w-4" />Explore events
