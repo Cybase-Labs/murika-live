@@ -105,7 +105,7 @@ function formatPaymentMethod(value?: string | null) {
     BANK_TRANSFER: "Bank transfer",
   };
   return knownMethods[value.toUpperCase()] ??
-    value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+    value.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function localEventDateParts(value?: string | null) {
@@ -198,7 +198,12 @@ async function getAllPages<T>(endpoint: string): Promise<T[]> {
       { params: { page, limit: 100 } },
     );
     const payload = response.data;
-    if (!Array.isArray(payload.data) || typeof payload.totalPages !== "number") {
+    if (
+      !Array.isArray(payload.data) ||
+      !Number.isInteger(payload.totalPages) ||
+      payload.totalPages < 0 ||
+      typeof payload.hasNextPage !== "boolean"
+    ) {
       throw new Error(`Unexpected response from audience ${endpoint} endpoint`);
     }
 
