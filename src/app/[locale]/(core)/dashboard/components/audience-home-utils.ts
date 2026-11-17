@@ -1,4 +1,4 @@
-import type { AudienceStreamAccessStatus } from "@/lib/dashboard/mock-tickets";
+import type { AudienceStreamAccessStatus } from "@/lib/dashboard/audience-types";
 
 export function streamStatusLabel(status: AudienceStreamAccessStatus) {
   const labels: Record<AudienceStreamAccessStatus, string> = {
@@ -21,7 +21,9 @@ export function streamStatusTone(status: AudienceStreamAccessStatus) {
 }
 
 export function formatStreamDate(date: string, time?: string) {
+  if (!date) return "Date to be announced";
   const value = new Date(time ? `${date}T${time}` : date);
+  if (Number.isNaN(value.getTime())) return "Date to be announced";
 
   return new Intl.DateTimeFormat("en", {
     month: "short",
