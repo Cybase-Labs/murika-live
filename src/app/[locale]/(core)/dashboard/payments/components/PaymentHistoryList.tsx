@@ -1,7 +1,7 @@
 import { EmptyState } from "@/components/dashboard";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import type { AudiencePayment } from "@/lib/dashboard/mock-payments";
+import type { AudiencePayment } from "@/lib/dashboard/audience-types";
 import PaymentRecordCard from "./PaymentRecordCard";
 
 export default function PaymentHistoryList({

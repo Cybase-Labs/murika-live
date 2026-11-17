@@ -1,7 +1,7 @@
 "use client";
 
 import { SearchInput } from "@/components/dashboard";
-import type { AudiencePayment } from "@/lib/dashboard/mock-payments";
+import type { AudiencePayment } from "@/lib/dashboard/audience-types";
 import { matchesPaymentTab, type PaymentTab } from "./payment-utils";
 
 type PaymentFiltersProps = {
@@ -14,7 +14,9 @@ type PaymentFiltersProps = {
 
 const tabLabels: Array<{ label: string; value: PaymentTab }> = [
   { label: "All payments", value: "all" },
-  { label: "Stream access", value: "stream" },
+  { label: "Livestream access", value: "stream" },
+  { label: "Gifts", value: "gift" },
+  { label: "Video on demand", value: "vod" },
   { label: "Paid", value: "paid" },
   { label: "Pending", value: "pending" },
   { label: "Refunds", value: "refund" },
@@ -40,7 +42,7 @@ export default function PaymentFilters({
         onChange={(event) => onSearchChange(event.target.value)}
       />
       <label className="block w-full sm:w-52">
-        <span className="mb-2 block text-sm font-semibold text-zinc-300">Status</span>
+        <span className="mb-2 block text-sm font-semibold text-zinc-300">Filter</span>
         <select
           value={activeTab}
           onChange={(event) => onTabChange(event.target.value as PaymentTab)}

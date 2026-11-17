@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { ChevronDown, CreditCard, Download, ExternalLink, LifeBuoy, UserRound } from "lucide-react";
+import { ChevronDown, CreditCard, ExternalLink, LifeBuoy, UserRound } from "lucide-react";
 import { ActionButton, StatusBadge } from "@/components/dashboard";
-import { formatPaymentCurrency, type AudiencePayment } from "@/lib/dashboard/mock-payments";
+import { formatPaymentCurrency, type AudiencePayment } from "@/lib/dashboard/audience-types";
 import {
   formatPaymentDate,
   paymentStatusLabel,
@@ -23,9 +23,13 @@ export default function PaymentRecordCard({ payment }: { payment: AudiencePaymen
             {payment.eventTitle}
           </h2>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-400">
-            <UserRound className="h-4 w-4 text-primary" />
-            <span>{payment.organizerName}</span>
-            <span aria-hidden="true" className="text-zinc-600">·</span>
+            {payment.organizerName && (
+              <>
+                <UserRound className="h-4 w-4 text-primary" />
+                <span>{payment.organizerName}</span>
+                <span aria-hidden="true" className="text-zinc-600">·</span>
+              </>
+            )}
             <span>{paymentTypeLabel(payment.paymentType)}</span>
           </p>
 
@@ -63,6 +67,9 @@ export function PaymentActions({ payment }: { payment: AudiencePayment }) {
   const [isOpen, setIsOpen] = useState(false);
   const locale = useLocale();
   const eventHref = payment.publicEventUrl ? `/${locale}${payment.publicEventUrl}` : "";
+  const canViewEvent = Boolean(eventHref) && payment.paymentType !== "refund";
+
+  if (!canViewEvent && payment.paymentStatus !== "failed") return null;
 
   return (
     <div className="relative inline-block text-left xl:min-w-[180px]">
@@ -82,26 +89,13 @@ export function PaymentActions({ payment }: { payment: AudiencePayment }) {
               <LifeBuoy className="h-4 w-4" />Contact Support
             </Link>
           ) : (
-            <>
-              {payment.receiptUrl && (
-                <Link
-                  href={payment.receiptUrl}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
-                  onClick={() => setIsOpen(false)}
-                >
-                  <Download className="h-4 w-4" />Download Receipt
-                </Link>
-              )}
-              {eventHref && payment.paymentType !== "refund" && (
-                <Link
-                  href={eventHref}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
-                  onClick={() => setIsOpen(false)}
-                >
-                  <ExternalLink className="h-4 w-4" />View Event
-                </Link>
-              )}
-            </>
+            <Link
+              href={eventHref}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
+              onClick={() => setIsOpen(false)}
+            >
+              <ExternalLink className="h-4 w-4" />View Event
+            </Link>
           )}
         </div>
       )}
