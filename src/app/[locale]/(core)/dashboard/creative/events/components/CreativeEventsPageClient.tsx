@@ -6,7 +6,8 @@ import { useLocale } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Plus } from "lucide-react";
 import { EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
-import { getAllMyEvents } from "@/services/events";
+import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
+import { getAllMyEvents, type Event as CreativeEvent } from "@/services/events";
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 import EventCard from "./EventCard";
 import StreamCredentialsModal from "./StreamCredentialsModal";
@@ -19,11 +20,13 @@ export default function CreativeEventsPageClient() {
   const [activeFilter, setActiveFilter] = useState<EventFilter>("all");
   const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["creative-events"],
+    // Overview caches a different response shape under its own key.
+    queryKey: ["creative-event-list"],
     queryFn: getAllMyEvents,
   });
 
-  const events = useMemo(() => (data ?? []).map(toDashboardEvent), [data]);
+  const rawEvents: CreativeEvent[] = Array.isArray(data) ? data : [];
+  const events = useMemo(() => rawEvents.map(toDashboardEvent), [rawEvents]);
   const tabs = useMemo(
     () => [
       { label: "All", value: "all", count: events.length },
@@ -67,12 +70,7 @@ export default function CreativeEventsPageClient() {
         {isLoading ? (
           <p className="py-5 text-sm text-zinc-400">Loading your events…</p>
         ) : error ? (
-          <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">
-            Could not load your events.{" "}
-            <button type="button" className="font-bold underline" onClick={() => refetch()}>
-              Try again
-            </button>
-          </div>
+          <ApiErrorState error={error} resource="your events" onRetry={() => void refetch()} retrying={isLoading} />
         ) : filteredEvents.length > 0 ? (
           filteredEvents.map((event) => (
             <EventCard

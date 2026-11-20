@@ -17,6 +17,7 @@ import {
   updateProfile,
   type UpdateProfileDto,
 } from "@/services/profile";
+import { ApiErrorState, getApiFailure } from "@/components/dashboard/ApiErrorState";
 
 type SettingsForm = {
   officialName: string;
@@ -154,7 +155,7 @@ export default function AccountSettingsPageClient() {
       await queryClient.invalidateQueries({ queryKey: ["currentUserProfile"] });
       toast.success("Settings saved");
     },
-    onError: (saveError) => toast.error(getErrorMessage(saveError)),
+    onError: (saveError) => toast.error(getApiFailure(saveError, "your settings").message),
   });
 
   const updateForm = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) => {
@@ -200,12 +201,13 @@ export default function AccountSettingsPageClient() {
 
   if (error || !profile) {
     const status = isAxiosError(error) ? error.response?.status : undefined;
+    const isMissingProfile = status === 404 && /profile.*(not found|does not exist)|no profile/i.test(getErrorMessage(error));
     const errorAction =
       status === 401 ? (
         <Link href={`/${locale}/login`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white">
           Sign in
         </Link>
-      ) : status === 404 ? (
+      ) : isMissingProfile ? (
         <Link href={`/${locale}/complete-profile`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white">
           Complete profile
         </Link>
@@ -222,14 +224,7 @@ export default function AccountSettingsPageClient() {
     return (
       <section className="space-y-5">
         <PageHeader eyebrow="Account" title="Settings" description="Manage your profile and account preferences." />
-        <SettingsError
-          message={
-            status === 404
-              ? "Create your Murika profile first, then you can edit its details here."
-              : getErrorMessage(error)
-          }
-          action={errorAction}
-        />
+        {isMissingProfile ? <SettingsError message="Create your Murika profile first, then you can edit its details here." action={errorAction} /> : status === 401 ? <SettingsError message="Your sign-in has expired. Sign in again to manage your settings." action={errorAction} /> : <ApiErrorState error={error} resource="your account settings" onRetry={() => void refetch()} retrying={isLoading} />}
       </section>
     );
   }

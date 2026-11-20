@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState } from "@/components/dashboard";
+import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getAllCreativeAttendees, getAllEventAttendance } from "@/services/creative-dashboard";
 import type { EventAttendee, EventAttendeeSummary } from "@/lib/dashboard/mock-attendees";
 import AttendeeDetailsDrawer from "./AttendeeDetailsDrawer";
@@ -50,13 +51,18 @@ export default function EventAttendeesPageClient({ eventId }: Props) {
   const [pageSize, setPageSize] = useState(10);
   const [detailsAttendee, setDetailsAttendee] = useState<EventAttendee | null>(null);
   const query = useQuery({ queryKey: ["creative-attendees", eventId], queryFn: async () => {
-    const [attendance, paidAudience] = await Promise.all([getAllEventAttendance(eventId), getAllCreativeAttendees(eventId)]);
-    return { attendance, paidAudience };
+    const [attendanceResult, audienceResult] = await Promise.allSettled([getAllEventAttendance(eventId), getAllCreativeAttendees(eventId)]);
+    if (attendanceResult.status === "rejected" && audienceResult.status === "rejected") throw attendanceResult.reason;
+    return {
+      attendance: attendanceResult.status === "fulfilled" ? attendanceResult.value : null,
+      paidAudience: audienceResult.status === "fulfilled" ? audienceResult.value : null,
+      partialError: attendanceResult.status === "rejected" ? attendanceResult.reason : audienceResult.status === "rejected" ? audienceResult.reason : null,
+    };
   } });
 
   const rows = useMemo<EventAttendee[]>(() => {
     const merged = new Map<string, EventAttendee>();
-    for (const item of query.data?.attendance.data || []) {
+    for (const item of query.data?.attendance?.data || []) {
       const key = item.userId || item.phone || item.id;
       merged.set(key, {
         id: item.id, eventId, name: item.name || "Audience member", email: item.email || "", phone: item.phone || "",
@@ -66,7 +72,7 @@ export default function EventAttendeesPageClient({ eventId }: Props) {
         purchasedAt: item.purchasedAt || "", checkedInAt: item.checkedInAt || null, lastWatchAt: null,
       });
     }
-    for (const item of query.data?.paidAudience.data || []) {
+    for (const item of query.data?.paidAudience?.data || []) {
       const key = item.userId || item.phone || item.id;
       const existing = merged.get(key);
       const paid: EventAttendee = {
@@ -81,7 +87,7 @@ export default function EventAttendeesPageClient({ eventId }: Props) {
   }, [eventId, query.data]);
 
   const attendance = query.data?.attendance;
-  const paidTotal = Math.max(attendance?.summary.paid || 0, query.data?.paidAudience.total || 0);
+  const paidTotal = Math.max(attendance?.summary.paid || 0, query.data?.paidAudience?.total || 0);
   const event: EventAttendeeSummary = {
     id: eventId, title: attendance?.event.title || "Livestream", type: "virtual",
     date: attendance?.event.startAt?.slice(0, 10) || "Date unavailable", status: "published",
@@ -102,11 +108,11 @@ export default function EventAttendeesPageClient({ eventId }: Props) {
   }, [activeTab, rows, filters]);
 
   if (query.isPending) return <p className="text-sm text-zinc-400">Loading event audience…</p>;
-  if (query.error) return <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">Could not load this event’s audience. <button className="underline" onClick={() => query.refetch()}>Try again</button></div>;
+  if (query.error) return <ApiErrorState error={query.error} resource="this event’s audience" onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   if (!query.data) return <EmptyState title="Audience unavailable" description="No attendee response was returned." />;
   const totalPages = Math.max(Math.ceil(filtered.length / pageSize), 1);
   const safePage = Math.min(page, totalPages);
   const updateFilters = (next: AttendeeFilters) => { setFilters(next); setPage(1); setSelectedIds([]); };
   const eventFilePart = event.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || eventId;
-  return <section className="space-y-5"><EventAttendeesHeader event={event} onExport={() => exportCsv(rows, `${eventFilePart}-audience.csv`)} /><EventAttendeesMetrics event={event} /><EventAttendeesFilters activeTab={activeTab} onTabChange={(tab) => { setActiveTab(tab); setPage(1); setSelectedIds([]); }} filters={filters} onFiltersChange={updateFilters} /><AttendeeTableSection attendees={filtered.slice((safePage - 1) * pageSize, safePage * pageSize)} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} onViewDetails={setDetailsAttendee} onExportSelected={() => exportCsv(rows.filter((item) => selectedIds.includes(item.id)), `${eventFilePart}-selected-audience.csv`)} page={safePage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /><AttendeeDetailsDrawer attendee={detailsAttendee} onClose={() => setDetailsAttendee(null)} /></section>;
+  return <section className="space-y-5">{query.data.partialError && <ApiErrorState compact error={query.data.partialError} resource="some audience details" onRetry={() => void query.refetch()} retrying={query.isFetching} />}<EventAttendeesHeader event={event} onExport={() => exportCsv(rows, `${eventFilePart}-audience.csv`)} /><EventAttendeesMetrics event={event} /><EventAttendeesFilters activeTab={activeTab} onTabChange={(tab) => { setActiveTab(tab); setPage(1); setSelectedIds([]); }} filters={filters} onFiltersChange={updateFilters} /><AttendeeTableSection attendees={filtered.slice((safePage - 1) * pageSize, safePage * pageSize)} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} onViewDetails={setDetailsAttendee} onExportSelected={() => exportCsv(rows.filter((item) => selectedIds.includes(item.id)), `${eventFilePart}-selected-audience.csv`)} page={safePage} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /><AttendeeDetailsDrawer attendee={detailsAttendee} onClose={() => setDetailsAttendee(null)} /></section>;
 }
