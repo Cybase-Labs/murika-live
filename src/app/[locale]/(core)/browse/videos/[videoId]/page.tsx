@@ -14,9 +14,10 @@ import { getAuthToken } from '@/services/auth';
 import {
   formatVodMoney,
   getOpenVodVideo,
-  getVodPlayback,
+  getVodPublicPlaybackUrl,
   getVodThumbnail,
   getVodVideo,
+  isPaidVodVideo,
   watchVodVideo,
 } from '@/services/vod';
 
@@ -52,7 +53,7 @@ function isValidUrl(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function getPlaybackUrlFromResponse(response: any) {
+function getPlaybackUrlFromResponse(response: any, allowPublicPlaybackId = true) {
   const data = response?.data ?? response;
 
   const directUrl = [
@@ -64,6 +65,8 @@ function getPlaybackUrlFromResponse(response: any) {
   ].find(isValidUrl);
 
   if (directUrl) return directUrl;
+
+  if (!allowPublicPlaybackId) return '';
 
   const publicPlaybackId =
     typeof data?.playbackIds?.public === 'string'
@@ -84,7 +87,7 @@ function getVideoAmount(video: any) {
 }
 
 function contentLooksPaid(video: any) {
-  return Boolean(video?.isPaidContent) || getVideoAmount(video) > 0;
+  return isPaidVodVideo(video);
 }
 
 function getPaymentStatus(video: any) {
@@ -225,20 +228,22 @@ export default function VodPlayerPage({ params }: Props) {
   type OpenVodVideo = Awaited<ReturnType<typeof getOpenVodVideo>>;
   type OpenVodVideoError = unknown; // Replace with actual error type if available
 
-  const shouldFetchOpenVideo = authChecked && (!isLoggedIn || videoQuery.isError);
+  const protectedPaymentRequired = videoQuery.isError && isPaymentRequiredError(videoQuery.error);
+
+  const shouldFetchOpenVideo =
+    authChecked && (!isLoggedIn || (videoQuery.isError && !protectedPaymentRequired));
 
   const openVideoQuery = useQuery<OpenVodVideo, OpenVodVideoError>({
     queryKey: ['vod-video-open', videoId],
     queryFn: () => getOpenVodVideo(videoId),
     enabled: shouldFetchOpenVideo,
+    staleTime: 60_000,
     retry: false,
   });
 
   const protectedVideo = videoQuery.data;
   const openVideo = openVideoQuery.data;
   const video = protectedVideo || openVideo;
-
-  const protectedPaymentRequired = videoQuery.isError && isPaymentRequiredError(videoQuery.error);
 
   const userHasPaid = hasPaidAccess(protectedVideo);
   const userKnownUnpaid = hasKnownUnpaidStatus(protectedVideo);
@@ -252,38 +257,44 @@ export default function VodPlayerPage({ params }: Props) {
   const shouldGoToPay =
     authChecked &&
     isLoggedIn &&
-    Boolean(video) &&
-    !userHasPaid &&
     (protectedPaymentRequired ||
-      userKnownUnpaid ||
-      contentLooksPaid(protectedVideo) ||
-      contentLooksPaid(openVideo));
+      (Boolean(video) &&
+        !userHasPaid &&
+        (userKnownUnpaid || contentLooksPaid(protectedVideo) || contentLooksPaid(openVideo))));
 
   const shouldLoginFirst =
-    authChecked && !isLoggedIn && Boolean(video) && contentLooksPaid(openVideo);
+    authChecked &&
+    !isLoggedIn &&
+    Boolean(video) &&
+    (contentLooksPaid(openVideo) || !getVodPublicPlaybackUrl(video));
 
   useEffect(() => {
-    if (!authChecked || !video) return;
+    if (!authChecked) return;
 
     if (shouldGoToPay) {
       router.replace(payHref);
     }
-  }, [authChecked, video, shouldLoginFirst, shouldGoToPay, router, payHref]);
+  }, [authChecked, shouldGoToPay, router, payHref]);
 
   const loadPlayback = async () => {
     setHasPlaybackError(false);
     setLoadingPlayback(true);
 
+    const isPaidVideo = contentLooksPaid(video);
+    const allowPublicPlaybackId = !isPaidVideo;
+    const directPublicUrl = allowPublicPlaybackId ? getVodPublicPlaybackUrl(video) : '';
+
+    if (directPublicUrl) {
+      setPlaybackUrl(directPublicUrl);
+      setLoadingPlayback(false);
+      return;
+    }
+
     try {
-      let watchUrl = '';
-
-      try {
-        watchUrl = getPlaybackUrlFromResponse(await watchVodVideo(videoId));
-      } catch (error) {
-        console.error('watch playback failed:', error);
-      }
-
-      const resolvedUrl = watchUrl || getPlaybackUrlFromResponse(await getVodPlayback(videoId));
+      const resolvedUrl = getPlaybackUrlFromResponse(
+        await watchVodVideo(videoId),
+        allowPublicPlaybackId
+      );
 
       if (!resolvedUrl) {
         throw new Error('No playback URL returned.');
@@ -291,7 +302,7 @@ export default function VodPlayerPage({ params }: Props) {
 
       setPlaybackUrl(resolvedUrl);
     } catch (error) {
-      console.error('fallback playback failed:', error);
+      console.error('playback failed:', error);
       setHasPlaybackError(true);
     } finally {
       setLoadingPlayback(false);

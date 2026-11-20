@@ -38,7 +38,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { listVodVideos } from '@/services/vod';
+import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 
 type Props = {
@@ -341,7 +341,7 @@ function mapVodToCard(source: any): VodCard {
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
     viewCount: extractViewCount(source),
     playbackId,
-    isFree: source?.isFree ?? source?.is_free ?? true,
+    isFree: !isPaidVodVideo(source),
     quality: source?.quality || source?.resolution || 'HD',
   };
 }
@@ -372,7 +372,7 @@ function getVideoPoster(item: VodCard) {
 }
 
 function getVideoPreviewUrl(item: VodCard) {
-  if (!item.playbackId) return '';
+  if (item.isFree === false || !item.playbackId) return '';
   return `https://stream.mux.com/${item.playbackId}.m3u8`;
 }
 
@@ -1574,7 +1574,7 @@ function VodRailCard({ item, locale }: { item: VodCard; locale: string }) {
 
                 <h3
                   className="mt-4 line-clamp-1 font-black uppercase text-primary"
-                  style={{ fontFamily: 'Glancyr, Impact, sans-serif', fontSize:'20px' }}
+                  style={{ fontFamily: 'Glancyr, Impact, sans-serif', fontSize: '20px' }}
                 >
                   {item.title}
                 </h3>
@@ -1803,9 +1803,7 @@ export default function VideosOnDemandSection({
         renderSkeletons()
       ) : isError ? (
         <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-3xl shrink-0 rounded-2xl border border-primary/20 bg-primary/[0.08] p-5">
-          <p className="text-base font-semibold text-white">
-            Videos are unavailable
-          </p>
+          <p className="text-base font-semibold text-white">Videos are unavailable</p>
 
           <p className="mt-1.5 text-sm text-white/65">
             We could not refresh videos on demand right now.

@@ -9,7 +9,7 @@ import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
-import { listVodVideos } from '@/services/vod';
+import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import BrowseSeeAllCard, { BrowseSeeAllCardItem } from '../../BrowseSeeAllCard';
 import LiveSoonEventCard from '../../LiveSoonEventCard';
@@ -467,7 +467,8 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
     event?.title || ls?.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Upcoming Stream';
-  const scheduledAt = event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
+  const scheduledAt =
+    event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
 
   return {
     id: String(ls?.id || ls?.muxLiveStreamId || event?.id || title),
@@ -572,10 +573,7 @@ function mapReplayToCard(source: any): BrowseSeeAllCardItem {
     recordingId,
     muxAssetId: source?.muxAssetId || source?.mux_asset_id,
     streamRouteId:
-      source?.liveStreamId ||
-      source?.live_stream_id ||
-      source?.streamId ||
-      source?.stream_id,
+      source?.liveStreamId || source?.live_stream_id || source?.streamId || source?.stream_id,
     title,
     artist: getArtistName(source),
     ownerImage: getOrganiserProfileImage(source),
@@ -655,6 +653,7 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
     viewCount: extractViewCount(source),
     playbackId,
+    isFree: !isPaidVodVideo(source),
     type: 'vod',
   };
 }
@@ -879,12 +878,12 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   useEffect(() => {
     const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
     updateAuthState();
-    window.addEventListener("auth:changed", updateAuthState);
-    window.addEventListener("murika:auth-changed", updateAuthState);
+    window.addEventListener('auth:changed', updateAuthState);
+    window.addEventListener('murika:auth-changed', updateAuthState);
 
     return () => {
-      window.removeEventListener("auth:changed", updateAuthState);
-      window.removeEventListener("murika:auth-changed", updateAuthState);
+      window.removeEventListener('auth:changed', updateAuthState);
+      window.removeEventListener('murika:auth-changed', updateAuthState);
     };
   }, []);
 
@@ -965,9 +964,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     },
     getNextPageParam: (lastPage, allPages) =>
       resolveNextPageParam(lastPage, allPages, allPages.length),
-    enabled:
-      hasAuthToken ||
-      !["live", "upcoming", "recent-live", "replays"].includes(sectionKey),
+    enabled: hasAuthToken || !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: retryBrowseQuery,
@@ -1086,9 +1083,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const heroDateLabel = formatHeroDate(displayHeroItem?.date);
   const heroActionHref = getHeroActionHref(locale, displayHeroItem);
   const heroCreatorHref =
-    isVodSection && displayHeroItem
-      ? getCreatorVideosHref(locale, displayHeroItem.creatorKey)
-      : '';
+    isVodSection && displayHeroItem ? getCreatorVideosHref(locale, displayHeroItem.creatorKey) : '';
   const heroDescription =
     displayHeroItem?.description ||
     (isVodSection ? 'Stream this video anytime on Murika.' : config.description);

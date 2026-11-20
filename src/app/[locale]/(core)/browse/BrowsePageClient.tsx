@@ -50,7 +50,7 @@ import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
-import { listVodVideos } from '@/services/vod';
+import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import BrowseCartOverlay from '@/components/BrowseCartOverlay';
 import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
@@ -828,6 +828,10 @@ function getShowPreviewUrl(item: ShowCard) {
     return '';
   }
 
+  if (item.playbackKind === 'vod' && item.isFree === false) {
+    return '';
+  }
+
   if (item.playbackId) {
     return `https://stream.mux.com/${item.playbackId}.m3u8`;
   }
@@ -836,7 +840,7 @@ function getShowPreviewUrl(item: ShowCard) {
 }
 
 function getHeroBackgroundVideoUrl(item: ShowCard) {
-  if (item.playbackKind !== 'vod' || !item.playbackId) return '';
+  if (item.playbackKind !== 'vod' || item.isFree === false || !item.playbackId) return '';
 
   return `https://stream.mux.com/${item.playbackId}.m3u8`;
 }
@@ -2515,9 +2519,7 @@ function RailUnavailableState({
         </div>
 
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-semibold text-white md:text-lg">
-            {title}
-          </h3>
+          <h3 className="text-base font-semibold text-white md:text-lg">{title}</h3>
           <p className="mt-1.5 max-w-2xl text-sm leading-5 text-white/65">{message}</p>
         </div>
 
@@ -3029,7 +3031,7 @@ function mapVodToShowCard(source: any): ShowCard {
     image: getVodImageFromSource(source),
     badge: 'Video on Demand',
     isLive: false,
-    isFree: source?.isFree ?? source?.is_free ?? true,
+    isFree: !isPaidVodVideo(source),
     playbackId,
     viewCount: getViewCount(source),
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
@@ -3144,12 +3146,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   useEffect(() => {
     const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
     updateAuthState();
-    window.addEventListener("auth:changed", updateAuthState);
-    window.addEventListener("murika:auth-changed", updateAuthState);
+    window.addEventListener('auth:changed', updateAuthState);
+    window.addEventListener('murika:auth-changed', updateAuthState);
 
     return () => {
-      window.removeEventListener("auth:changed", updateAuthState);
-      window.removeEventListener("murika:auth-changed", updateAuthState);
+      window.removeEventListener('auth:changed', updateAuthState);
+      window.removeEventListener('murika:auth-changed', updateAuthState);
     };
   }, []);
 
@@ -3802,8 +3804,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     : heroIsVod
       ? safeT('watchNow', 'Watch Now')
       : heroCtaItem?.isFree
-      ? safeT('watchNow', 'Watch Now')
-      : safeT('getTicket', 'Get Ticket');
+        ? safeT('watchNow', 'Watch Now')
+        : safeT('getTicket', 'Get Ticket');
   const heroCtaHref = isFallbackHero ? `/${locale}/events` : getShowHref(locale, heroCtaItem);
   const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
   const heroIsUpcoming =

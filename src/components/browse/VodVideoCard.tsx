@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { createPortal } from "react-dom";
-import { useRouter } from "next/navigation";
+import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import {
   Bookmark,
   Check,
@@ -18,7 +18,7 @@ import {
   Share2,
   ThumbsUp,
   X,
-} from "lucide-react";
+} from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -26,8 +26,8 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-} from "react";
-import { getVodThumbnail, type VodVideo } from "@/services/vod";
+} from 'react';
+import { getVodThumbnail, isPaidVodVideo, type VodVideo } from '@/services/vod';
 
 type Props = {
   video: VodVideo;
@@ -44,14 +44,14 @@ type HoverPosition = {
 
 const HOVER_WIDTH = 350;
 const HOVER_IMAGE_HEIGHT = 205;
-const RAIL_ARROW_HOVER_EVENT = "murika:rail-arrow-hover";
+const RAIL_ARROW_HOVER_EVENT = 'murika:rail-arrow-hover';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(value, max));
 }
 
 function normalizeId(video: any) {
-  return String(video?.id || video?.videoId || video?.muxAssetId || "");
+  return String(video?.id || video?.videoId || video?.muxAssetId || '');
 }
 
 function getVideoHref(locale: string, video: any) {
@@ -60,7 +60,7 @@ function getVideoHref(locale: string, video: any) {
 }
 
 function getVideoTitle(video: any) {
-  return video?.title || "Untitled video";
+  return video?.title || 'Untitled video';
 }
 
 function getVideoArtist(video: any) {
@@ -70,12 +70,12 @@ function getVideoArtist(video: any) {
     video?.creatorName ||
     video?.owner?.creative_names ||
     video?.owner?.name ||
-    "Murika Creator"
+    'Murika Creator'
   );
 }
 
 function getPlaybackId(video: any) {
-  if (!video) return "";
+  if (!video) return '';
 
   if (video.publicPlaybackId) return video.publicPlaybackId;
   if (video.playbackId) return video.playbackId;
@@ -87,11 +87,9 @@ function getPlaybackId(video: any) {
       ? video.playback_ids
       : [];
 
-  const publicPlayback = playbackIds.find(
-    (item: any) => item?.policy === "public",
-  );
+  const publicPlayback = playbackIds.find((item: any) => item?.policy === 'public');
 
-  return publicPlayback?.id || playbackIds?.[0]?.id || "";
+  return publicPlayback?.id || playbackIds?.[0]?.id || '';
 }
 
 function getPoster(video: any) {
@@ -109,14 +107,16 @@ function getPoster(video: any) {
     video?.gallery?.[0]?.imageUrl ||
     (playbackId
       ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
-      : "/images/hero-image.png")
+      : '/images/hero-image.png')
   );
 }
 
 function getPreviewUrl(video: any) {
+  if (isPaidVodVideo(video)) return '';
+
   const playbackId = getPlaybackId(video);
 
-  if (!playbackId) return "";
+  if (!playbackId) return '';
 
   return `https://stream.mux.com/${playbackId}.m3u8`;
 }
@@ -124,10 +124,10 @@ function getPreviewUrl(video: any) {
 function formatCompactNumber(value?: number) {
   const num = Number(value || 0);
 
-  if (!Number.isFinite(num) || num <= 0) return "";
+  if (!Number.isFinite(num) || num <= 0) return '';
 
-  return new Intl.NumberFormat("en", {
-    notation: "compact",
+  return new Intl.NumberFormat('en', {
+    notation: 'compact',
     maximumFractionDigits: 1,
   }).format(num);
 }
@@ -148,13 +148,13 @@ function getViewCount(video: any) {
 }
 
 function getClientShareUrl(locale: string, video: any) {
-  if (typeof window === "undefined") return "";
+  if (typeof window === 'undefined') return '';
 
   return `${window.location.origin}${getVideoHref(locale, video)}`;
 }
 
 function saveVideoIdToList(storageKey: string, videoId: string) {
-  if (typeof window === "undefined") return;
+  if (typeof window === 'undefined') return;
 
   try {
     const raw = window.localStorage.getItem(storageKey);
@@ -175,9 +175,7 @@ function useHoverPreview() {
 
   const [mounted, setMounted] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [hoverPosition, setHoverPosition] = useState<HoverPosition | null>(
-    null,
-  );
+  const [hoverPosition, setHoverPosition] = useState<HoverPosition | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -230,18 +228,15 @@ function useHoverPreview() {
   const openPreview = () => {
     clearCloseTimer();
 
-    if (
-      typeof window !== "undefined" &&
-      (window as any).__murikaRailInteracting
-    ) {
+    if (typeof window !== 'undefined' && (window as any).__murikaRailInteracting) {
       closePreviewNow();
       return;
     }
 
     window.dispatchEvent(
-      new CustomEvent("murika:card-preview-open", {
+      new CustomEvent('murika:card-preview-open', {
         detail: { id: previewId },
-      }),
+      })
     );
 
     updateHoverPosition();
@@ -265,16 +260,10 @@ function useHoverPreview() {
       }
     };
 
-    window.addEventListener(
-      "murika:card-preview-open",
-      closeOtherPreview as EventListener,
-    );
+    window.addEventListener('murika:card-preview-open', closeOtherPreview as EventListener);
 
     return () => {
-      window.removeEventListener(
-        "murika:card-preview-open",
-        closeOtherPreview as EventListener,
-      );
+      window.removeEventListener('murika:card-preview-open', closeOtherPreview as EventListener);
     };
   }, [previewId]);
 
@@ -287,15 +276,12 @@ function useHoverPreview() {
       }
     };
 
-    window.addEventListener(
-      "murika:rail-interacting",
-      closeDuringRailInteraction as EventListener,
-    );
+    window.addEventListener('murika:rail-interacting', closeDuringRailInteraction as EventListener);
 
     return () => {
       window.removeEventListener(
-        "murika:rail-interacting",
-        closeDuringRailInteraction as EventListener,
+        'murika:rail-interacting',
+        closeDuringRailInteraction as EventListener
       );
     };
   }, []);
@@ -305,12 +291,12 @@ function useHoverPreview() {
 
     const handleScrollOrResize = () => updateHoverPosition();
 
-    window.addEventListener("scroll", handleScrollOrResize, true);
-    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
 
     return () => {
-      window.removeEventListener("scroll", handleScrollOrResize, true);
-      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
     };
   }, [isPreviewOpen]);
 
@@ -326,13 +312,7 @@ function useHoverPreview() {
   };
 }
 
-function PreviewVideo({
-  previewUrl,
-  poster,
-}: {
-  previewUrl: string;
-  poster: string;
-}) {
+function PreviewVideo({ previewUrl, poster }: { previewUrl: string; poster: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -350,13 +330,13 @@ function PreviewVideo({
         videoEl.muted = true;
         videoEl.loop = true;
         videoEl.playsInline = true;
-        videoEl.preload = "metadata";
+        videoEl.preload = 'metadata';
 
-        if (previewUrl.includes(".m3u8")) {
-          if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+        if (previewUrl.includes('.m3u8')) {
+          if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
             videoEl.src = previewUrl;
           } else {
-            const Hls = (await import("hls.js")).default;
+            const Hls = (await import('hls.js')).default;
 
             if (!active) return;
 
@@ -377,7 +357,7 @@ function PreviewVideo({
           videoEl.src = previewUrl;
         }
 
-        await videoEl.play().catch(() => { });
+        await videoEl.play().catch(() => {});
       } catch {
         // Keep poster fallback.
       }
@@ -390,13 +370,13 @@ function PreviewVideo({
 
       try {
         hlsInstance?.destroy();
-      } catch { }
+      } catch {}
 
       try {
         videoEl.pause();
-        videoEl.removeAttribute("src");
+        videoEl.removeAttribute('src');
         videoEl.load();
-      } catch { }
+      } catch {}
     };
   }, [previewUrl]);
 
@@ -433,12 +413,12 @@ function ShareDialog({
     if (!isOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === 'Escape') onClose();
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
 
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   useEffect(() => {
@@ -462,53 +442,46 @@ function ShareDialog({
 
   const shareOptions = [
     {
-      label: "Embed",
+      label: 'Embed',
       icon: Code2,
-      className: "bg-white text-[#242424]",
+      className: 'bg-white text-[#242424]',
       onClick: copyLink,
     },
     {
-      label: "X",
-      textIcon: "X",
-      className: "bg-black text-white",
+      label: 'X',
+      textIcon: 'X',
+      className: 'bg-black text-white',
       onClick: () =>
         window.open(
           `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`,
-          "_blank",
+          '_blank'
         ),
     },
     {
-      label: "WhatsApp",
-      textIcon: "☎",
-      className: "bg-[#25D366] text-white",
-      onClick: () =>
-        window.open(
-          `https://wa.me/?text=${encodedTitle}%20${encodedUrl}`,
-          "_blank",
-        ),
+      label: 'WhatsApp',
+      textIcon: '☎',
+      className: 'bg-[#25D366] text-white',
+      onClick: () => window.open(`https://wa.me/?text=${encodedTitle}%20${encodedUrl}`, '_blank'),
     },
     {
-      label: "Messages",
+      label: 'Messages',
       icon: MessageCircle,
-      className: "bg-white text-[#315bea]",
+      className: 'bg-white text-[#315bea]',
       onClick: () => {
         window.location.href = `sms:?&body=${encodedTitle}%20${encodedUrl}`;
       },
     },
     {
-      label: "Facebook",
-      textIcon: "f",
-      className: "bg-[#31569a] text-white",
+      label: 'Facebook',
+      textIcon: 'f',
+      className: 'bg-[#31569a] text-white',
       onClick: () =>
-        window.open(
-          `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
-          "_blank",
-        ),
+        window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, '_blank'),
     },
     {
-      label: "Email",
+      label: 'Email',
       icon: Mail,
-      className: "bg-white text-[#242424]",
+      className: 'bg-white text-[#242424]',
       onClick: () => {
         window.location.href = `mailto:?subject=${encodedTitle}&body=${encodedUrl}`;
       },
@@ -518,14 +491,14 @@ function ShareDialog({
   return createPortal(
     <div
       className="fixed inset-0 z-[100001] flex items-center justify-center bg-black/70 px-4"
-      onClick={(event) => {
+      onClick={event => {
         event.stopPropagation();
         onClose();
       }}
     >
       <div
         className="w-full max-w-[470px] rounded-xl bg-[#222] p-6 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
-        onClick={(event) => event.stopPropagation()}
+        onClick={event => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-4">
           <p className="text-base font-medium text-white">Share</p>
@@ -541,38 +514,34 @@ function ShareDialog({
         </div>
 
         <div className="mt-4 flex gap-5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {shareOptions.map(
-            ({ label, icon: Icon, textIcon, className, onClick }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onClick();
-                }}
-                className="flex w-16 shrink-0 flex-col items-center gap-2 text-center text-xs text-white/90"
+          {shareOptions.map(({ label, icon: Icon, textIcon, className, onClick }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={event => {
+                event.preventDefault();
+                event.stopPropagation();
+                onClick();
+              }}
+              className="flex w-16 shrink-0 flex-col items-center gap-2 text-center text-xs text-white/90"
+            >
+              <span
+                className={`flex h-14 w-14 items-center justify-center rounded-full text-2xl font-black ${className}`}
               >
-                <span
-                  className={`flex h-14 w-14 items-center justify-center rounded-full text-2xl font-black ${className}`}
-                >
-                  {Icon ? <Icon className="h-7 w-7" /> : textIcon}
-                </span>
+                {Icon ? <Icon className="h-7 w-7" /> : textIcon}
+              </span>
 
-                <span className="w-16 truncate">{label}</span>
-              </button>
-            ),
-          )}
+              <span className="w-16 truncate">{label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="mt-7 flex h-12 items-center rounded-xl border border-white/20 bg-[#111] pl-4">
-          <p className="min-w-0 flex-1 truncate text-sm text-white">
-            {shareUrl}
-          </p>
+          <p className="min-w-0 flex-1 truncate text-sm text-white">{shareUrl}</p>
 
           <button
             type="button"
-            onClick={(event) => {
+            onClick={event => {
               event.preventDefault();
               event.stopPropagation();
               void copyLink();
@@ -580,22 +549,16 @@ function ShareDialog({
             className="mr-2 inline-flex h-9 items-center gap-2 rounded-full border border-white/20 px-4 text-sm font-bold text-white transition hover:bg-white/10"
           >
             <Copy className="h-4 w-4" />
-            {copied ? "Copied" : "Copy"}
+            {copied ? 'Copied' : 'Copy'}
           </button>
         </div>
       </div>
     </div>,
-    document.body,
+    document.body
   );
 }
 
-function CardOverflowMenu({
-  video,
-  locale,
-}: {
-  video: any;
-  locale: string;
-}) {
+function CardOverflowMenu({ video, locale }: { video: any; locale: string }) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -620,7 +583,7 @@ function CardOverflowMenu({
       const viewportPadding = 12;
       const left = Math.min(
         window.innerWidth - menuWidth - viewportPadding,
-        Math.max(viewportPadding, rect.right - menuWidth),
+        Math.max(viewportPadding, rect.right - menuWidth)
       );
 
       setMenuPosition({
@@ -632,24 +595,21 @@ function CardOverflowMenu({
     const handlePointerDown = (event: globalThis.MouseEvent) => {
       const target = event.target as Node;
 
-      if (
-        !menuRef.current?.contains(target) &&
-        !buttonRef.current?.contains(target)
-      ) {
+      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) {
         setIsOpen(false);
       }
     };
 
     updateMenuPosition();
 
-    document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("resize", updateMenuPosition);
-    window.addEventListener("scroll", updateMenuPosition, true);
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
 
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("resize", updateMenuPosition);
-      window.removeEventListener("scroll", updateMenuPosition, true);
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
     };
   }, [isOpen]);
 
@@ -657,42 +617,41 @@ function CardOverflowMenu({
 
   const menuItems = [
     {
-      label: "Add to Queue",
+      label: 'Add to Queue',
       icon: ListPlus,
-      onClick: () => saveVideoIdToList("murikaQueuedVodVideos", videoId),
+      onClick: () => saveVideoIdToList('murikaQueuedVodVideos', videoId),
     },
     {
-      label: "Save to Watch later",
+      label: 'Save to Watch later',
       icon: Bookmark,
-      onClick: () => saveVideoIdToList("murikaWatchLaterVodVideos", videoId),
+      onClick: () => saveVideoIdToList('murikaWatchLaterVodVideos', videoId),
     },
     {
-      label: "Share",
+      label: 'Share',
       icon: Share2,
       onClick: () => setIsShareOpen(true),
     },
     {
-      label: "Report",
+      label: 'Report',
       icon: Flag,
-      onClick: () => saveVideoIdToList("murikaReportedVodVideos", videoId),
+      onClick: () => saveVideoIdToList('murikaReportedVodVideos', videoId),
     },
   ];
 
-  const handleMenuAction =
-    (action: () => void) => (event: ReactMouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      action();
-      setIsOpen(false);
-    };
+  const handleMenuAction = (action: () => void) => (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    action();
+    setIsOpen(false);
+  };
 
   return (
     <div
       className="relative z-[80] shrink-0"
       data-ignore-card-click="true"
-      onPointerDown={(event) => event.stopPropagation()}
-      onMouseDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
+      onPointerDown={event => event.stopPropagation()}
+      onMouseDown={event => event.stopPropagation()}
+      onClick={event => {
         event.preventDefault();
         event.stopPropagation();
       }}
@@ -702,10 +661,10 @@ function CardOverflowMenu({
         type="button"
         aria-label="More actions"
         aria-expanded={isOpen}
-        onClick={(event) => {
+        onClick={event => {
           event.preventDefault();
           event.stopPropagation();
-          setIsOpen((current) => !current);
+          setIsOpen(current => !current);
         }}
         className="relative z-[90] flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white"
       >
@@ -714,35 +673,35 @@ function CardOverflowMenu({
 
       {isOpen && mounted
         ? createPortal(
-          <div
-            ref={menuRef}
-            className="fixed z-[100000] w-56 overflow-hidden rounded-xl bg-[#242424] py-2 text-sm font-semibold text-white shadow-[0_18px_42px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
-            style={{
-              top: menuPosition.top,
-              left: menuPosition.left,
-            }}
-            data-ignore-card-click="true"
-            onPointerDown={(event) => event.stopPropagation()}
-            onMouseDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-          >
-            {menuItems.map(({ label, icon: Icon, onClick }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={handleMenuAction(onClick)}
-                className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/10"
-              >
-                <Icon className="h-5 w-5 text-white/85" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )
+            <div
+              ref={menuRef}
+              className="fixed z-[100000] w-56 overflow-hidden rounded-xl bg-[#242424] py-2 text-sm font-semibold text-white shadow-[0_18px_42px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
+              style={{
+                top: menuPosition.top,
+                left: menuPosition.left,
+              }}
+              data-ignore-card-click="true"
+              onPointerDown={event => event.stopPropagation()}
+              onMouseDown={event => event.stopPropagation()}
+              onClick={event => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              {menuItems.map(({ label, icon: Icon, onClick }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={handleMenuAction(onClick)}
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-white/10"
+                >
+                  <Icon className="h-5 w-5 text-white/85" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>,
+            document.body
+          )
         : null}
 
       {mounted && (
@@ -757,12 +716,7 @@ function CardOverflowMenu({
   );
 }
 
-export default function VodVideoCard({
-  video,
-  locale,
-  isSaved = false,
-  onToggleSave,
-}: Props) {
+export default function VodVideoCard({ video, locale, isSaved = false, onToggleSave }: Props) {
   const router = useRouter();
 
   const href = getVideoHref(locale, video);
@@ -770,11 +724,9 @@ export default function VodVideoCard({
   const previewUrl = getPreviewUrl(video);
   const title = getVideoTitle(video);
   const artist = getVideoArtist(video);
-  const description = (video as any)?.description || "";
+  const description = (video as any)?.description || '';
   const viewCount = getViewCount(video);
-  const isPaid =
-    Boolean((video as any)?.isPaidContent) ||
-    Number((video as any)?.amount || 0) > 0;
+  const isPaid = Boolean((video as any)?.isPaidContent) || Number((video as any)?.amount || 0) > 0;
 
   const {
     mediaRef,
@@ -792,7 +744,7 @@ export default function VodVideoCard({
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("murikaLikedVodVideos");
+      const raw = localStorage.getItem('murikaLikedVodVideos');
       const parsed = raw ? JSON.parse(raw) : [];
       setIsLiked(Array.isArray(parsed) && parsed.includes(normalizeId(video)));
     } catch {
@@ -804,9 +756,7 @@ export default function VodVideoCard({
     const element = target as HTMLElement | null;
 
     return Boolean(
-      element?.closest(
-        "button,a,input,textarea,select,[data-ignore-card-click='true']",
-      ),
+      element?.closest("button,a,input,textarea,select,[data-ignore-card-click='true']")
     );
   };
 
@@ -823,13 +773,9 @@ export default function VodVideoCard({
     }, 600);
   };
 
-  const handleCardMouseDown = (
-    event: ReactMouseEvent,
-    targetHref: string,
-  ) => {
+  const handleCardMouseDown = (event: ReactMouseEvent, targetHref: string) => {
     if (event.button !== 0) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (isInteractiveTarget(event.target)) return;
 
     event.preventDefault();
@@ -847,12 +793,9 @@ export default function VodVideoCard({
     navigateOnce(targetHref);
   };
 
-  const handlePreviewPointerDownCapture = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) => {
+  const handlePreviewPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (isInteractiveTarget(event.target)) return;
 
     event.preventDefault();
@@ -865,7 +808,7 @@ export default function VodVideoCard({
     const videoId = normalizeId(video);
 
     try {
-      const raw = localStorage.getItem("murikaLikedVodVideos");
+      const raw = localStorage.getItem('murikaLikedVodVideos');
       const parsed = raw ? JSON.parse(raw) : [];
       const next = new Set<string>(Array.isArray(parsed) ? parsed : []);
       const nextValue = !next.has(videoId);
@@ -873,10 +816,7 @@ export default function VodVideoCard({
       if (nextValue) next.add(videoId);
       else next.delete(videoId);
 
-      localStorage.setItem(
-        "murikaLikedVodVideos",
-        JSON.stringify(Array.from(next)),
-      );
+      localStorage.setItem('murikaLikedVodVideos', JSON.stringify(Array.from(next)));
       setIsLiked(nextValue);
     } catch {
       setIsLiked(true);
@@ -893,10 +833,10 @@ export default function VodVideoCard({
           className="murika-rail-card-media group/media relative h-[190px] cursor-pointer origin-top overflow-hidden rounded-xl border border-white/10 bg-[#111] transition-shadow duration-300 hover:z-30 hover:shadow-[0_20px_45px_rgba(0,0,0,0.75)] focus:outline-none focus:ring-2 focus:ring-primary/70 md:h-[226px]"
           onMouseEnter={openPreview}
           onMouseLeave={scheduleClosePreview}
-          onMouseDown={(event) => handleCardMouseDown(event, href)}
-          onClick={(event) => handleCardClick(event, href)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
+          onMouseDown={event => handleCardMouseDown(event, href)}
+          onClick={event => handleCardClick(event, href)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
 
             event.preventDefault();
             event.stopPropagation();
@@ -907,7 +847,6 @@ export default function VodVideoCard({
           <img src={poster} alt={title} className="h-full w-full object-cover" />
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-
 
           {isPaid ? (
             <span className="absolute right-2.5 top-2.5 rounded-full bg-primary px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
@@ -921,10 +860,10 @@ export default function VodVideoCard({
             role="button"
             tabIndex={0}
             className="min-w-0 flex-1 cursor-pointer rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/60"
-            onMouseDown={(event) => handleCardMouseDown(event, href)}
-            onClick={(event) => handleCardClick(event, href)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
+            onMouseDown={event => handleCardMouseDown(event, href)}
+            onClick={event => handleCardClick(event, href)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
 
               event.preventDefault();
               event.stopPropagation();
@@ -953,144 +892,134 @@ export default function VodVideoCard({
 
       {mounted && isPreviewOpen && hoverPosition
         ? createPortal(
-          <div
-            role="button"
-            tabIndex={0}
-            className="fixed z-[99999] cursor-pointer overflow-hidden rounded-[16px] border border-white/10 bg-[#181818] shadow-[0_24px_70px_rgba(0,0,0,0.95)] outline-none transition-transform duration-200"
-            style={{
-              top: hoverPosition.top,
-              left: hoverPosition.left,
-              width: hoverPosition.width,
-            }}
-            onMouseEnter={() => {
-              clearCloseTimer();
-              openPreview();
-            }}
-            onMouseLeave={scheduleClosePreview}
-            onPointerDownCapture={handlePreviewPointerDownCapture}
-            onMouseDown={(event) => handleCardMouseDown(event, href)}
-            onClick={(event) => handleCardClick(event, href)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
+            <div
+              role="button"
+              tabIndex={0}
+              className="fixed z-[99999] cursor-pointer overflow-hidden rounded-[16px] border border-white/10 bg-[#181818] shadow-[0_24px_70px_rgba(0,0,0,0.95)] outline-none transition-transform duration-200"
+              style={{
+                top: hoverPosition.top,
+                left: hoverPosition.left,
+                width: hoverPosition.width,
+              }}
+              onMouseEnter={() => {
+                clearCloseTimer();
+                openPreview();
+              }}
+              onMouseLeave={scheduleClosePreview}
+              onPointerDownCapture={handlePreviewPointerDownCapture}
+              onMouseDown={event => handleCardMouseDown(event, href)}
+              onClick={event => handleCardClick(event, href)}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
 
-              event.preventDefault();
-              event.stopPropagation();
+                event.preventDefault();
+                event.stopPropagation();
 
-              navigateOnce(href);
-            }}
-          >
-            <div className="relative h-[205px] bg-black">
-              {previewUrl ? (
-                <PreviewVideo previewUrl={previewUrl} poster={poster} />
-              ) : (
-                <img
-                  src={poster}
-                  alt={title}
-                  className="h-full w-full object-cover"
-                />
-              )}
+                navigateOnce(href);
+              }}
+            >
+              <div className="relative h-[205px] bg-black">
+                {previewUrl ? (
+                  <PreviewVideo previewUrl={previewUrl} poster={poster} />
+                ) : (
+                  <img src={poster} alt={title} className="h-full w-full object-cover" />
+                )}
 
-              <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-black/10 to-transparent" />
+              </div>
 
-            </div>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      data-ignore-card-click="true"
+                      onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        navigateOnce(href);
+                      }}
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
+                      aria-label="Watch video"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                    </button>
 
-            <div className="p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      data-ignore-card-click="true"
+                      onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onToggleSave?.();
+                      }}
+                      className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
+                      aria-label={isSaved ? 'Remove from saved' : 'Save'}
+                    >
+                      {isSaved ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-ignore-card-click="true"
+                      onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        toggleLiked();
+                      }}
+                      className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 transition ${
+                        isLiked
+                          ? 'border-white bg-white text-black'
+                          : 'border-white/35 bg-black/35 text-white hover:border-white hover:bg-white/10'
+                      }`}
+                      aria-label={isLiked ? 'Unlike' : 'Like'}
+                    >
+                      <ThumbsUp className="h-5 w-5" />
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     data-ignore-card-click="true"
-                    onClick={(event) => {
+                    onClick={event => {
                       event.preventDefault();
                       event.stopPropagation();
                       navigateOnce(href);
                     }}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-black transition hover:scale-110"
-                    aria-label="Watch video"
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                  </button>
-
-                  <button
-                    type="button"
-                    data-ignore-card-click="true"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      onToggleSave?.();
-                    }}
                     className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
-                    aria-label={isSaved ? "Remove from saved" : "Save"}
+                    aria-label="More details"
                   >
-                    {isSaved ? (
-                      <Check className="h-5 w-5" />
-                    ) : (
-                      <Plus className="h-5 w-5" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-ignore-card-click="true"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      toggleLiked();
-                    }}
-                    className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 transition ${isLiked
-                      ? "border-white bg-white text-black"
-                      : "border-white/35 bg-black/35 text-white hover:border-white hover:bg-white/10"
-                      }`}
-                    aria-label={isLiked ? "Unlike" : "Like"}
-                  >
-                    <ThumbsUp className="h-5 w-5" />
+                    <ChevronDown className="h-5 w-5" />
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  data-ignore-card-click="true"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    navigateOnce(href);
-                  }}
-                  className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/35 bg-black/35 text-white transition hover:border-white hover:bg-white/10"
-                  aria-label="More details"
-                >
-                  <ChevronDown className="h-5 w-5" />
-                </button>
-              </div>
+                <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-black text-white/75">
+                  <span className="rounded-md border border-white/25 px-2.5 py-1 text-xs uppercase">
+                    HD
+                  </span>
 
-              <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-black text-white/75">
-                <span className="rounded-md border border-white/25 px-2.5 py-1 text-xs uppercase">
-                  HD
-                </span>
+                  <span>{isPaid ? 'Premium' : 'Free'}</span>
 
-                <span>{isPaid ? "Premium" : "Free"}</span>
+                  {viewCount ? <span>{formatCompactNumber(viewCount)} views</span> : null}
+                </div>
 
-                {viewCount ? (
-                  <span>{formatCompactNumber(viewCount)} views</span>
+                <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
+                  {title}
+                </h3>
+
+                <p className="mt-3 line-clamp-2 text-base font-medium leading-7 text-white/65">
+                  {artist}
+                </p>
+
+                {description ? (
+                  <p className="mt-4 line-clamp-2 text-sm font-semibold leading-6 text-white/80">
+                    {description}
+                  </p>
                 ) : null}
               </div>
-
-              <h3 className="mt-4 line-clamp-1 text-2xl font-black uppercase text-primary">
-                {title}
-              </h3>
-
-              <p className="mt-3 line-clamp-2 text-base font-medium leading-7 text-white/65">
-                {artist}
-              </p>
-
-              {description ? (
-                <p className="mt-4 line-clamp-2 text-sm font-semibold leading-6 text-white/80">
-                  {description}
-                </p>
-              ) : null}
-            </div>
-          </div>,
-          document.body,
-        )
+            </div>,
+            document.body
+          )
         : null}
     </>
   );
