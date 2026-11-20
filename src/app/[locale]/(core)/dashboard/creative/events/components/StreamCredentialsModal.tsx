@@ -144,7 +144,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-4 py-6">
       <button
         type="button"
         aria-label="Close stream credentials"

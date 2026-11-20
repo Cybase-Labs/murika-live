@@ -4,9 +4,7 @@ import { API_BASE_URL } from '@/config/api';
 import { useEffect } from 'react';
 
 const IREMBO_PAY_PUBLIC_KEY = process.env.NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY || '';
-const IREMBO_PAY_SCRIPT_URL =
-  process.env.NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL ||
-  'https://dashboard.sandbox.irembopay.com/assets/payment/inline.js';
+const IREMBO_PAY_SCRIPT_URL = process.env.NEXT_PUBLIC_IREMBO_PAY_SCRIPT_URL || '';
 
 type IremboPayCallback = (payload: any) => void;
 
@@ -75,7 +73,7 @@ export function getIremboPayCallbackPayload() {
   };
 }
 
-function loadIremboPayScript() {
+function loadIremboPayScript(scriptUrl: string) {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('IremboPay is only available in the browser.'));
   }
@@ -90,7 +88,7 @@ function loadIremboPayScript() {
 
   window.__iremboPayScriptPromise = new Promise((resolve, reject) => {
     const existingScript = document.querySelector<HTMLScriptElement>(
-      `script[src="${IREMBO_PAY_SCRIPT_URL}"]`
+      `script[src="${scriptUrl}"]`
     );
 
     if (existingScript) {
@@ -104,7 +102,7 @@ function loadIremboPayScript() {
     }
 
     const script = document.createElement('script');
-    script.src = IREMBO_PAY_SCRIPT_URL;
+    script.src = scriptUrl;
     script.async = true;
     script.onload = () => resolve();
     script.onerror = () => reject(new Error('Could not load IremboPay.'));
@@ -272,13 +270,12 @@ export function getIremboInvoiceNumber(payment?: any) {
 
 export function getIremboPublicKey(payment?: any) {
   return (
-    IREMBO_PAY_PUBLIC_KEY ||
     findStringValueByKey(payment, [
       'iremboPayPublicKey',
       'irembo_pay_public_key',
       'publicKey',
       'public_key',
-    ])
+    ]) || IREMBO_PAY_PUBLIC_KEY
   );
 }
 
@@ -295,8 +292,12 @@ export async function openIremboPayWidget({
     throw new Error('IremboPay public key is not configured.');
   }
 
+  if (!IREMBO_PAY_SCRIPT_URL) {
+    throw new Error('IremboPay script URL is not configured.');
+  }
+
   applyIremboPayStyleOverrides();
-  await loadIremboPayScript();
+  await loadIremboPayScript(IREMBO_PAY_SCRIPT_URL);
   applyIremboPayStyleOverrides();
 
   if (!window.IremboPay?.initiate) {

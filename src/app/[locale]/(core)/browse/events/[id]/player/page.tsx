@@ -5,6 +5,7 @@ import {
 } from 'react'
 import { useRouter } from 'next/navigation'
 import { useLocale } from 'next-intl'
+import { io } from 'socket.io-client'
 import {
     ArrowLeft, Gauge, Maximize2, Minimize2, Pause, Play,
     RotateCcw, RotateCw, Volume2, VolumeX, Radio,
@@ -18,13 +19,14 @@ import {
 import { getAuthToken } from '@/services/auth'
 import {
     getEventById, getLivestreamPlayback, getRecordedAssetWatchUrl,
-    getRecordingAsset, getStreamDetails, getStreamGoLiveConfig, getLivestreams,
+    getRecordingAsset, getStreamGoLiveConfig, getLivestreams,
     API_BASE_URL,
 } from '@/services/events'
 import { useQuery } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import Hls from 'hls.js'
 import LiveStreamCaptureProtection from '@/components/media/LiveStreamCaptureProtection'
+import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -840,7 +842,11 @@ async function fetchEventData(id: string, isReplayAssetRoute: boolean) {
         const streams = Array.isArray(res?.data) ? res.data : []
         if (!streams.length) return null
         return (
-            streams.find((s: any) => ['live', 'active'].includes(String(s?.appStatus || s?.status || '').toLowerCase())) ||
+            streams.find((s: any) =>
+                [s?.appStatus, s?.status].some((status) =>
+                    ['live', 'active'].includes(String(status || '').toLowerCase()),
+                ),
+            ) ||
             streams[0]
         )
     }
@@ -849,30 +855,29 @@ async function fetchEventData(id: string, isReplayAssetRoute: boolean) {
         try { return buildAssetEvent(await getRecordingAsset(id), id) }
         catch { return buildFallback(id, isReplayAssetRoute) }
     }
-    try {
-        const res = await getStreamDetails(id)
-        return buildStreamEvent(res?.data ?? res, id, isReplayAssetRoute)
-    } catch (streamErr: any) {
+
+    if (getAuthToken()) {
         try {
-            const event = await getEventById(id)
-            const eventAny: any = event
             const resolved = await resolveStreamFromEventId(id)
-            return {
-                ...event,
-                streamRouteId: resolved?.id || id,
-                streamId: resolved?.id || eventAny?.streamId || eventAny?.livestreamId || null,
-                livestream: resolved || eventAny?.livestream,
-                muxLiveStreamId: resolved?.muxLiveStreamId || eventAny?.muxLiveStreamId,
+            if (resolved) {
+                return buildStreamEvent(resolved, resolved.id, isReplayAssetRoute)
+            }
+        } catch (error: any) {
+            if (error?.message !== 'Authentication required to fetch livestreams') {
+                throw error
             }
         }
-        catch {
-            const is404 = streamErr?.response?.status === 404 || streamErr?.status === 404
-            if (is404) {
-                try { return buildAssetEvent(await getRecordingAsset(id), id) }
-                catch { return buildFallback(id, isReplayAssetRoute) }
-            }
-            throw streamErr
-        }
+    }
+
+    const event = await getEventById(id)
+    const eventAny: any = event
+    const embeddedStream = eventAny?.livestream || eventAny?.liveStream || null
+    return {
+        ...event,
+        streamRouteId: embeddedStream?.id || null,
+        streamId: embeddedStream?.id || eventAny?.streamId || eventAny?.livestreamId || null,
+        livestream: embeddedStream,
+        muxLiveStreamId: embeddedStream?.muxLiveStreamId || eventAny?.muxLiveStreamId || null,
     }
 }
 
@@ -886,6 +891,7 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
     const router = useRouter()
     const autoplay = query?.autoplay === '1'
     const [viewerUserId, setViewerUserId] = useState<string | null>(null)
+    const [livestreamStatus, setLivestreamStatus] = useState<LivestreamStatusUpdate | null>(null)
 
     useEffect(() => {
         const token = getAuthToken()
@@ -897,18 +903,60 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
     }, [])
 
     // Event
-    const { data: event, isLoading: isLoadingEvent, error: eventError } = useQuery({
+    const eventQuery = useQuery({
         queryKey: ['event', id, isReplayAssetRoute],
         queryFn: () => fetchEventData(id, isReplayAssetRoute),
         retry: 0,
-        staleTime: 30_000,
-        refetchInterval: (query) => {
-            const data = query.state.data as any
-            const appStatus = String(data?.livestream?.appStatus || '').toLowerCase()
-            if (!data?.isLivestream || appStatus === 'ended') return false
-            return appStatus === 'live' ? 15_000 : 8_000
-        },
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        refetchInterval: false,
     })
+    const { data: eventData, isLoading: isLoadingEvent, error: eventError } = eventQuery
+    const event = useMemo(() => {
+        if (!livestreamStatus || livestreamStatus.eventId !== id) return eventData
+
+        const currentStream = eventData?.livestream || {}
+        const streamId = livestreamStatus.streamId || currentStream.id
+
+        return {
+            ...(eventData || buildFallback(id, false)),
+            isLivestream: true,
+            streamId,
+            streamRouteId: streamId,
+            muxLiveStreamId: livestreamStatus.muxLiveStreamId || eventData?.muxLiveStreamId,
+            livestream: {
+                ...currentStream,
+                id: streamId,
+                eventId: livestreamStatus.eventId || id,
+                muxLiveStreamId: livestreamStatus.muxLiveStreamId || currentStream.muxLiveStreamId,
+                status: livestreamStatus.status,
+                appStatus: livestreamStatus.appStatus,
+                updatedAt: livestreamStatus.updatedAt,
+            },
+        }
+    }, [eventData, id, livestreamStatus])
+
+    useEffect(() => {
+        if (isReplayAssetRoute) return
+
+        const socket = io(getLivestreamSocketUrl())
+
+        const subscribe = () => {
+            socket.emit('livestream:subscribe', { eventId: id })
+        }
+        const handleStatusUpdate = (payload: LivestreamStatusUpdate) => {
+            if (payload.eventId && payload.eventId !== id) return
+            setLivestreamStatus(payload)
+        }
+
+        socket.on('connect', subscribe)
+        socket.on('livestream:status', handleStatusUpdate)
+
+        return () => {
+            socket.disconnect()
+        }
+    }, [id, isReplayAssetRoute])
 
     // Playback URL
     const streamWatchId = event?.streamRouteId || id
@@ -941,9 +989,11 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
         refetchOnReconnect: false,
         refetchInterval: (query) => {
             const appStatus = String(event?.livestream?.appStatus || '').toLowerCase()
+            const attempts = Math.max(query.state.dataUpdateCount, query.state.fetchFailureCount)
             return event?.isLivestream &&
                 appStatus === 'live' &&
-                !query.state.data?.playbackUrl
+                !query.state.data?.playbackUrl &&
+                attempts < 12
                 ? 5_000
                 : false
         },

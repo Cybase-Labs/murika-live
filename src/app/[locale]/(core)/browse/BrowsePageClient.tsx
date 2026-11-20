@@ -1,6 +1,5 @@
 'use client';
 
-import { API_BASE_URL } from '@/config/api';
 import Link from 'next/link';
 import {
   useCallback,
@@ -59,24 +58,7 @@ import LoginModal from '@/components/auth/LoginModal';
 import { useRouter } from 'next/navigation';
 import { getAuthToken } from '@/services/auth';
 import { io } from 'socket.io-client';
-
-const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  API_BASE_URL;
-
-function getLivestreamSocketUrl() {
-  const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
-
-  if (explicitUrl) {
-    return explicitUrl;
-  }
-
-  const base = RAW_API_BASE_URL.replace(/\/+$/, '')
-    .replace(/\/api\/?$/, '')
-    .replace(/\/v1\/?$/, '');
-
-  return `${base}/events-livestream`;
-}
+import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
 
 type BrowsePageClientProps = {
   locale: string;
@@ -132,6 +114,15 @@ type ProtectedNavigateHandler = (href: string) => void;
 type ProtectedActionHandler = (action: () => void) => void;
 
 const RAIL_ARROW_HOVER_EVENT = 'murika:rail-arrow-hover';
+
+function retryLivestreamQuery(failureCount: number, error: any) {
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('authentication required') || message.includes('access denied')) {
+    return false;
+  }
+
+  return failureCount < 1;
+}
 
 const HERO_VIDEO =
   'https://res.cloudinary.com/veeps/video/fetch/t_video_hero_lg_webm/https://stream.mux.com/ACHQtkyq01Ih01j3400EzU5diiaC02XbZdWIvcESnGpbEzY/high.mp4';
@@ -3237,8 +3228,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     enabled: hasAuthToken,
     staleTime: 300000,
     gcTime: 15 * 60_000,
-    retry: 1,
-    refetchInterval: 300000,
+    retry: retryLivestreamQuery,
+    refetchInterval: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3267,7 +3258,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     enabled: hasAuthToken,
     staleTime: 900000,
     gcTime: 15 * 60_000,
-    retry: 1,
+    retry: retryLivestreamQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3296,7 +3287,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     enabled: hasAuthToken,
     staleTime: 600000,
     gcTime: 15 * 60_000,
-    retry: 1,
+    retry: retryLivestreamQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3325,7 +3316,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     enabled: hasAuthToken,
     staleTime: 600000,
     gcTime: 15 * 60_000,
-    retry: 1,
+    retry: retryLivestreamQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3654,15 +3645,54 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, []);
 
   useEffect(() => {
-    const streamIds = [...mappedLivestreams, ...mappedUpcoming]
-      .map(item => item.streamRouteId)
-      .filter(Boolean) as string[];
+    const subscriptions = new Map<string, { eventId?: string; streamId: string }>();
 
-    if (streamIds.length === 0) return;
+    [...mappedLivestreams, ...mappedUpcoming].forEach(item => {
+      if (!item.streamRouteId) return;
 
-    const socket = io(getLivestreamSocketUrl(), {
-      transports: ['websocket'],
-      forceNew: true,
+      const subscription = {
+        eventId: item.eventId,
+        streamId: item.streamRouteId,
+      };
+      subscriptions.set(`${subscription.eventId || ''}:${subscription.streamId}`, subscription);
+    });
+
+    if (subscriptions.size === 0) return;
+
+    const socket = io(getLivestreamSocketUrl(), { forceNew: true });
+
+    socket.on('connect', () => {
+      subscriptions.forEach(subscription => {
+        socket.emit('livestream:subscribe', subscription);
+      });
+    });
+
+    socket.on('livestream:status', (payload: LivestreamStatusUpdate) => {
+      const queryKeys = [
+        ['livestreams', 'active', LIVE_PAGE_SIZE],
+        ['livestreams', 'ended', RECENT_LIVE_PAGE_SIZE],
+        ['upcomingEvents', 'scheduled', UPCOMING_PAGE_SIZE],
+      ];
+      const currentStream = queryKeys
+        .flatMap(queryKey => {
+          const cached = queryClient.getQueryData<any>(queryKey);
+          return cached?.pages?.flatMap((page: any) => normalizeArray(page)) || [];
+        })
+        .find(
+          (stream: any) =>
+            (payload.streamId && stream?.id === payload.streamId) ||
+            (payload.eventId && stream?.eventId === payload.eventId)
+        );
+
+      if (
+        !currentStream ||
+        (currentStream.status === payload.status && currentStream.appStatus === payload.appStatus)
+      ) {
+        return;
+      }
+
+      void queryClient.invalidateQueries({ queryKey: ['livestreams'] });
+      void queryClient.invalidateQueries({ queryKey: ['upcomingEvents'] });
     });
 
     socket.on('livestream:viewers', (payload: { streamId?: string; viewers?: number }) => {
@@ -3695,7 +3725,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     return () => {
       socket.disconnect();
     };
-  }, [mappedLivestreams, mappedUpcoming]);
+  }, [mappedLivestreams, mappedUpcoming, queryClient]);
 
   const toggleMyShow = (id: string) => {
     setMyShows(prev => {

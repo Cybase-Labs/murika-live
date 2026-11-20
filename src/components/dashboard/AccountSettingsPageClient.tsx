@@ -309,6 +309,21 @@ export default function AccountSettingsPageClient() {
                 ) : null}
               </div>
             </DataCard>
+
+            {isCreativeProfile && (
+              <div className="rounded-3xl border border-primary/20 bg-primary/[0.06] p-4">
+                <p className="text-sm font-semibold text-white">More profile tools</p>
+                <p className="mt-1 text-sm leading-5 text-zinc-400">
+                  Manage portfolio, skills, and profile images from your full profile.
+                </p>
+                <Link
+                  href={`/${locale}/profile`}
+                  className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80"
+                >
+                  <UserRound className="h-4 w-4" />Open profile
+                </Link>
+              </div>
+            )}
           </div>
 
           <div className="space-y-5">
@@ -376,20 +391,6 @@ export default function AccountSettingsPageClient() {
               </div>
             </DataCard>
 
-            {isCreativeProfile && (
-              <div className="rounded-3xl border border-primary/20 bg-primary/[0.06] p-4">
-                <p className="text-sm font-semibold text-white">More profile tools</p>
-                <p className="mt-1 text-sm leading-5 text-zinc-400">
-                  Manage portfolio, skills, and profile images from your full profile.
-                </p>
-                <Link
-                  href={`/${locale}/profile`}
-                  className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80"
-                >
-                  <UserRound className="h-4 w-4" />Open profile
-                </Link>
-              </div>
-            )}
           </div>
         </div>
 

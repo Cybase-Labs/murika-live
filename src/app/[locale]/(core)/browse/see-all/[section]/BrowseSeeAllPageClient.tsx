@@ -25,6 +25,21 @@ const PAGE_SIZE = 10;
 const FALLBACK_IMAGE = '/images/auth/122879.jpg.jpeg';
 const HERO_SLIDE_INTERVAL_MS = 14000;
 
+function retryBrowseQuery(failureCount: number, error: any) {
+  const status = error?.response?.status;
+  const message = String(error?.message || '').toLowerCase();
+  if (
+    status === 401 ||
+    status === 403 ||
+    message.includes('authentication required') ||
+    message.includes('access denied')
+  ) {
+    return false;
+  }
+
+  return failureCount < 1;
+}
+
 const SECTION_CONFIG: Record<
   SectionKey,
   {
@@ -955,7 +970,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
       !["live", "upcoming", "recent-live", "replays"].includes(sectionKey),
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    retry: 1,
+    retry: retryBrowseQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -1253,7 +1268,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             </div>
           ) : query.isError ? (
             <div className="rounded-[2rem] border border-primary/20 bg-primary/10 p-8 text-center">
-              <Sparkles className="mx-auto h-10 w-10 text-primary" />
+              {/* <Sparkles className="mx-auto h-10 w-10 text-primary" /> */}
 
               <h2 className="mt-4 text-2xl font-black uppercase text-white">Failed to load</h2>
 
@@ -1263,7 +1278,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-12 text-center">
-              <Sparkles className="mx-auto h-10 w-10 text-white/30" />
+              {/* <Sparkles className="mx-auto h-10 w-10 text-white/30" /> */}
 
               <h2 className="mt-4 text-2xl font-black uppercase text-white">Nothing here yet</h2>
 

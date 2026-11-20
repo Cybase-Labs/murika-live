@@ -6,7 +6,6 @@ import { useLocale } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCheck,
-  CheckCircle2,
   DollarSign,
   Loader2,
   Plus,
@@ -50,16 +49,6 @@ type EventTypeOption = {
 type UpdateEventPayload = Partial<CreateEventPayload> & {
   playbackPolicy?: "signed";
   playback_policy?: "signed";
-  stream_price?: number;
-  livestreamPrice?: number;
-  livestream_price?: number;
-  livestream?: {
-    streamPrice?: number;
-    stream_price?: number;
-    price?: number;
-    playbackPolicy?: "signed";
-    playback_policy?: "signed";
-  };
 };
 
 const DEFAULT_TICKET: TicketOptionForm = {
@@ -72,6 +61,20 @@ const DEFAULT_TICKET: TicketOptionForm = {
 
 function cleanText(value?: string | null) {
   return String(value || "").trim();
+}
+
+function getErrorMessage(error: any, fallback: string) {
+  const message = error?.response?.data?.message ?? error?.message;
+
+  if (Array.isArray(message)) {
+    const readableMessage = message
+      .filter((item) => typeof item === "string" && item.trim())
+      .join("; ");
+
+    return readableMessage || fallback;
+  }
+
+  return typeof message === "string" && message.trim() ? message : fallback;
 }
 
 function toIsoDateTime(value: string) {
@@ -313,7 +316,6 @@ function EditEventPage() {
   const [eventTypeSearch, setEventTypeSearch] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState("");
   const [isUploading, setIsUploading] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -425,21 +427,18 @@ function EditEventPage() {
   const updateMutation = useMutation({
     mutationFn: (payload: UpdateEventPayload) =>
       updateEvent(eventId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["event", eventId] });
-      queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["livestreams"] });
-
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["event", eventId], refetchType: "none" }),
+        queryClient.invalidateQueries({ queryKey: ["events"], refetchType: "none" }),
+        queryClient.invalidateQueries({ queryKey: ["livestreams"], refetchType: "none" }),
+        queryClient.invalidateQueries({ queryKey: ["creative-events"], refetchType: "none" }),
+      ]);
       toast.success("Event updated successfully.");
-      setIsSaved(true);
-      router.refresh();
+      router.replace(`/${locale}/dashboard/creative/events`);
     },
     onError: (error: any) => {
-      toast.error(
-        error?.response?.data?.message ||
-        error?.message ||
-        "Failed to update event.",
-      );
+      toast.error(getErrorMessage(error, "Failed to update event."));
     },
   });
 
@@ -634,9 +633,9 @@ function EditEventPage() {
         formData.format !== "IN_PERSON" ? cleanText(formData.onlineLink) : "",
       externalRegistrationLink: cleanText(formData.externalRegistrationLink),
       isLivestream: formData.isLivestream,
-      playbackPolicy: formData.isLivestream ? "signed" : undefined,
-      livestreamPlaybackPolicy: formData.isLivestream ? "signed" : undefined,
-      playback_policy: formData.isLivestream ? "signed" : undefined,
+      playbackPolicy: formData.isLivestream ? "public" : undefined,
+      livestreamPlaybackPolicy: formData.isLivestream ? "public" : undefined,
+      playback_policy: formData.isLivestream ? "public" : undefined,
       needsTechnicalSupport: formData.isLivestream
         ? formData.needsTechnicalSupport
         : false,
@@ -650,18 +649,6 @@ function EditEventPage() {
       speakers: [],
       agenda: [],
       streamPrice: formData.isLivestream ? streamPrice : undefined,
-      stream_price: formData.isLivestream ? streamPrice : undefined,
-      livestreamPrice: formData.isLivestream ? streamPrice : undefined,
-      livestream_price: formData.isLivestream ? streamPrice : undefined,
-      livestream: formData.isLivestream
-        ? {
-          streamPrice,
-          stream_price: streamPrice,
-          price: streamPrice,
-          playbackPolicy: "signed",
-          playback_policy: "signed",
-        }
-        : undefined,
     };
   };
 
@@ -702,9 +689,7 @@ function EditEventPage() {
               Could not load this event
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-sm font-semibold leading-7 text-[#606060]">
-              {error?.response?.data?.message ||
-                error?.message ||
-                "Please go back and try again."}
+              {getErrorMessage(error, "Please go back and try again.")}
             </p>
             <button
               type="button"
@@ -713,46 +698,6 @@ function EditEventPage() {
             >
               Go back
             </button>
-          </div>
-        </section>
-      </main>
-    );
-  }
-
-  if (isSaved) {
-    return (
-      <main className="min-h-screen bg-[#F9FAFB] px-4 py-10 text-[#3B424E]">
-        <section className="mx-auto flex min-h-[70vh] max-w-3xl items-center justify-center">
-          <div className="w-full rounded-[2rem] border border-[#EAECF0] bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#aee50b]/20 text-[#3B424E]">
-              <CheckCircle2 className="h-10 w-10 text-[#3B424E]" />
-            </div>
-
-            <p className="mt-6 text-sm font-black uppercase tracking-[0.25em] text-[#f71849]">
-              Event updated
-            </p>
-
-            <h1 className="mt-3 text-4xl font-black uppercase tracking-tight text-[#3B424E]">
-              Your changes were saved
-            </h1>
-
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => router.push(`/${locale}/profile`)}
-                className="rounded-full bg-[#f71849] px-6 py-3 text-sm font-black text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1642]"
-              >
-                Go to profile
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsSaved(false)}
-                className="rounded-full border border-[#EAECF0] bg-white px-6 py-3 text-sm font-black text-[#3B424E] transition hover:bg-[#F9FAFB]"
-              >
-                Continue editing
-              </button>
-            </div>
           </div>
         </section>
       </main>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard";
 import { type DashboardEvent, formatEventStatus } from "@/lib/dashboard/mock-events";
 
@@ -51,6 +51,13 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={formatEventStatus(event.status)} tone={statusTone[event.status]} />
+          <Link
+            href={`/${locale}/events/${event.id}/edit`}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm font-bold text-white transition hover:bg-white/[0.08]"
+          >
+            <Pencil className="h-4 w-4" />
+            Edit
+          </Link>
           {event.isLivestream && (
             <>
               <button

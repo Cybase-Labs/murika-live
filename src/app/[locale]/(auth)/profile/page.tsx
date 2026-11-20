@@ -62,7 +62,6 @@ import ServicesSection, {
 import {
   Wallet,
   Briefcase,
-  Bookmark,
   Edit3,
   Plus,
   Trash2,
@@ -88,6 +87,7 @@ import MyEventsTab from "@/components/profile/MyEventsTab";
 import MyVideosTab from "@/components/profile/MyVideosTab";
 import { getVerificationRequests } from "@/services/verification";
 import MyProductsTab from "@/components/profile/MyProductsTab";
+import ProfileTabEmptyState from "@/components/profile/ProfileTabEmptyState";
 
 type TabType =
   | "posts"
@@ -1988,15 +1988,10 @@ function ProfilePage() {
 
       if (favoriteItems.length === 0) {
         return (
-          <div className="flex flex-col items-center justify-center px-4 py-16">
-            <div className="max-w-md text-center">
-              <Bookmark className="mx-auto mb-4 h-16 w-16 text-gray-400" />
-              <p className="mb-2 text-lg text-gray-500">{t("noFavorites")}</p>
-              <p className="text-sm text-gray-400">
-                {t("noFavoritesDescription")}
-              </p>
-            </div>
-          </div>
+          <ProfileTabEmptyState
+            title={t("noFavorites")}
+            description={t("noFavoritesDescription")}
+          />
         );
       }
 

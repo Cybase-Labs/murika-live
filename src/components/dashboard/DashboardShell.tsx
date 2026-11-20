@@ -20,7 +20,6 @@ export default function DashboardShell({ children, mode: explicitMode, currentUs
   const locale = useLocale();
   const pathname = usePathname() || "";
   const mode = explicitMode ?? (pathname.includes("/dashboard/creative") ? "creative" : "audience");
-  const modeLabel = mode === "creative" ? "Creative" : "Audience";
   const handleLogout = () => {
     void logoutFromDashboard(locale);
   };
@@ -50,7 +49,6 @@ export default function DashboardShell({ children, mode: explicitMode, currentUs
 
         <div className="min-w-0">
           <DashboardTopbar
-            modeLabel={modeLabel}
             onMenuClick={() => setSidebarOpen(true)}
             onLogout={handleLogout}
             settingsHref={`/${locale}${mode === "creative" ? "/dashboard/creative/settings" : "/dashboard/settings"}`}

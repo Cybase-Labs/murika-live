@@ -5,13 +5,12 @@ import Link from "next/link";
 import { LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
 
 type DashboardTopbarProps = {
-  modeLabel: string;
   onMenuClick: () => void;
   onLogout?: () => void;
   settingsHref: string;
 };
 
-export default function DashboardTopbar({ modeLabel, onMenuClick, onLogout, settingsHref }: DashboardTopbarProps) {
+export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }: DashboardTopbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -41,9 +40,6 @@ export default function DashboardTopbar({ modeLabel, onMenuClick, onLogout, sett
       </button>
 
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-          {modeLabel} mode
-        </p>
         <p className="truncate text-lg font-bold text-white md:text-xl">Dashboard</p>
       </div>
 
