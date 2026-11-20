@@ -127,7 +127,7 @@ function getPlaybackLockKey(streamId: string) {
 }
 
 const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
-const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 3_000;
+const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 2_000;
 const PAYMENT_CONFIRMATION_MAX_POLLS = 20;
 const STREAM_NOT_VIEWABLE_YET = 'The stream is not available for viewing yet';
 
@@ -856,7 +856,7 @@ function logPaymentDebug(label: string, data: Record<string, any>) {
 }
 
 function pollPaymentStatus(paymentId: string) {
-  const endpoint = `/v1/payments/${paymentId}`;
+  const endpoint = `/v1/payments/status/${paymentId}`;
 
   return apiFetch<PaymentResponse>(endpoint)
     .then(response => {
@@ -2373,7 +2373,7 @@ function StreamGiftButton({ streamId, currency }: { streamId: string; currency: 
   );
 
   const pollGiftPaymentAfterDelay = useCallback(
-    (paymentIdToPoll: string, delayMs = 30_000) => {
+    (paymentIdToPoll: string, delayMs = 2_000) => {
       if (!paymentIdToPoll) return;
 
       clearGiftPollTimer();
@@ -2418,7 +2418,7 @@ function StreamGiftButton({ streamId, currency }: { streamId: string; currency: 
             return;
           }
 
-          pollGiftPaymentAfterDelay(paymentIdToPoll, isIremboGift ? 3_000 : 30_000);
+          pollGiftPaymentAfterDelay(paymentIdToPoll, 2_000);
         } catch (error: any) {
           const message =
             error?.response?.data?.message ||
@@ -4195,11 +4195,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
         if (STREAM_PAYMENT_PROVIDER === 'mobile_money') {
           toast.success('Payment request sent. Complete the Mobile Money prompt.');
-          setPaymentButtonLabel('Waiting 30 seconds...');
-          window.setTimeout(() => {
-            setPaymentButtonLabel('Checking payment...');
-            void pollPaymentOnce(createdPaymentId);
-          }, 30_000);
+          setPaymentButtonLabel('Checking payment automatically...');
+          void pollPaymentUntilResolved(createdPaymentId);
           return;
         }
 

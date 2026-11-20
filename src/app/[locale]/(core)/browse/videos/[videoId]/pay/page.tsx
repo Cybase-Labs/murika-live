@@ -14,12 +14,16 @@ import {
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
-import { pollPayment } from '@/app/[locale]/(core)/features/stream-player/api/payments';
+import {
+  getPaymentStatus as readPaymentStatus,
+  pollPayment,
+} from '@/app/[locale]/(core)/features/stream-player/api/payments';
 import {
   formatVodMoney,
   getOpenVodVideo,
   getVodThumbnail,
   getVodVideo,
+  isPaidVodVideo,
   payForVodVideo,
 } from '@/services/vod';
 
@@ -58,7 +62,7 @@ function getVideoAmount(video: any) {
 }
 
 function contentLooksPaid(video: any) {
-  return Boolean(video?.isPaidContent) || getVideoAmount(video) > 0;
+  return isPaidVodVideo(video);
 }
 
 function getPaymentStatus(video: any) {
@@ -211,17 +215,20 @@ export default function VodPaymentPage({ params }: Props) {
     queryKey: ['vod-video-open', videoId],
     queryFn: () => getOpenVodVideo(videoId),
     enabled: authChecked,
+    staleTime: 60_000,
     retry: false,
   });
+
+  const openVideoLooksPaid = contentLooksPaid(openVideoQuery.data);
 
   /**
    * Protected endpoint is used only to check payment/access status.
    * It may return 403 before payment, and that is expected.
    */
   const accessQuery = useQuery({
-    queryKey: ['vod-video-access', videoId],
+    queryKey: ['vod-video', videoId],
     queryFn: () => getVodVideo(videoId),
-    enabled: authChecked && isLoggedIn,
+    enabled: authChecked && isLoggedIn && openVideoLooksPaid,
     retry: false,
   });
 
@@ -234,17 +241,16 @@ export default function VodPaymentPage({ params }: Props) {
 
   const shouldSkipPay =
     authChecked &&
-    isLoggedIn &&
-    Boolean(accessQuery.data) &&
-    (accessGranted || !contentLooksPaid(accessQuery.data));
+    Boolean(openVideoQuery.data) &&
+    (!openVideoLooksPaid || (isLoggedIn && accessGranted));
 
   useEffect(() => {
-    if (!authChecked || !isLoggedIn) return;
+    if (!authChecked) return;
 
     if (shouldSkipPay) {
       router.replace(playerHref);
     }
-  }, [authChecked, isLoggedIn, shouldSkipPay, router, playerHref]);
+  }, [authChecked, shouldSkipPay, router, playerHref]);
 
   const paymentMutation = useMutation({
     mutationFn: async () => {
@@ -275,9 +281,6 @@ export default function VodPaymentPage({ params }: Props) {
       setPaymentCreated(true);
 
       await queryClient.invalidateQueries({ queryKey: ['vod-video', videoId] });
-      await queryClient.invalidateQueries({
-        queryKey: ['vod-video-access', videoId],
-      });
       await queryClient.invalidateQueries({
         queryKey: ['vod-video-open', videoId],
       });
@@ -340,8 +343,12 @@ export default function VodPaymentPage({ params }: Props) {
 
     try {
       if (paymentIdToPoll) {
-        const paymentStatus = await pollPayment(paymentIdToPoll);
-        const status = getPaymentStatus(paymentStatus);
+        let paymentStatus = await readPaymentStatus(paymentIdToPoll);
+        let status = getPaymentStatus(paymentStatus);
+        if (!isSuccessStatus(status) && !isFailedStatus(status)) {
+          paymentStatus = await pollPayment(paymentIdToPoll);
+          status = getPaymentStatus(paymentStatus);
+        }
 
         if (isSuccessStatus(status)) {
           router.push(playerHref);
@@ -380,7 +387,7 @@ export default function VodPaymentPage({ params }: Props) {
       }
 
       setPaymentError(
-        'Payment is not confirmed yet. Complete the prompt on your phone, then check again.'
+        'Payment is still processing. This page will continue checking automatically.'
       );
     } catch (error: any) {
       if (isPaymentRequiredError(error)) {
@@ -397,10 +404,60 @@ export default function VodPaymentPage({ params }: Props) {
     }
   };
 
+  useEffect(() => {
+    if (!paymentCreated || !paymentId) return;
+
+    let stopped = false;
+    let timer: number | undefined;
+    let attempts = 0;
+
+    const checkWebhookStatus = async () => {
+      try {
+        const payment = await readPaymentStatus(paymentId);
+        const status = getPaymentStatus(payment);
+
+        if (isSuccessStatus(status)) {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['vod-video', videoId] }),
+            queryClient.invalidateQueries({ queryKey: ['vod-video-open', videoId] }),
+            queryClient.invalidateQueries({ queryKey: ['vod-videos'] }),
+          ]);
+          if (!stopped) router.replace(playerHref);
+          return;
+        }
+
+        if (isFailedStatus(status)) {
+          if (!stopped) {
+            setPaymentError(
+              'The payment did not complete. Please try again or choose another payment method.'
+            );
+            setPaymentButtonLabel(isIremboPayment ? 'Pay with IremboPay' : 'Pay now');
+          }
+          return;
+        }
+      } catch {
+        // Keep checking: payment notifications can arrive while the user is on
+        // this page, and transient network errors should not stop confirmation.
+      }
+
+      attempts += 1;
+      if (!stopped && attempts < 150) {
+        timer = window.setTimeout(checkWebhookStatus, 2_000);
+      } else if (!stopped) {
+        setPaymentButtonLabel('Check payment status');
+      }
+    };
+
+    timer = window.setTimeout(checkWebhookStatus, 500);
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [isIremboPayment, paymentCreated, paymentId, playerHref, queryClient, router, videoId]);
+
+  const needsAccessCheck = isLoggedIn && openVideoLooksPaid;
   const loading =
-    !authChecked ||
-    openVideoQuery.isLoading ||
-    (isLoggedIn && accessQuery.isLoading && !openVideoQuery.data);
+    !authChecked || openVideoQuery.isLoading || (needsAccessCheck && accessQuery.isLoading);
 
   if (loading || shouldSkipPay) {
     return (
@@ -611,8 +668,9 @@ export default function VodPaymentPage({ params }: Props) {
 
                 <p className="mt-3 text-sm leading-6 text-white/60">
                   Complete the{' '}
-                  {isIremboPayment ? 'IremboPay checkout' : 'mobile money prompt on your phone'}.
-                  Once payment is successful, check access below.
+                  {isIremboPayment ? 'IremboPay checkout' : 'mobile money prompt on your phone'}. We
+                  check for confirmation automatically and will open the player as soon as it
+                  arrives.
                 </p>
 
                 {paymentError ? (
@@ -632,7 +690,7 @@ export default function VodPaymentPage({ params }: Props) {
                   ) : (
                     <RefreshCcw className="h-4 w-4" />
                   )}
-                  I have completed payment
+                  {checkingPayment ? 'Checking payment…' : 'Check payment status now'}
                 </button>
 
                 <Link

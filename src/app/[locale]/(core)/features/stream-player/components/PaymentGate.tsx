@@ -11,7 +11,7 @@ import {
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
-import { payForStream, pollPayment } from '../api/payments';
+import { getPaymentStatus as readPaymentStatus, payForStream, pollPayment } from '../api/payments';
 import type { StreamEventInfo } from '../types';
 import { formatDate, formatMoney } from '../utils/formatting';
 import { getPaymentId, getPaymentStatus, isFailedStatus, isSuccessStatus } from '../utils/payment';
@@ -151,7 +151,7 @@ export default function PaymentGate({
   const buttonLabel = paymentButtonLabel || localButtonLabel;
 
   const pollPaymentAfterDelay = async (paymentId: string) => {
-    setLocalButtonLabel('Waiting 30 seconds...');
+    setLocalButtonLabel('Checking payment automatically...');
 
     window.setTimeout(async () => {
       setLocalVerifying(true);
@@ -159,7 +159,7 @@ export default function PaymentGate({
       setLocalStatusLabel('Checking payment...');
 
       try {
-        const paymentStatus = await pollPayment(paymentId);
+        const paymentStatus = await readPaymentStatus(paymentId);
         const status = getPaymentStatus(paymentStatus);
 
         if (isSuccessStatus(status)) {
@@ -180,18 +180,19 @@ export default function PaymentGate({
         setLocalError('');
         pollPaymentAfterDelay(paymentId);
       } catch (error: any) {
-        setLocalStatusLabel('Payment required');
+        setLocalStatusLabel('Waiting for payment confirmation');
         setLocalError(
           error?.response?.data?.message ||
             error?.data?.message ||
             error?.message ||
-            'Could not check payment status.'
+            'Could not check payment status. Retrying automatically.'
         );
+        pollPaymentAfterDelay(paymentId);
       } finally {
         setLocalVerifying(false);
         setLocalButtonLabel('Checking payment...');
       }
-    }, 30_000);
+    }, 2_000);
   };
 
   const submit = async (eventForm: FormEvent<HTMLFormElement>) => {
@@ -423,7 +424,7 @@ export default function PaymentGate({
                   <p className="mt-2 text-sm font-semibold leading-6 text-white/55">
                     {isIrembo
                       ? 'We will open the IremboPay widget here to complete checkout. After payment, we will verify access and unlock the player.'
-                      : 'Enter your Mobile Money number and complete the payment prompt on your phone. After 30 seconds, we will check the payment status and unlock the player if payment succeeded.'}
+                      : 'Enter your Mobile Money number and complete the payment prompt on your phone. We check for confirmation automatically and unlock the player as soon as payment succeeds.'}
                   </p>
                 </div>
               </div>
