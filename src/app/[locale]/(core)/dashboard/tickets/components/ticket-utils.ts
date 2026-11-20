@@ -12,6 +12,7 @@ export function ticketStatusLabel(status: AudienceStreamAccessStatus) {
     upcoming: "Upcoming",
     live_available: "Live access available",
     completed: "Completed",
+    pending: "Pending payment",
     refunded: "Refunded",
     failed: "Failed",
   };

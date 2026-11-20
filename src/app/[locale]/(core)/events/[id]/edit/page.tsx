@@ -47,8 +47,8 @@ type EventTypeOption = {
 };
 
 type UpdateEventPayload = Partial<CreateEventPayload> & {
-  playbackPolicy?: "signed";
-  playback_policy?: "signed";
+  playbackPolicy?: "public" | "signed";
+  playback_policy?: "public" | "signed";
 };
 
 const DEFAULT_TICKET: TicketOptionForm = {

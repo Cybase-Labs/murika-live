@@ -1,15 +1,15 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
 import { LineChart } from "lucide-react";
-import { DashboardPlaceholder } from "@/components/dashboard";
+import { MetricCard, PageHeader } from "@/components/dashboard";
+import { getCreativeAnalytics } from "@/services/creative-dashboard";
 
 export default function CreativeAnalyticsPage() {
-  return (
-    <DashboardPlaceholder
-      eyebrow="Creative"
-      title="Analytics"
-      description="A creative analytics workspace for revenue, attendance, stream behavior, replay demand, and conversion insights."
-      emptyTitle="Analytics cards come next"
-      emptyDescription="The route is ready for mock metrics and visual summaries without adding new charting dependencies yet."
-      icon={LineChart}
-    />
-  );
+  const query = useQuery({ queryKey: ["creative-dashboard-analytics"], queryFn: getCreativeAnalytics });
+  const stats = query.data?.summary;
+  const financials = query.data?.financials;
+  return <section><PageHeader eyebrow="Creative" title="Analytics" description="Livestream reach, access sales and revenue reported by the backend." />
+    {query.isPending ? <p className="mt-5 text-sm text-zinc-400">Loading analytics…</p> : query.error ? <div role="alert" className="mt-5 rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">Could not load analytics. <button className="underline" onClick={() => query.refetch()}>Try again</button></div> : stats && financials ? <><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><MetricCard label="Livestreams" value={String(stats.totalLivestreams)} icon={LineChart} /><MetricCard label="Upcoming" value={String(stats.upcomingLivestreams)} icon={LineChart} /><MetricCard label="Total viewers" value={stats.totalViewers.toLocaleString()} icon={LineChart} /><MetricCard label="Access sold" value={stats.totalAccessSold.toLocaleString()} icon={LineChart} /><MetricCard label="Live ready" value={String(stats.liveReady)} icon={LineChart} /><MetricCard label="Total revenue" value={new Intl.NumberFormat("en-RW", { style: "currency", currency: stats.currency || "RWF", maximumFractionDigits: 0 }).format(stats.totalRevenue)} icon={LineChart} /><MetricCard label="Revenue this month" value={new Intl.NumberFormat("en-RW", { style: "currency", currency: financials.currency || "RWF", maximumFractionDigits: 0 }).format(financials.monthlyGross)} icon={LineChart} /><MetricCard label="Refunded payments" value={new Intl.NumberFormat("en-RW", { style: "currency", currency: financials.currency || "RWF", maximumFractionDigits: 0 }).format(financials.refundedTotal)} icon={LineChart} /><MetricCard label="Unrequested gross" value={new Intl.NumberFormat("en-RW", { style: "currency", currency: financials.currency || "RWF", maximumFractionDigits: 0 }).format(financials.availableGross)} icon={LineChart} /></div><div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.035] p-5"><h2 className="text-lg font-bold text-white">Event performance</h2>{query.data.eventBreakdown.length ? <div className="mt-4 space-y-3">{query.data.eventBreakdown.map((event) => <article key={event.eventId} className="grid gap-3 rounded-xl bg-black/20 p-4 sm:grid-cols-[minmax(0,1fr)_repeat(3,auto)] sm:items-center"><div><h3 className="font-semibold text-white">{event.title}</h3><p className="text-xs text-zinc-400">{event.startAt ? new Date(event.startAt).toLocaleDateString() : event.status}</p></div><p className="text-sm text-zinc-300">{event.viewers.toLocaleString()} viewers</p><p className="text-sm text-zinc-300">{event.accessSold.toLocaleString()} access sold</p><p className="text-sm font-semibold text-white">{new Intl.NumberFormat("en-RW", { style: "currency", currency: event.currency || "RWF", maximumFractionDigits: 0 }).format(event.revenue)}</p></article>)}</div> : <p className="mt-3 text-sm text-zinc-400">No livestream performance data yet.</p>}</div><p className="mt-4 text-xs text-zinc-500">“Unrequested gross” is before fees. Watch duration, conversion rate and revenue time series aren’t currently recorded by the backend.</p></> : null}
+  </section>;
 }

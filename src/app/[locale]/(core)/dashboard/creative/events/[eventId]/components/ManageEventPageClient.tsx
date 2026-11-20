@@ -4,10 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ExternalLink, Loader2, Radio, Settings2 } from "lucide-react";
+import { CalendarDays, ExternalLink, Loader2, Radio, Settings2, WalletCards } from "lucide-react";
 import toast from "react-hot-toast";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
 import { getLivestreamEventInfo, setupLivestream } from "@/services/events";
+import { getCreativeEventDetails, requestCreativePayout } from "@/services/creative-dashboard";
 import StreamCredentialsModal from "../../components/StreamCredentialsModal";
 
 type ManageEventPageClientProps = {
@@ -20,7 +21,10 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
   const [credentialsOpen, setCredentialsOpen] = useState(false);
   const { data: event, isLoading, error, refetch } = useQuery({
     queryKey: ["creative-event-livestream", eventId],
-    queryFn: () => getLivestreamEventInfo(eventId),
+    queryFn: async () => {
+      const [eventInfo, dashboardEvent] = await Promise.all([getLivestreamEventInfo(eventId), getCreativeEventDetails(eventId)]);
+      return { ...eventInfo, canRequestPayout: dashboardEvent.canRequestPayout, dashboardSales: dashboardEvent.sales, dashboardPayout: dashboardEvent.payout };
+    },
   });
 
   const setupMutation = useMutation({
@@ -31,6 +35,20 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
     },
     onError: (setupError: any) => {
       toast.error(setupError?.response?.data?.message || setupError?.message || "Could not setup livestream.");
+    },
+  });
+
+  const payoutMutation = useMutation({
+    mutationFn: () => requestCreativePayout(eventId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["creative-event-livestream", eventId] }),
+        queryClient.invalidateQueries({ queryKey: ["creative-payouts"] }),
+      ]);
+      toast.success("Payout request submitted.");
+    },
+    onError: (payoutError: any) => {
+      toast.error(payoutError?.response?.data?.message || payoutError?.message || "Could not request payout.");
     },
   });
 
@@ -111,6 +129,12 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
                   >
                     {setupMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Settings2 className="h-4 w-4" />}
                     Setup livestream
+                  </ActionButton>
+                )}
+                {event?.canRequestPayout && (
+                  <ActionButton type="button" disabled={payoutMutation.isPending} onClick={() => payoutMutation.mutate()}>
+                    {payoutMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <WalletCards className="h-4 w-4" />}
+                    Request payout
                   </ActionButton>
                 )}
               </div>

@@ -411,9 +411,9 @@ function CreateEventPage() {
   };
 
   const buildPayload = (): CreateEventPayload & {
-    playbackPolicy?: "signed";
-    livestreamPlaybackPolicy?: "signed";
-    playback_policy?: "signed";
+    playbackPolicy?: "public" | "signed";
+    livestreamPlaybackPolicy?: "public" | "signed";
+    playback_policy?: "public" | "signed";
   } => {
     const streamPrice = Number(formData.streamPrice || 0);
     const selectedEventTypeDisciplines = selectedEventTypes

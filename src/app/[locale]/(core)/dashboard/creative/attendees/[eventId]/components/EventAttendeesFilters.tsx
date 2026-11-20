@@ -6,7 +6,7 @@ export type AttendeeTab =
   | "all"
   | "stream"
   | "watching"
-  | "completed"
+  | "viewed"
   | "pending"
   | "refunded";
 
@@ -28,8 +28,8 @@ const tabs = [
   { label: "All", value: "all" },
   { label: "Stream Access", value: "stream" },
   { label: "Watching", value: "watching" },
-  { label: "Completed", value: "completed" },
-  { label: "Pending Payment", value: "pending" },
+  { label: "Viewed", value: "viewed" },
+  { label: "Pending", value: "pending" },
   { label: "Refunded", value: "refunded" },
 ];
 
@@ -64,7 +64,13 @@ export default function EventAttendeesFilters({
             { label: "All", value: "all" },
             { label: "Not Started", value: "not_started" },
             { label: "Watching", value: "watching" },
-            { label: "Completed", value: "completed" },
+            { label: "Viewed", value: "viewed" },
+          ]} />
+          <SelectInput label="Sort" value={filters.sort} onChange={(event) => patch({ sort: event.target.value })} options={[
+            { label: "Newest", value: "newest" },
+            { label: "Name A-Z", value: "name_az" },
+            { label: "Paid First", value: "paid_first" },
+            { label: "Watching First", value: "watching_first" },
           ]} />
           <SelectInput label="Sort" value={filters.sort} onChange={(event) => patch({ sort: event.target.value })} options={[
             { label: "Newest", value: "newest" },

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { ExternalLink } from "lucide-react";
-import { DataCard, EmptyState, StatusBadge } from "@/components/dashboard";
-import type { FollowedCreator } from "@/lib/dashboard/mock-audience-home";
+import { ExternalLink, HeartOff } from "lucide-react";
+import { ActionButton, DataCard, EmptyState, StatusBadge } from "@/components/dashboard";
 
-export default function FollowedCreatorsSection({ creators }: { creators: FollowedCreator[] }) {
+export type FollowedCreatorCard = { id: string; name: string; avatar: string; category: string; profileUrl: string };
+
+export default function FollowedCreatorsSection({ creators, onUnfollow }: { creators: FollowedCreatorCard[]; onUnfollow?: (creatorId: string) => void }) {
   const locale = useLocale();
 
   return (
@@ -27,11 +28,14 @@ export default function FollowedCreatorsSection({ creators }: { creators: Follow
                 </div>
               </div>
               <div className="mt-4">
-                <StatusBadge label={`${creator.upcomingEventsCount} upcoming`} tone="blue" />
+                <StatusBadge label="Following" tone="blue" />
               </div>
-              <Link href={`/${locale}${creator.profileUrl}`} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
-                <ExternalLink className="h-4 w-4" />View Profile
-              </Link>
+              <div className="mt-4 flex gap-2">
+                <Link href={`/${locale}${creator.profileUrl}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+                  <ExternalLink className="h-4 w-4" />Explore Creators
+                </Link>
+                {onUnfollow && <ActionButton type="button" variant="secondary" aria-label={`Unfollow ${creator.name}`} onClick={() => onUnfollow(creator.id)}><HeartOff className="h-4 w-4" /></ActionButton>}
+              </div>
             </article>
           ))}
         </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getMyEvents } from "@/services/events";
+import { getAllMyEvents } from "@/services/events";
+import { getCreativeOverview } from "@/services/creative-dashboard";
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 import CreativeHeroEventCard from "./CreativeHeroEventCard";
 import CreativeOverviewHeader from "./CreativeOverviewHeader";
@@ -11,7 +12,10 @@ import UpcomingStreamsSection from "./UpcomingStreamsSection";
 export default function CreativeOverviewPageClient() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["creative-events"],
-    queryFn: () => getMyEvents({ page: 1, limit: 50 }),
+    queryFn: async () => {
+      const [events, overview] = await Promise.all([getAllMyEvents(), getCreativeOverview()]);
+      return { events, overview };
+    },
   });
   const events = (data?.events ?? []).map(toDashboardEvent);
   const nextEvent =
@@ -42,6 +46,10 @@ export default function CreativeOverviewPageClient() {
               totalEvents: events.length,
               upcomingEvents: events.filter((event) => event.status === "upcoming").length,
               drafts: events.filter((event) => event.status === "draft").length,
+              totalViewers: data?.overview.stats.totalViewers,
+              totalRevenue: data?.overview.stats.totalRevenue,
+              liveReady: data?.overview.stats.liveReady,
+              currency: data?.overview.stats.currency,
             }}
           />
           <CreativeHeroEventCard event={nextEvent} />

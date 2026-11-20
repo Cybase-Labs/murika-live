@@ -4,7 +4,7 @@ export type AttendeeAccessType = "physical" | "stream" | "hybrid" | "replay";
 export type AttendeeTicketType = "VIP" | "Regular" | "General" | "Stream" | "Replay";
 export type AttendeePaymentStatus = "paid" | "pending" | "failed" | "refunded";
 export type AttendeeCheckInStatus = "checked_in" | "not_checked_in" | "not_applicable";
-export type AttendeeWatchStatus = "not_started" | "watching" | "completed" | "not_applicable";
+export type AttendeeWatchStatus = "not_started" | "watching" | "viewed" | "completed" | "not_applicable";
 
 export type EventAttendeeSummary = {
   id: string;

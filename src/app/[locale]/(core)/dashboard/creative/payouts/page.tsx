@@ -1,15 +1,18 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { WalletCards } from "lucide-react";
-import { DashboardPlaceholder } from "@/components/dashboard";
+import { ActionButton, EmptyState, PageHeader } from "@/components/dashboard";
+import { getCreativePayoutDetails, getCreativePayouts } from "@/services/creative-dashboard";
+
+const money = (amount: number, currency = "RWF") => new Intl.NumberFormat("en-RW", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount || 0));
 
 export default function CreativePayoutsPage() {
-  return (
-    <DashboardPlaceholder
-      eyebrow="Creative"
-      title="Payments & Payouts"
-      description="A creative finance page for gross revenue, fees, refunds, net payout, status, and statements."
-      emptyTitle="Payout data comes next"
-      emptyDescription="The route is ready for payout summaries, statement downloads, and event-level payment breakdowns."
-      icon={WalletCards}
-    />
-  );
+  const [selectedPayoutId, setSelectedPayoutId] = useState<string | null>(null);
+  const query = useQuery({ queryKey: ["creative-payouts"], queryFn: () => getCreativePayouts({ page: 1, limit: 50 }) });
+  const details = useQuery({ queryKey: ["creative-payout-details", selectedPayoutId], queryFn: () => getCreativePayoutDetails(selectedPayoutId!), enabled: Boolean(selectedPayoutId) });
+  return <section><PageHeader eyebrow="Creative" title="Payments & Payouts" description="Review payout requests, amounts and processing status." /><div className="mt-5">
+    {query.isPending ? <p className="text-sm text-zinc-400">Loading payouts…</p> : query.error ? <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">Could not load payouts. <button className="underline" onClick={() => query.refetch()}>Try again</button></div> : !query.data?.data.length ? <EmptyState title="No payout requests yet" description="Payout requests for eligible livestreams will appear here." icon={WalletCards} /> : <div className="space-y-3">{query.data.data.map((payout) => { const isSelected = selectedPayoutId === payout.id; const fullPayout = isSelected ? details.data : payout; return <article key={payout.id} className="rounded-2xl border border-white/10 bg-white/[0.035] p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-wide text-zinc-400">{payout.status.replaceAll("_", " ")}</p><h2 className="mt-1 text-lg font-bold text-white">{payout.event?.title || "Livestream payout"}</h2><p className="mt-1 text-sm text-zinc-400">Requested {payout.requestedAt ? new Date(payout.requestedAt).toLocaleDateString() : "date unavailable"}</p></div><p className="text-lg font-bold text-white">{money(payout.requestedAmount, payout.currency)}</p></div><div className="mt-4 grid gap-3 text-sm sm:grid-cols-3"><p className="text-zinc-400">Paid <span className="ml-1 font-semibold text-white">{money(payout.paidAmount, payout.currency)}</span></p><p className="text-zinc-400">Remaining <span className="ml-1 font-semibold text-white">{money(payout.remainingAmount, payout.currency)}</span></p><p className="text-zinc-400">Reference <span className="ml-1 font-semibold text-white">{payout.transactionReference || "—"}</span></p></div>{payout.rejectionReason && <p className="mt-3 text-sm text-red-200">{payout.rejectionReason}</p>}<div className="mt-4"><ActionButton type="button" variant="secondary" onClick={() => setSelectedPayoutId(isSelected ? null : payout.id)}>{isSelected ? "Hide details" : "View details"}</ActionButton></div>{isSelected && (details.isPending ? <p className="mt-3 text-sm text-zinc-400">Loading payout details…</p> : details.error ? <p role="alert" className="mt-3 text-sm text-red-200">Could not load payout details. <button className="underline" onClick={() => details.refetch()}>Retry</button></p> : fullPayout && <div className="mt-3 text-sm text-zinc-300"><p>Event ID: {fullPayout.event?.id || "—"}</p><p>Processed: {fullPayout.processedAt ? new Date(fullPayout.processedAt).toLocaleString() : "Not processed"}</p><p>Transaction: {fullPayout.transactionReference || "—"}</p></div>)}</article>; })}</div>}
+  </div></section>;
 }

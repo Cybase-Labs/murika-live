@@ -4,6 +4,7 @@ export type AudienceStreamAccessStatus =
   | "upcoming"
   | "active"
   | "completed"
+  | "pending"
   | "refunded"
   | "failed";
 

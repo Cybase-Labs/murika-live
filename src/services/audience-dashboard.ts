@@ -75,6 +75,49 @@ type BackendRecentPayment = {
   } | null;
 };
 
+export type FollowedCreatorRecord = {
+  id: string;
+  organiserUserId: string;
+  creativeProfileId?: string | null;
+  name: string;
+  followedAt: string;
+};
+
+export type RecommendedBackendEvent = {
+  id: string;
+  title: string;
+  description?: string | null;
+  startAt?: string | null;
+  coverImageUrl?: string | null;
+  creative_names?: string | null;
+  organiserUserId?: string;
+  creative_profile_id?: string | null;
+  streamPrice?: number | string | null;
+  ticketMode?: string;
+  format?: string;
+  isLivestream?: boolean;
+};
+
+export async function getFollowedCreators(): Promise<FollowedCreatorRecord[]> {
+  const response = await apiClient.get<{ data: FollowedCreatorRecord[] }>("/events/audience/followed-creators");
+  return Array.isArray(response.data.data) ? response.data.data : [];
+}
+
+export async function followCreator(creatorUserId: string) {
+  const response = await apiClient.post<{ data: { organiserUserId: string } }>(`/events/audience/creators/${creatorUserId}/follow`);
+  return response.data.data;
+}
+
+export async function unfollowCreator(creatorUserId: string) {
+  const response = await apiClient.delete<{ data: { organiserUserId: string; following: false } }>(`/events/audience/creators/${creatorUserId}/follow`);
+  return response.data.data;
+}
+
+export async function getRecommendedEvents(page = 1, limit = 6): Promise<RecommendedBackendEvent[]> {
+  const response = await apiClient.get<{ data: RecommendedBackendEvent[] }>("/events/audience/recommended-events", { params: { page, limit } });
+  return Array.isArray(response.data.data) ? response.data.data : [];
+}
+
 function mapPaymentStatus(status: string): AudiencePaymentStatus {
   switch (status.toUpperCase()) {
     case "SUCCESS":

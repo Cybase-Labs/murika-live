@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, CreditCard, Eye, RotateCw, Undo2 } from "lucide-react";
+import { Eye } from "lucide-react";
 import { ActionButton, DataCard, StatusBadge } from "@/components/dashboard";
 import type { EventAttendee } from "@/lib/dashboard/mock-attendees";
 import { accessTone, labelize, paymentTone, watchTone } from "./attendee-utils";
@@ -12,6 +11,7 @@ type AttendeeTableSectionProps = {
   attendees: EventAttendee[];
   selectedIds: string[];
   onSelectedIdsChange: (ids: string[]) => void;
+  onExportSelected: () => void;
   onViewDetails: (attendee: EventAttendee) => void;
   page: number;
   pageSize: number;
@@ -24,6 +24,7 @@ export default function AttendeeTableSection({
   attendees,
   selectedIds,
   onSelectedIdsChange,
+  onExportSelected,
   onViewDetails,
   page,
   pageSize,
@@ -31,7 +32,6 @@ export default function AttendeeTableSection({
   onPageChange,
   onPageSizeChange,
 }: AttendeeTableSectionProps) {
-  const [openActionsId, setOpenActionsId] = useState<string | null>(null);
   const allVisibleSelected = attendees.length > 0 && attendees.every((attendee) => selectedIds.includes(attendee.id));
 
   const toggleAllVisible = () => {
@@ -54,7 +54,7 @@ export default function AttendeeTableSection({
   return (
     <DataCard title="Stream Audience List" description="Paginated livestream viewers and access records.">
       <div className="space-y-4">
-        <BulkActionBar selectedCount={selectedIds.length} onClear={() => onSelectedIdsChange([])} />
+        <BulkActionBar selectedCount={selectedIds.length} onClear={() => onSelectedIdsChange([])} onExport={onExportSelected} />
 
         <div className="hidden overflow-x-auto rounded-2xl border border-white/10 lg:block">
           <table className="w-full min-w-[980px] border-collapse text-left text-sm">
@@ -91,11 +91,7 @@ export default function AttendeeTableSection({
                   </td>
                   <td className="px-4 py-4">
                     <AttendeeActions
-                      attendee={attendee}
-                      isOpen={openActionsId === attendee.id}
-                      onToggle={() => setOpenActionsId((current) => (current === attendee.id ? null : attendee.id))}
                       onViewDetails={() => {
-                        setOpenActionsId(null);
                         onViewDetails(attendee);
                       }}
                     />
@@ -127,11 +123,7 @@ export default function AttendeeTableSection({
                   </div>
                   <div className="mt-3">
                     <AttendeeActions
-                      attendee={attendee}
-                      isOpen={openActionsId === attendee.id}
-                      onToggle={() => setOpenActionsId((current) => (current === attendee.id ? null : attendee.id))}
                       onViewDetails={() => {
-                        setOpenActionsId(null);
                         onViewDetails(attendee);
                       }}
                     />
@@ -161,58 +153,9 @@ export default function AttendeeTableSection({
 }
 
 function AttendeeActions({
-  attendee,
-  isOpen,
-  onToggle,
   onViewDetails,
 }: {
-  attendee: EventAttendee;
-  isOpen: boolean;
-  onToggle: () => void;
   onViewDetails: () => void;
 }) {
-  const canRefund = attendee.paymentStatus === "paid";
-  const canViewPayment = Boolean(attendee.transactionId);
-
-  return (
-    <div className="relative inline-block text-left">
-      <ActionButton type="button" variant="secondary" onClick={onToggle}>
-        Actions
-        <ChevronDown className={`h-4 w-4 transition ${isOpen ? "rotate-180" : ""}`} />
-      </ActionButton>
-      {isOpen && (
-        <div className="absolute right-0 z-20 mt-2 w-64 rounded-2xl border border-white/10 bg-[#1b1b24] p-2 shadow-2xl shadow-black/40">
-          <button
-            type="button"
-            onClick={onViewDetails}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
-          >
-            <Eye className="h-4 w-4" />View Details
-          </button>
-          <button
-            type="button"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
-          >
-            <RotateCw className="h-4 w-4" />Resend Stream Access
-          </button>
-          {canRefund && (
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
-            >
-              <Undo2 className="h-4 w-4" />Refund
-            </button>
-          )}
-          {canViewPayment && (
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-white transition hover:bg-white/[0.08]"
-            >
-              <CreditCard className="h-4 w-4" />View Payment
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  return <ActionButton type="button" variant="secondary" onClick={onViewDetails}><Eye className="h-4 w-4" />View details</ActionButton>;
 }

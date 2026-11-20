@@ -6,7 +6,7 @@ import { useLocale } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Plus } from "lucide-react";
 import { EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
-import { getMyEvents } from "@/services/events";
+import { getAllMyEvents } from "@/services/events";
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 import EventCard from "./EventCard";
 import StreamCredentialsModal from "./StreamCredentialsModal";
@@ -20,10 +20,10 @@ export default function CreativeEventsPageClient() {
   const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["creative-events"],
-    queryFn: () => getMyEvents({ page: 1, limit: 50 }),
+    queryFn: getAllMyEvents,
   });
 
-  const events = useMemo(() => (data?.events ?? []).map(toDashboardEvent), [data]);
+  const events = useMemo(() => (data ?? []).map(toDashboardEvent), [data]);
   const tabs = useMemo(
     () => [
       { label: "All", value: "all", count: events.length },

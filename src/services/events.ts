@@ -400,6 +400,19 @@ export const getMyEvents = async (params?: {
   }
 }
 
+export const getAllMyEvents = async (): Promise<Event[]> => {
+  const allEvents: Event[] = [];
+  let page = 1;
+  let hasMore = true;
+  while (hasMore) {
+    const result = await getMyEvents({ page, limit: 100 });
+    allEvents.push(...result.events);
+    hasMore = result.hasMore;
+    page += 1;
+  }
+  return allEvents;
+};
+
 /**
  * Get event by ID
  */

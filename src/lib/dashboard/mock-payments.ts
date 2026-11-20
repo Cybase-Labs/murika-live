@@ -1,4 +1,4 @@
-import type { AudiencePayment } from "./audience-types";
+import type { AudiencePayment, AudiencePaymentMethodRecord } from "./audience-types";
 
 export type {
   AudiencePayment,
