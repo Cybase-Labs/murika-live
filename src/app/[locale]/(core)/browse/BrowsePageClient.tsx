@@ -3257,7 +3257,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
+    // The replay rail is currently hidden. Don't fetch a page of replay assets
+    // until that section is shown again.
+    enabled: false,
     staleTime: 900000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,

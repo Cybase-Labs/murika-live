@@ -74,6 +74,12 @@ type HeaderProps = {
   forceShow?: boolean;
 };
 
+const CURRENT_USER_PROFILE_QUERY_KEY = ['currentUserProfile'] as const;
+const fetchCurrentUserProfile = async () => {
+  const response = await getCurrentUserProfile();
+  return response.data;
+};
+
 export default function Header({ forceShow = false }: HeaderProps) {
   const locale = useLocale();
   const pathname = usePathname();
@@ -224,14 +230,22 @@ export default function Header({ forceShow = false }: HeaderProps) {
         return;
       }
 
-      try {
-        await getCurrentUserProfile();
-      } catch (error) {
-        if (isUnauthorizedError(error)) {
-          clearAllAuthData();
-          setIsAuthenticated(false);
+      if (!isBrowseExperienceRoute) {
+        try {
+          await queryClient.fetchQuery({
+            queryKey: CURRENT_USER_PROFILE_QUERY_KEY,
+            queryFn: fetchCurrentUserProfile,
+            staleTime: 1000 * 60 * 2,
+          });
+        } catch (error) {
+          if (isUnauthorizedError(error)) {
+            clearAllAuthData();
+            setIsAuthenticated(false);
+          }
+        } finally {
+          hasValidatedSessionRef.current = true;
         }
-      } finally {
+      } else {
         hasValidatedSessionRef.current = true;
       }
     }
@@ -256,18 +270,14 @@ export default function Header({ forceShow = false }: HeaderProps) {
   }, [checkAuth, queryClient]);
 
   const { data: profile } = useQuery({
-    queryKey: ['currentUserProfile'],
-    queryFn: async () => {
-      try {
-        const response = await getCurrentUserProfile();
-        return response.data;
-      } catch {
-        return null;
-      }
-    },
-    enabled: isAuthenticated && userRole !== 'ADMIN',
+    queryKey: CURRENT_USER_PROFILE_QUERY_KEY,
+    queryFn: fetchCurrentUserProfile,
+    enabled: isAuthenticated && userRole !== 'ADMIN' && !isBrowseExperienceRoute,
     staleTime: 1000 * 60 * 2,
     retry: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    initialData: () => getProfileData() || undefined,
   });
 
   const isNormalUserAccount = useMemo(() => {
