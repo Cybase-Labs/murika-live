@@ -7,6 +7,9 @@ import { GoogleAnalytics } from '@next/third-parties/google'
 export const metadata: Metadata = {
   title: 'Murika Plus',
   description: 'Murika Plus by Cybase Labs',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'Murika' },
+  icons: { icon: '/icons/murika-192.png', apple: '/icons/murika-192.png' },
 }
 
 const vortania = localFont({

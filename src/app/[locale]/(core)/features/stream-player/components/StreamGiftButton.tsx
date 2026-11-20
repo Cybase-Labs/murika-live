@@ -135,7 +135,7 @@ export default function StreamGiftButton({
         () => {
           void pollPaymentStatus(paymentId);
         },
-        isIremboGift ? 3_000 : 30_000
+        2_000
       );
     } catch (error: any) {
       const message =
@@ -280,7 +280,7 @@ export default function StreamGiftButton({
 
       window.setTimeout(() => {
         void pollPaymentStatus(paymentId);
-      }, 30_000);
+      }, 2_000);
     } catch (error: any) {
       const message =
         error?.response?.data?.message ||

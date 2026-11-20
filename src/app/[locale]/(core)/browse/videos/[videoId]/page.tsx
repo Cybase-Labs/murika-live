@@ -14,10 +14,10 @@ import { getAuthToken } from '@/services/auth';
 import {
   formatVodMoney,
   getOpenVodVideo,
-  getVodPlayback,
+  getVodPublicPlaybackUrl,
   getVodThumbnail,
-  getVodVideo,
-  watchVodVideo,
+  getVodPlayerData,
+  isPaidVodVideo,
 } from '@/services/vod';
 
 type Props = {
@@ -52,39 +52,12 @@ function isValidUrl(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function getPlaybackUrlFromResponse(response: any) {
-  const data = response?.data ?? response;
-
-  const directUrl = [
-    data?.signedPlaybackUrl,
-    data?.publicPlaybackUrl,
-    data?.watchUrl,
-    data?.playbackUrl,
-    data?.url,
-  ].find(isValidUrl);
-
-  if (directUrl) return directUrl;
-
-  const publicPlaybackId =
-    typeof data?.playbackIds?.public === 'string'
-      ? data.playbackIds.public
-      : typeof data?.publicPlaybackId === 'string'
-        ? data.publicPlaybackId
-        : '';
-
-  if (publicPlaybackId) {
-    return `https://stream.mux.com/${publicPlaybackId}.m3u8`;
-  }
-
-  return '';
-}
-
 function getVideoAmount(video: any) {
   return Number(video?.amount || 0);
 }
 
 function contentLooksPaid(video: any) {
-  return Boolean(video?.isPaidContent) || getVideoAmount(video) > 0;
+  return isPaidVodVideo(video);
 }
 
 function getPaymentStatus(video: any) {
@@ -115,13 +88,6 @@ function hasPaidAccess(video: any) {
 function hasKnownUnpaidStatus(video: any) {
   const status = getPaymentStatus(video);
   return Boolean(status) && UNPAID_STATUSES.has(status);
-}
-
-function isPaymentRequiredError(error: any) {
-  const statusCode = error?.response?.status || error?.status;
-  const message = String(error?.response?.data?.message || error?.message || '').toLowerCase();
-
-  return statusCode === 403 && message.includes('payment required');
 }
 
 function isNotFoundError(error: any) {
@@ -200,102 +166,67 @@ export default function VodPlayerPage({ params }: Props) {
     setAuthChecked(true);
   }, []);
 
-  /**
-   * Protected endpoint:
-   * - returns video if user can access it
-   * - returns 403 Payment required if paid and unpaid
-   */
-
-  // Explicitly type the query result to fix error typing
-  type VodVideo = Awaited<ReturnType<typeof getVodVideo>>;
-  type VodVideoError = unknown; // Replace with actual error type if available
-
-  const videoQuery = useQuery<VodVideo, VodVideoError>({
-    queryKey: ['vod-video', videoId],
-    queryFn: () => getVodVideo(videoId),
+  const playerQuery = useQuery({
+    queryKey: ['vod-player', videoId],
+    queryFn: () => getVodPlayerData(videoId),
     enabled: authChecked && isLoggedIn,
+    staleTime: 0,
     retry: false,
-  }) as ReturnType<typeof useQuery<VodVideo, VodVideoError>>;
-
-  /**
-   * Open endpoint:
-   * used as fallback for metadata, especially when protected endpoint returns 403.
-   */
-
-  type OpenVodVideo = Awaited<ReturnType<typeof getOpenVodVideo>>;
-  type OpenVodVideoError = unknown; // Replace with actual error type if available
-
-  const shouldFetchOpenVideo = authChecked && (!isLoggedIn || videoQuery.isError);
-
-  const openVideoQuery = useQuery<OpenVodVideo, OpenVodVideoError>({
-    queryKey: ['vod-video-open', videoId],
-    queryFn: () => getOpenVodVideo(videoId),
-    enabled: shouldFetchOpenVideo,
-    retry: false,
+    refetchOnWindowFocus: false,
   });
 
-  const protectedVideo = videoQuery.data;
-  const openVideo = openVideoQuery.data;
-  const video = protectedVideo || openVideo;
+  const openVideoQuery = useQuery({
+    queryKey: ['vod-video-open', videoId],
+    queryFn: () => getOpenVodVideo(videoId),
+    enabled: authChecked && !isLoggedIn,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
-  const protectedPaymentRequired = videoQuery.isError && isPaymentRequiredError(videoQuery.error);
+  const video = isLoggedIn ? playerQuery.data : openVideoQuery.data;
 
-  const userHasPaid = hasPaidAccess(protectedVideo);
-  const userKnownUnpaid = hasKnownUnpaidStatus(protectedVideo);
+  const userHasPaid = hasPaidAccess(video);
+  const userKnownUnpaid = hasKnownUnpaidStatus(video);
 
-  /**
-   * ACCESS DECISION:
-   * We use payment/access status first.
-   * Then we fall back to API 403.
-   * Then we use content flags only to decide routing for clearly paid content.
-   */
   const shouldGoToPay =
     authChecked &&
     isLoggedIn &&
-    Boolean(video) &&
-    !userHasPaid &&
-    (protectedPaymentRequired ||
-      userKnownUnpaid ||
-      contentLooksPaid(protectedVideo) ||
-      contentLooksPaid(openVideo));
+    ((Boolean(video) && contentLooksPaid(video) && !userHasPaid) ||
+      (userKnownUnpaid && !userHasPaid));
 
   const shouldLoginFirst =
-    authChecked && !isLoggedIn && Boolean(video) && contentLooksPaid(openVideo);
+    authChecked &&
+    !isLoggedIn &&
+    Boolean(video) &&
+    (contentLooksPaid(video) || !getVodPublicPlaybackUrl(video));
 
   useEffect(() => {
-    if (!authChecked || !video) return;
+    if (!authChecked) return;
 
     if (shouldGoToPay) {
       router.replace(payHref);
     }
-  }, [authChecked, video, shouldLoginFirst, shouldGoToPay, router, payHref]);
+  }, [authChecked, shouldGoToPay, router, payHref]);
 
   const loadPlayback = async () => {
     setHasPlaybackError(false);
     setLoadingPlayback(true);
 
-    try {
-      let watchUrl = '';
+    const playerUrl =
+      isLoggedIn && isValidUrl(playerQuery.data?.playbackUrl)
+        ? playerQuery.data.playbackUrl
+        : '';
+    const directPublicUrl = !isLoggedIn ? getVodPublicPlaybackUrl(video) : '';
 
-      try {
-        watchUrl = getPlaybackUrlFromResponse(await watchVodVideo(videoId));
-      } catch (error) {
-        console.error('watch playback failed:', error);
-      }
-
-      const resolvedUrl = watchUrl || getPlaybackUrlFromResponse(await getVodPlayback(videoId));
-
-      if (!resolvedUrl) {
-        throw new Error('No playback URL returned.');
-      }
-
-      setPlaybackUrl(resolvedUrl);
-    } catch (error) {
-      console.error('fallback playback failed:', error);
-      setHasPlaybackError(true);
-    } finally {
+    if (playerUrl || directPublicUrl) {
+      setPlaybackUrl(playerUrl || directPublicUrl);
       setLoadingPlayback(false);
+      return;
     }
+
+    setHasPlaybackError(true);
+    setLoadingPlayback(false);
   };
 
   useEffect(() => {
@@ -312,8 +243,8 @@ export default function VodPlayerPage({ params }: Props) {
 
   const isInitialLoading =
     !authChecked ||
-    (isLoggedIn && videoQuery.isLoading) ||
-    (shouldFetchOpenVideo && openVideoQuery.isPending);
+    (isLoggedIn && playerQuery.isFetching && !playerQuery.data) ||
+    (!isLoggedIn && openVideoQuery.isFetching && !openVideoQuery.data);
 
   if (isInitialLoading || shouldGoToPay) {
     return (
@@ -464,8 +395,9 @@ export default function VodPlayerPage({ params }: Props) {
   }
 
   if (!video) {
-    const isMissing = isNotFoundError(videoQuery.error) || isNotFoundError(openVideoQuery.error);
-    const isRetrying = videoQuery.isFetching || openVideoQuery.isFetching;
+    const videoError = isLoggedIn ? playerQuery.error : openVideoQuery.error;
+    const isMissing = isNotFoundError(videoError);
+    const isRetrying = playerQuery.isFetching || openVideoQuery.isFetching;
 
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070610] px-4 text-white">
@@ -489,8 +421,8 @@ export default function VodPlayerPage({ params }: Props) {
                 type="button"
                 disabled={isRetrying}
                 onClick={() => {
-                  void videoQuery.refetch();
-                  void openVideoQuery.refetch();
+                  if (isLoggedIn) void playerQuery.refetch();
+                  else void openVideoQuery.refetch();
                 }}
                 className="inline-flex items-center gap-2 rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white disabled:opacity-60"
               >

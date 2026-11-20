@@ -1,40 +1,13 @@
-export type AudiencePaymentType = "stream" | "refund";
-export type AudiencePaymentMethod = "MTN MoMo" | "Airtel Money" | "Card" | "Bank Transfer";
-export type AudiencePaymentStatus = "paid" | "pending" | "failed" | "refunded";
-export type AudienceRefundStatus = "none" | "requested" | "approved" | "processing" | "completed" | "rejected";
+import type { AudiencePayment, AudiencePaymentMethodRecord } from "./audience-types";
 
-export type AudiencePayment = {
-  id: string;
-  eventId: string;
-  eventSlug: string;
-  eventTitle: string;
-  organizerName: string;
-  paymentType: AudiencePaymentType;
-  amount: number;
-  currency: string;
-  paymentMethod: AudiencePaymentMethod;
-  paymentStatus: AudiencePaymentStatus;
-  transactionId: string;
-  receiptNumber: string;
-  receiptUrl: string;
-  paidAt: string;
-  refund: {
-    status: AudienceRefundStatus;
-    requestedAt: string | null;
-    completedAt: string | null;
-    reason: string;
-  };
-  publicEventUrl: string;
-};
-
-export type AudiencePaymentMethodRecord = {
-  id: string;
-  type: "momo" | "airtel_money" | "card" | "bank";
-  label: string;
-  maskedIdentifier: string;
-  isDefault: boolean;
-  lastUsedAt: string;
-};
+export type {
+  AudiencePayment,
+  AudiencePaymentMethodRecord,
+  AudiencePaymentMethod,
+  AudiencePaymentStatus,
+  AudiencePaymentType,
+  AudienceRefundStatus,
+} from "./audience-types";
 
 export const mockAudiencePayments: AudiencePayment[] = [
   {

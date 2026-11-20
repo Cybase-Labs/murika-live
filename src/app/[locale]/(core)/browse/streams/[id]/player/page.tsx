@@ -41,6 +41,7 @@ import {
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
 import { getAuthToken } from '@/services/auth';
+import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
 
 const RAW_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -58,20 +59,6 @@ function buildApiUrl(path: string) {
   }
 
   return `${base}${path}`;
-}
-
-function getLivestreamSocketUrl() {
-  const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
-
-  if (explicitUrl) {
-    return explicitUrl;
-  }
-
-  const base = RAW_API_BASE_URL.replace(/\/+$/, '')
-    .replace(/\/api\/?$/, '')
-    .replace(/\/v1\/?$/, '');
-
-  return `${base}/events-livestream`;
 }
 
 function createClientUuid(prefix: string) {
@@ -140,7 +127,7 @@ function getPlaybackLockKey(streamId: string) {
 }
 
 const PAID_WATCHED_STREAMS_STORAGE_KEY = 'murikaPaidWatchedStreams';
-const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 3_000;
+const PAYMENT_CONFIRMATION_POLL_INTERVAL_MS = 2_000;
 const PAYMENT_CONFIRMATION_MAX_POLLS = 20;
 const STREAM_NOT_VIEWABLE_YET = 'The stream is not available for viewing yet';
 
@@ -167,6 +154,22 @@ type Props = {
   }>;
 };
 
+type OrganizerProfileDetails = {
+  displayName?: string;
+  name?: string;
+  official_name?: string;
+  stage_name?: string;
+  username?: string;
+  avatarUrl?: string;
+  avatar_file_id?: string;
+  avatarFileId?: string;
+  profile_image_file_id?: string;
+  profile_image_url?: string;
+  avatar_url?: string;
+  profileImageFileId?: string;
+  profileImageUrl?: string;
+};
+
 type EventDetails = {
   id: string;
   eventId?: string;
@@ -183,26 +186,15 @@ type EventDetails = {
   coverImageUrl?: string;
   coverImageFileId?: string;
   organiserUserId?: string;
+  creative_profile_id?: string;
+  creativeProfileId?: string;
   capacity?: number;
   registrationsCount?: number;
   ticketMode?: string;
   visibility?: string;
   status?: string;
   creative_names?: string | string[];
-  organiserProfile?: {
-    displayName?: string;
-    name?: string;
-    official_name?: string;
-    stage_name?: string;
-    avatarUrl?: string;
-    avatar_file_id?: string;
-    avatarFileId?: string;
-    profile_image_file_id?: string;
-    profile_image_url?: string;
-    avatar_url?: string;
-    profileImageFileId?: string;
-    profileImageUrl?: string;
-  };
+  organiserProfile?: OrganizerProfileDetails;
   organizerProfile?: EventDetails['organiserProfile'];
   ticketOptions?: Array<{
     id?: string;
@@ -497,6 +489,12 @@ function getPublicEventById(eventId: string, token?: string) {
   const queryString = params.toString();
 
   return apiFetch<EventDetails>(`/v1/events/${eventId}${queryString ? `?${queryString}` : ''}`, {
+    auth: false,
+  });
+}
+
+function getPublicCreatorProfile(profileId: string) {
+  return apiFetch<OrganizerProfileDetails>(`/v1/profiles/${encodeURIComponent(profileId)}`, {
     auth: false,
   });
 }
@@ -858,7 +856,7 @@ function logPaymentDebug(label: string, data: Record<string, any>) {
 }
 
 function pollPaymentStatus(paymentId: string) {
-  const endpoint = `/v1/payments/${paymentId}`;
+  const endpoint = `/v1/payments/status/${paymentId}`;
 
   return apiFetch<PaymentResponse>(endpoint)
     .then(response => {
@@ -1005,7 +1003,7 @@ function getOrganiserProfileImage(event?: EventDetails | null) {
     profile?.profileImageFileId ||
     profile?.avatar_file_id ||
     profile?.avatarFileId;
-  const streamedImage = fileId ? buildApiUrl(`/v1/files/stream/id/${fileId}`) : '';
+  const streamedImage = fileId ? `/api/files/stream/id/${encodeURIComponent(fileId)}` : '';
 
   return (
     streamedImage ||
@@ -1120,7 +1118,20 @@ function getOrganizerAvatar(event?: EventDetails | null) {
     return MIKE_KAYIHURA_PROFILE_IMAGE_URL;
   }
 
-  return getOrganiserProfileImage(event) || '/images/hero-image.png';
+  return getOrganiserProfileImage(event);
+}
+
+function getInitials(name: string) {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(part => part[0])
+      .join('')
+      .toUpperCase() || 'M'
+  );
 }
 
 function getEventDescription(event?: EventDetails | null) {
@@ -2362,7 +2373,7 @@ function StreamGiftButton({ streamId, currency }: { streamId: string; currency: 
   );
 
   const pollGiftPaymentAfterDelay = useCallback(
-    (paymentIdToPoll: string, delayMs = 30_000) => {
+    (paymentIdToPoll: string, delayMs = 2_000) => {
       if (!paymentIdToPoll) return;
 
       clearGiftPollTimer();
@@ -2407,7 +2418,7 @@ function StreamGiftButton({ streamId, currency }: { streamId: string; currency: 
             return;
           }
 
-          pollGiftPaymentAfterDelay(paymentIdToPoll, isIremboGift ? 3_000 : 30_000);
+          pollGiftPaymentAfterDelay(paymentIdToPoll, 2_000);
         } catch (error: any) {
           const message =
             error?.response?.data?.message ||
@@ -2967,6 +2978,7 @@ function StreamUnavailableHero({
   description?: string;
   actionLabel?: string;
 }) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const poster = getEventCover(event || null);
   const organizerName = getOrganizerName(event || null);
   const organizerAvatar = getOrganizerAvatar(event || null);
@@ -2983,55 +2995,77 @@ function StreamUnavailableHero({
       description || ''
     );
 
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [organizerAvatar]);
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-black text-white">
       <Header forceShow />
 
       <img src={poster} alt={title} className="absolute inset-0 h-full w-full object-cover" />
 
-      <div className="absolute inset-0 bg-black/45" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/10" />
-      <div className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black via-black/75 to-transparent" />
+      <div className="absolute inset-0 bg-black/25" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/10" />
+      <div className="absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
 
-      <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 pb-28 pt-32 md:px-20 lg:px-28">
-        <div className="max-w-5xl">
+      <section className="relative z-10 flex min-h-screen items-end px-5 pb-12 pt-28 sm:px-8 sm:pb-16 md:px-14 lg:px-20">
+        <div className="w-full max-w-3xl">
+          <div className="flex items-center gap-3 text-xs font-black uppercase tracking-[0.2em] text-white/75">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#f71849] shadow-[0_0_16px_rgba(247,24,73,0.8)]" />
+            {badge}
+          </div>
+
           <h1
-            className="max-w-4xl text-xl font-black uppercase leading-[0.86] tracking-tight text-white md:text-3xl lg:text-4xl"
+            className="mt-4 max-w-2xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white drop-shadow-[0_3px_18px_rgba(0,0,0,0.95)] sm:text-4xl"
             style={{ fontFamily: 'Glancyr' }}
           >
             {title}
           </h1>
 
-          <div className="mt-7 flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-3">
-              <img
-                src={organizerAvatar}
-                alt={organizerName}
-                className="h-12 w-12 rounded-full border border-white/30 object-cover"
-              />
-              <p className="text-base font-black text-white md:text-lg">{organizerName}</p>
+          <div className="mt-6 flex items-center gap-4">
+            <div
+              role="img"
+              aria-label={`${organizerName} profile`}
+              className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#f71849] to-[#ff8c35] text-base font-black text-white shadow-[0_2px_18px_rgba(0,0,0,0.8)]"
+            >
+              {organizerAvatar && !avatarFailed ? (
+                <img
+                  src={organizerAvatar}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <span aria-hidden="true">{getInitials(organizerName)}</span>
+              )}
             </div>
-
-            <span className="rounded-lg bg-[#f71849] px-4 py-2 text-xs font-black uppercase tracking-wide text-white">
-              {badge}
-            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
+                Presented by
+              </p>
+              <p className="mt-1 truncate text-base font-black text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-lg">
+                {organizerName}
+              </p>
+            </div>
           </div>
 
           {eventDescription && (
-            <p className="mt-6 max-w-3xl text-base leading-7 text-white/80 md:text-lg">
+            <p className="mt-4 line-clamp-2 max-w-2xl text-xs leading-5 text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)] sm:text-sm sm:leading-6">
               {eventDescription}
             </p>
           )}
 
           {shouldShowStatusDescription && (
-            <p className="mt-7 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
+            <p className="mt-3 max-w-2xl text-sm leading-5 text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
               {description}
             </p>
           )}
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             {actionLabel !== 'Stream unavailable' && actionLabel !== STREAM_NOT_VIEWABLE_YET && (
-              <div className="inline-flex items-center gap-3 rounded-full bg-murika-orange px-7 py-4 text-sm font-black text-black shadow-2xl">
+              <div className="inline-flex min-h-11 items-center gap-2 rounded-full bg-murika-orange px-4 py-2 text-sm font-black text-black shadow-lg">
+                <CalendarDays className="h-4 w-4" />
                 {actionLabel}
               </div>
             )}
@@ -3243,6 +3277,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const [activePlaybackUrl, setActivePlaybackUrl] = useState('');
   const [signedPlaybackUrl, setSignedPlaybackUrl] = useState('');
   const [playbackBlockedMessage, setPlaybackBlockedMessage] = useState('');
+  const [remoteLivestreamStatus, setRemoteLivestreamStatus] =
+    useState<LivestreamStatusUpdate | null>(null);
+  const [hasEventStarted, setHasEventStarted] = useState(false);
   const [playerRenderKey, setPlayerRenderKey] = useState(0);
   const socketRef = useRef<ReturnType<typeof io> | null>(null);
   const signedPlaybackRefreshTimerRef = useRef<number | null>(null);
@@ -3375,6 +3412,36 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    if (isReplayAssetRoute || !streamId) return;
+
+    const socket = io(getLivestreamSocketUrl());
+
+    const subscribe = () => {
+      socket.emit('livestream:subscribe', {
+        eventId: initialEventId || undefined,
+        streamId,
+      });
+    };
+    const handleStatusUpdate = (payload: LivestreamStatusUpdate) => {
+      if (
+        (payload.eventId && initialEventId && payload.eventId !== initialEventId) ||
+        (payload.streamId && payload.streamId !== streamId)
+      ) {
+        return;
+      }
+
+      setRemoteLivestreamStatus(payload);
+    };
+
+    socket.on('connect', subscribe);
+    socket.on('livestream:status', handleStatusUpdate);
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [initialEventId, isReplayAssetRoute, streamId]);
+
   const watchQuery = useQuery({
     queryKey: [
       isReplayAssetRoute ? 'recorded-asset-watch' : 'stream-watch-payment-access',
@@ -3398,7 +3465,10 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         userHint: authUserHintRef.current,
       });
     },
-    enabled: Boolean(streamId) && isAuthenticated && !isUpcomingRoute,
+    enabled:
+      Boolean(streamId) &&
+      isAuthenticated &&
+      (!isUpcomingRoute || remoteLivestreamStatus?.appStatus === 'live'),
     retry: false,
     staleTime: Infinity,
     gcTime: 5 * 60 * 1000,
@@ -3416,7 +3486,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const eventQuery = useQuery({
     queryKey: ['public-event-details', resolvedEventId, query?.token],
     queryFn: () => getPublicEventById(resolvedEventId, query?.token),
-    enabled: Boolean(resolvedEventId) && !isReplayAssetRoute && !isUpcomingRoute,
+    enabled: Boolean(resolvedEventId) && !isReplayAssetRoute,
     retry: false,
     staleTime: 30 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -3439,6 +3509,26 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   const eventFromLivestreamInfo = getEventFromLivestreamInfo(livestreamInfoQuery.data);
   const eventFromWatch = getEventFromWatchData(watchData);
   const eventFromError = getEventFromApiError(watchQuery.error);
+  const creatorProfileId =
+    event?.creative_profile_id ||
+    event?.creativeProfileId ||
+    eventFromLivestreamInfo?.creative_profile_id ||
+    eventFromLivestreamInfo?.creativeProfileId ||
+    eventFromWatch?.creative_profile_id ||
+    eventFromWatch?.creativeProfileId ||
+    eventFromError?.creative_profile_id ||
+    eventFromError?.creativeProfileId ||
+    '';
+  const creatorProfileQuery = useQuery({
+    queryKey: ['public-creator-profile', creatorProfileId],
+    queryFn: () => getPublicCreatorProfile(creatorProfileId),
+    enabled: Boolean(creatorProfileId) && !isReplayAssetRoute,
+    retry: false,
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   const watchResponseMessage = getWatchResponseMessage(watchData);
   const watchPayment = getWatchPayment(watchData);
   const watchPaymentId = watchPayment?.paymentId || '';
@@ -3459,26 +3549,51 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
         title: isReplayAssetRoute ? 'Recorded Replay' : 'Livestream',
         isLivestream: !isReplayAssetRoute,
       };
+    const creatorProfile = creatorProfileQuery.data;
+    const organizerProfile = creatorProfile
+      ? {
+          ...(baseEvent.organizerProfile || {}),
+          ...(baseEvent.organiserProfile || {}),
+          ...creatorProfile,
+        }
+      : undefined;
+    const eventWithCreatorProfile = organizerProfile
+      ? {
+          ...baseEvent,
+          organiserProfile: organizerProfile,
+          organizerProfile,
+        }
+      : baseEvent;
 
     if (isUpcomingRoute && !mergedEvent) {
-      return getRouteEventFallback(query, streamId);
+      return {
+        ...getRouteEventFallback(query, streamId),
+        ...(creatorProfile
+          ? {
+              organiserProfile: creatorProfile,
+              organizerProfile: creatorProfile,
+            }
+          : {}),
+      };
     }
 
-    if (!isMikeStream) return baseEvent;
+    if (!isMikeStream) return eventWithCreatorProfile;
 
     return {
-      ...baseEvent,
+      ...eventWithCreatorProfile,
       title:
-        !baseEvent.title || baseEvent.title === 'Livestream'
+        !eventWithCreatorProfile.title || eventWithCreatorProfile.title === 'Livestream'
           ? MIKE_KAYIHURA_EVENT_TITLE
-          : baseEvent.title,
-      description: baseEvent.description || MIKE_KAYIHURA_EVENT_DESCRIPTION,
-      creative_names: baseEvent.creative_names || MIKE_KAYIHURA_ORGANIZER_NAME,
+          : eventWithCreatorProfile.title,
+      description: eventWithCreatorProfile.description || MIKE_KAYIHURA_EVENT_DESCRIPTION,
+      creative_names: eventWithCreatorProfile.creative_names || MIKE_KAYIHURA_ORGANIZER_NAME,
       organiserProfile: {
-        ...(baseEvent.organiserProfile || {}),
-        displayName: baseEvent.organiserProfile?.displayName || MIKE_KAYIHURA_ORGANIZER_NAME,
+        ...(eventWithCreatorProfile.organiserProfile || {}),
+        displayName:
+          eventWithCreatorProfile.organiserProfile?.displayName || MIKE_KAYIHURA_ORGANIZER_NAME,
         profileImageUrl:
-          baseEvent.organiserProfile?.profileImageUrl || MIKE_KAYIHURA_PROFILE_IMAGE_URL,
+          eventWithCreatorProfile.organiserProfile?.profileImageUrl ||
+          MIKE_KAYIHURA_PROFILE_IMAGE_URL,
       },
     };
   }, [
@@ -3486,12 +3601,31 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     eventFromLivestreamInfo,
     eventFromWatch,
     eventFromError,
+    creatorProfileQuery.data,
     resolvedEventId,
     streamId,
     isReplayAssetRoute,
     isUpcomingRoute,
     query,
   ]);
+
+  useEffect(() => {
+    const startsAt = Date.parse(displayEvent.startAt || '');
+    if (!Number.isFinite(startsAt)) {
+      setHasEventStarted(false);
+      return;
+    }
+
+    const updateStartedState = () => setHasEventStarted(startsAt <= Date.now());
+    updateStartedState();
+
+    const timer = window.setTimeout(
+      updateStartedState,
+      Math.max(0, startsAt - Date.now() + 1)
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [displayEvent.startAt]);
 
   const effectiveStreamId = streamId;
   const paymentStreamId =
@@ -3511,7 +3645,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     (!isReplayAssetRoute && !paidWatchData && isPaymentRequiredError(watchQuery.error));
   const playbackUrl = getPlaybackUrl(watchData);
   const sessionId = getWatchSessionId(watchData);
-  const isLive = isStreamLive(watchData);
+  const isLive =
+    remoteLivestreamStatus?.appStatus === 'live' || isStreamLive(watchData);
   const playerPlaybackUrl = isReplayAssetRoute
     ? playbackUrl
     : signedPlaybackUrl || activePlaybackUrl || playbackUrl;
@@ -4060,11 +4195,8 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
         if (STREAM_PAYMENT_PROVIDER === 'mobile_money') {
           toast.success('Payment request sent. Complete the Mobile Money prompt.');
-          setPaymentButtonLabel('Waiting 30 seconds...');
-          window.setTimeout(() => {
-            setPaymentButtonLabel('Checking payment...');
-            void pollPaymentOnce(createdPaymentId);
-          }, 30_000);
+          setPaymentButtonLabel('Checking payment automatically...');
+          void pollPaymentUntilResolved(createdPaymentId);
           return;
         }
 
@@ -4154,7 +4286,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   }, [isReplayAssetRoute, isUpcomingRoute, queryClient, streamId]);
 
   const shouldRequireLogin =
-    !isUpcomingRoute &&
+    (!isUpcomingRoute || isLive) &&
     (!isAuthenticated || Boolean(watchQuery.error && isUnauthorizedError(watchQuery.error)));
 
   useEffect(() => {
@@ -4243,12 +4375,19 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
   if (!isReplayAssetRoute && (!isLive || !playbackUrl)) {
     const liveAtLabel = formatDate(displayEvent?.startAt);
+    const waitingForObs =
+      hasEventStarted &&
+      remoteLivestreamStatus?.status?.toLowerCase() === 'idle';
 
     return (
       <StreamUnavailableHero
         event={displayEvent}
         badge="Not live yet"
-        description={`This livestream is not available yet. It will be live ${liveAtLabel}.`}
+        description={
+          waitingForObs
+            ? 'Murika has not received an OBS signal yet. Confirm the RTMP server URL and stream key in OBS, then start streaming.'
+            : 'The broadcast has not started yet. Check back at the scheduled time.'
+        }
         actionLabel={liveAtLabel}
       />
     );

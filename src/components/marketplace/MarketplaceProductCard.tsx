@@ -193,7 +193,7 @@ export default function MarketplaceProductCard({
 
             {uniqueColors.length > 0 && (
               <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                {/* <Sparkles className="h-3.5 w-3.5 text-primary" /> */}
                 <span className="text-[11px] font-black uppercase tracking-wide text-text-black">
                   {uniqueColors.length} color
                   {uniqueColors.length === 1 ? "" : "s"}

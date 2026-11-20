@@ -90,9 +90,10 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
   return (
     <aside className="flex h-full flex-col border-r border-white/10 bg-zinc-950/80 px-4 py-5 backdrop-blur-xl">
       <Link
-        href={`/${locale}/dashboard`}
+        href={`/${locale}`}
         onClick={onNavigate}
         className="mb-7 flex items-center gap-3 rounded-2xl px-2 py-1"
+        aria-label="Murika Live home"
       >
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white">
           <Logo width={30} height={30} />

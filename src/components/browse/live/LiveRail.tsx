@@ -1,10 +1,12 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { io } from 'socket.io-client';
 import { getLivestreams, type LiveStream } from '@/services/live-events';
+import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
 import LiveStreamCard from './LiveStreamCard';
 
 type Props = {
@@ -34,9 +36,14 @@ export default function LiveRail({
 }: Props) {
   const railRef = useRef<HTMLDivElement | null>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(
+    () => ['livestreams-rail', appStatus || 'all', status || 'all'] as const,
+    [appStatus, status]
+  );
 
   const streamsQuery = useQuery({
-    queryKey: ['livestreams-rail', appStatus || 'all', status || 'all'],
+    queryKey,
     queryFn: () =>
       getLivestreams({
         page: 1,
@@ -45,10 +52,50 @@ export default function LiveRail({
         status,
       }),
     staleTime: 1000 * 60,
-    refetchInterval: appStatus === 'live' || status === 'active' ? 30000 : false,
+    refetchInterval: false,
+    retry: (failureCount, error: any) => {
+      if (error?.response?.status === 401 || error?.response?.status === 403) return false;
+      return failureCount < 1;
+    },
   });
 
   const streams = useMemo(() => normalizeStreams(streamsQuery.data), [streamsQuery.data]);
+
+  useEffect(() => {
+    if (streams.length === 0) return;
+
+    const socket = io(getLivestreamSocketUrl());
+    const subscribe = () => {
+      streams.forEach(stream => {
+        socket.emit('livestream:subscribe', {
+          eventId: stream.eventId || stream.event?.id,
+          streamId: stream.id,
+        });
+      });
+    };
+    const handleStatusUpdate = (payload: LivestreamStatusUpdate) => {
+      const current = streams.find(
+        stream =>
+          stream.id === payload.streamId ||
+          Boolean(payload.eventId && stream.eventId === payload.eventId)
+      );
+      if (
+        !current ||
+        (current.status === payload.status && current.appStatus === payload.appStatus)
+      ) {
+        return;
+      }
+
+      void queryClient.invalidateQueries({ queryKey });
+    };
+
+    socket.on('connect', subscribe);
+    socket.on('livestream:status', handleStatusUpdate);
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [queryClient, queryKey, streams]);
 
   const scroll = (direction: 'left' | 'right') => {
     const rail = railRef.current;

@@ -38,7 +38,7 @@ import {
   X,
 } from 'lucide-react';
 
-import { listVodVideos } from '@/services/vod';
+import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 
 type Props = {
@@ -341,7 +341,7 @@ function mapVodToCard(source: any): VodCard {
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
     viewCount: extractViewCount(source),
     playbackId,
-    isFree: source?.isFree ?? source?.is_free ?? true,
+    isFree: !isPaidVodVideo(source),
     quality: source?.quality || source?.resolution || 'HD',
   };
 }
@@ -372,7 +372,7 @@ function getVideoPoster(item: VodCard) {
 }
 
 function getVideoPreviewUrl(item: VodCard) {
-  if (!item.playbackId) return '';
+  if (item.isFree === false || !item.playbackId) return '';
   return `https://stream.mux.com/${item.playbackId}.m3u8`;
 }
 
@@ -1574,7 +1574,7 @@ function VodRailCard({ item, locale }: { item: VodCard; locale: string }) {
 
                 <h3
                   className="mt-4 line-clamp-1 font-black uppercase text-primary"
-                  style={{ fontFamily: 'Glancyr, Impact, sans-serif', fontSize:'20px' }}
+                  style={{ fontFamily: 'Glancyr, Impact, sans-serif', fontSize: '20px' }}
                 >
                   {item.title}
                 </h3>
@@ -1802,19 +1802,17 @@ export default function VideosOnDemandSection({
       {isLoading ? (
         renderSkeletons()
       ) : isError ? (
-        <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-primary/20 bg-primary/10 px-6 py-8 text-center">
-          <p className="text-lg font-semibold uppercase tracking-wider text-white">
-            Videos are unavailable
-          </p>
+        <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-3xl shrink-0 rounded-2xl border border-primary/20 bg-primary/[0.08] p-5">
+          <p className="text-base font-semibold text-white">Videos are unavailable</p>
 
-          <p className="mt-2 text-sm text-white/65">
+          <p className="mt-1.5 text-sm text-white/65">
             We could not refresh videos on demand right now.
           </p>
 
           <button
             type="button"
             onClick={() => refetch()}
-            className="mt-4 rounded-full bg-white px-4 py-2 text-sm font-black text-black"
+            className="mt-3 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black"
           >
             Try again
           </button>
@@ -1832,14 +1830,22 @@ export default function VideosOnDemandSection({
           )}
         </>
       ) : (
-        <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-6 py-8 text-center">
-          <p className="text-lg font-semibold uppercase tracking-wider text-white">
-            Content coming soon
-          </p>
-
-          <p className="mt-2 text-sm text-white/65">
-            Videos on demand will appear here as soon as creators upload them.
-          </p>
+        <div className="flex w-[calc(100vw-var(--page-gutter)*2)] max-w-3xl shrink-0 flex-col gap-4 rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.06),rgba(255,255,255,0.025))] p-4 sm:flex-row sm:items-center sm:p-5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.06] text-white/75">
+            <Play className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-semibold text-white">No videos yet</p>
+            <p className="mt-1.5 text-sm leading-5 text-white/65">
+              Replays will appear here after creators publish them.
+            </p>
+          </div>
+          <Link
+            href={seeAllHref}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.09]"
+          >
+            View library <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       )}
     </InlineVodRail>

@@ -6,7 +6,6 @@ import { useLocale } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCheck,
-  CheckCircle2,
   DollarSign,
   Loader2,
   Plus,
@@ -193,7 +192,6 @@ function CreateEventPage() {
   const [eventTypeSearch, setEventTypeSearch] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState("");
-  const [successEventId, setSuccessEventId] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -246,12 +244,14 @@ function CreateEventPage() {
 
   const createMutation = useMutation({
     mutationFn: createEvent,
-    onSuccess: (event: any) => {
-      queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["livestreams"] });
-
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["events"], refetchType: "none" }),
+        queryClient.invalidateQueries({ queryKey: ["livestreams"], refetchType: "none" }),
+        queryClient.invalidateQueries({ queryKey: ["creative-events"], refetchType: "none" }),
+      ]);
       toast.success("Event created successfully.");
-      setSuccessEventId(event?.id || event?.data?.id || null);
+      router.replace(`/${locale}/dashboard/creative/events`);
     },
     onError: (error: any) => {
       toast.error(
@@ -411,9 +411,9 @@ function CreateEventPage() {
   };
 
   const buildPayload = (): CreateEventPayload & {
-    playbackPolicy?: "signed";
-    livestreamPlaybackPolicy?: "signed";
-    playback_policy?: "signed";
+    playbackPolicy?: "public" | "signed";
+    livestreamPlaybackPolicy?: "public" | "signed";
+    playback_policy?: "public" | "signed";
   } => {
     const streamPrice = Number(formData.streamPrice || 0);
     const selectedEventTypeDisciplines = selectedEventTypes
@@ -453,9 +453,9 @@ function CreateEventPage() {
         formData.format !== "IN_PERSON" ? cleanText(formData.onlineLink) : "",
       externalRegistrationLink: cleanText(formData.externalRegistrationLink),
       isLivestream: formData.isLivestream,
-      playbackPolicy: formData.isLivestream ? "signed" : undefined,
-      livestreamPlaybackPolicy: formData.isLivestream ? "signed" : undefined,
-      playback_policy: formData.isLivestream ? "signed" : undefined,
+      playbackPolicy: formData.isLivestream ? "public" : undefined,
+      livestreamPlaybackPolicy: formData.isLivestream ? "public" : undefined,
+      playback_policy: formData.isLivestream ? "public" : undefined,
       needsTechnicalSupport: formData.isLivestream
         ? formData.needsTechnicalSupport
         : false,
@@ -479,51 +479,6 @@ function CreateEventPage() {
 
     createMutation.mutate(buildPayload());
   };
-
-  if (successEventId) {
-    return (
-      <main className="min-h-screen bg-[#F9FAFB] px-4 py-10 text-[#3B424E]">
-        <section className="mx-auto flex min-h-[70vh] max-w-3xl items-center justify-center">
-          <div className="w-full rounded-[2rem] border border-[#EAECF0] bg-white p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#aee50b]/20 text-[#3B424E]">
-              <CheckCircle2 className="h-10 w-10 text-[#3B424E]" />
-            </div>
-
-            <p className="mt-6 text-sm font-black uppercase tracking-[0.25em] text-[#f71849]">
-              Event created
-            </p>
-
-            <h1 className="mt-3 text-4xl font-black uppercase tracking-tight text-[#3B424E]">
-              Your event draft is ready
-            </h1>
-
-            <p className="mx-auto mt-4 max-w-xl text-base font-semibold leading-7 text-[#606060]">
-              You can now review the event, publish it, or manage the livestream
-              settings from your profile.
-            </p>
-
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => router.push(`/${locale}/profile`)}
-                className="rounded-full bg-[#f71849] px-6 py-3 text-sm font-black text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1642]"
-              >
-                Go to profile
-              </button>
-
-              <button
-                type="button"
-                onClick={() => router.push(`/${locale}/browse`)}
-                className="rounded-full border border-[#EAECF0] bg-white px-6 py-3 text-sm font-black text-[#3B424E] transition hover:bg-[#F9FAFB]"
-              >
-                View browse page
-              </button>
-            </div>
-          </div>
-        </section>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-[#F9FAFB] text-[#3B424E] px-4 py-8 md:px-8">

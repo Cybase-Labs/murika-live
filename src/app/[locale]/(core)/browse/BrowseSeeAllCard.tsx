@@ -280,7 +280,7 @@ function getPoster(item: BrowseSeeAllCardItem) {
 }
 
 function getPreviewUrl(item: BrowseSeeAllCardItem) {
-  if (item.isLive) return '';
+  if (item.isLive || item.isFree === false) return '';
 
   if (item.playbackId) {
     return `https://stream.mux.com/${item.playbackId}.m3u8`;
@@ -1062,7 +1062,7 @@ export default function BrowseSeeAllCard({ item, locale, onPreviewItem }: Props)
             >
               <h3
                 className="line-clamp-2 text-xl font-black uppercase leading-tight text-white transition group-hover:text-primary"
-                style={{ fontFamily: "Glancyr" }}
+                style={{ fontFamily: 'Glancyr' }}
               >
                 {item.title}
               </h3>

@@ -55,5 +55,5 @@ export function getStreamGifts(streamId: string, page = 1, limit = 50) {
 }
 
 export function pollGiftPayment(paymentId: string) {
-  return apiFetch<PaymentResponse>(`/api/v1/payments/${paymentId}`);
+  return apiFetch<PaymentResponse>(`/api/v1/payments/status/${paymentId}`);
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { CalendarClock, History, Play, Radio, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const WATCH_HISTORY_STORAGE_KEY = 'murikaPaidWatchedStreams';
 
@@ -22,42 +22,12 @@ type WatchHistoryItem = {
   artist: string;
   image?: string;
   playbackId?: string;
+  recordingId?: string;
   watchedAt?: string;
   startAt?: string;
   endAt?: string;
   progress?: number;
-  note?: string;
 };
-
-const FALLBACK_HISTORY: WatchHistoryItem[] = [
-  {
-    id: 'demo-1',
-    title: 'Murika Live Sessions',
-    artist: 'Murika Creator',
-    image: DEFAULT_IMAGES[0],
-    progress: 72,
-    watchedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    note: 'Resume from your last unlocked stream',
-  },
-  {
-    id: 'demo-2',
-    title: 'Creative Night Replay',
-    artist: 'Murika Live',
-    image: DEFAULT_IMAGES[1],
-    progress: 46,
-    watchedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-    note: 'Continue watching',
-  },
-  {
-    id: 'demo-3',
-    title: 'Studio Session Highlights',
-    artist: 'Murika Artists',
-    image: DEFAULT_IMAGES[2],
-    progress: 88,
-    watchedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-    note: 'Nearly finished',
-  },
-];
 
 function getFallbackImage(index: number) {
   return DEFAULT_IMAGES[index % DEFAULT_IMAGES.length];
@@ -105,8 +75,8 @@ function formatLastWatched(value?: string) {
   }).format(date);
 }
 
-function normalizeHistoryItem(entry: any, index: number): WatchHistoryItem | null {
-  const streamId = entry?.streamId || entry?.stream_id || entry?.id;
+function normalizeHistoryItem(entry: any): WatchHistoryItem | null {
+  const streamId = entry?.streamRouteId || entry?.streamId || entry?.stream_id || entry?.id;
   const title = entry?.title || entry?.event?.title;
 
   if (!streamId || !title) return null;
@@ -117,19 +87,49 @@ function normalizeHistoryItem(entry: any, index: number): WatchHistoryItem | nul
     eventId: entry?.eventId || entry?.event_id || entry?.event?.id,
     title: String(title),
     artist: entry?.artist || entry?.creative_names || entry?.event?.creative_names || 'Murika',
-    image: entry?.image || entry?.coverImageUrl || entry?.event?.coverImageUrl || getFallbackImage(index),
+    image: entry?.image || entry?.coverImageUrl || entry?.event?.coverImageUrl,
     playbackId: entry?.playbackId,
+    recordingId:
+      entry?.recordingId ||
+      entry?.recording_id ||
+      entry?.assetId ||
+      entry?.asset_id ||
+      entry?.muxAssetId ||
+      entry?.mux_asset_id,
     watchedAt: entry?.watchedAt || entry?.updatedAt || entry?.createdAt,
     startAt: entry?.startAt || entry?.event?.startAt,
     endAt: entry?.endAt || entry?.event?.endAt,
-    progress: Number.isFinite(Number(entry?.progress)) ? Number(entry.progress) : undefined,
-    note: entry?.note || 'Ready to resume',
+    progress:
+      entry?.progress !== undefined &&
+      entry?.progress !== null &&
+      Number.isFinite(Number(entry.progress))
+        ? Number(entry.progress)
+        : undefined,
   };
+}
+
+function getPlayerHref(locale: string, item: WatchHistoryItem) {
+  const params = new URLSearchParams({ autoplay: '1' });
+
+  if (item.eventId) params.set('eventId', item.eventId);
+  if (item.title) params.set('title', item.title);
+  if (item.artist) params.set('artist', item.artist);
+  if (item.image) params.set('image', item.image);
+  if (item.startAt) params.set('startAt', item.startAt);
+
+  if (item.recordingId) {
+    params.set('source', 'asset');
+    params.set('streamId', item.streamId || '');
+    return `/${locale}/browse/streams/${item.recordingId}/player?${params.toString()}`;
+  }
+
+  return `/${locale}/browse/streams/${item.streamId}/player?${params.toString()}`;
 }
 
 export default function WatchHistoryPage() {
   const locale = useLocale();
   const [savedItems, setSavedItems] = useState<WatchHistoryItem[]>([]);
+  const [isHistoryLoaded, setIsHistoryLoaded] = useState(false);
 
   useEffect(() => {
     const loadHistory = () => {
@@ -137,14 +137,25 @@ export default function WatchHistoryPage() {
         const raw = window.localStorage.getItem(WATCH_HISTORY_STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
         const next = Array.isArray(parsed)
-          ? parsed
-              .map((entry, index) => normalizeHistoryItem(entry, index))
-              .filter(Boolean)
+          ? parsed.map(normalizeHistoryItem).filter(Boolean)
           : [];
 
-        setSavedItems(next as WatchHistoryItem[]);
+        setSavedItems(
+          (next as WatchHistoryItem[]).sort(
+            (left, right) => {
+              const leftDate = Date.parse(left.watchedAt || '');
+              const rightDate = Date.parse(right.watchedAt || '');
+              return (
+                (Number.isFinite(rightDate) ? rightDate : 0) -
+                (Number.isFinite(leftDate) ? leftDate : 0)
+              );
+            }
+          )
+        );
       } catch {
         setSavedItems([]);
+      } finally {
+        setIsHistoryLoaded(true);
       }
     };
 
@@ -159,28 +170,28 @@ export default function WatchHistoryPage() {
     };
   }, []);
 
-  const items = useMemo(
-    () => (savedItems.length > 0 ? savedItems : FALLBACK_HISTORY),
-    [savedItems]
-  );
+  const items = savedItems;
   const heroItem = items[0];
-  const heroPoster = getPoster(heroItem, 0);
+  const heroPoster = heroItem ? getPoster(heroItem, 0) : null;
 
   return (
     <main className="min-h-screen bg-[#05050b] text-white">
-      <section className="relative min-h-[72vh] overflow-hidden px-[var(--page-gutter)] pb-14 pt-36">
-        <img
-          src={heroPoster}
-          alt={heroItem.title}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-black/60" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/82 to-black/30" />
-        <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-[#05050b] to-transparent" />
+      <section className="relative min-h-[52vh] overflow-hidden px-[var(--page-gutter)] pb-12 pt-36">
+        {heroPoster ? (
+          <img
+            src={heroPoster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_25%,rgba(247,24,73,0.2),transparent_38%),linear-gradient(135deg,#14121a,#05050b_70%)]" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-black/35" />
+        <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#05050b] to-transparent" />
 
-        <div className="relative z-10 mx-auto flex min-h-[54vh] max-w-7xl flex-col justify-end">
+        <div className="relative z-10 mx-auto flex min-h-[36vh] max-w-7xl flex-col justify-end">
           <div className="max-w-4xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-[0.28em] text-murika-yellow backdrop-blur">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-murika-yellow backdrop-blur">
               <History className="h-4 w-4" />
               Viewer Library
             </div>
@@ -193,8 +204,8 @@ export default function WatchHistoryPage() {
             </h1>
 
             <p className="mt-6 max-w-2xl text-base font-semibold leading-8 text-white/72 md:text-lg">
-              Resume paid streams and replays you unlocked on Murika. Your most recent watch is
-              ready first, with quick paths back to the player.
+              Pick up where you left off or revisit a stream you unlocked. Your latest activity
+              appears first.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -222,7 +233,7 @@ export default function WatchHistoryPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
-              Paid and Watched
+              Your library
             </p>
             <h2 className="mt-2 text-2xl font-black uppercase text-white md:text-3xl">
               Continue watching
@@ -230,88 +241,125 @@ export default function WatchHistoryPage() {
           </div>
 
           <p className="text-sm font-semibold text-white/50">
-            {savedItems.length > 0
-              ? `${savedItems.length} saved ${savedItems.length === 1 ? 'stream' : 'streams'}`
-              : 'Preview library'}
+            {isHistoryLoaded
+              ? `${items.length} ${items.length === 1 ? 'item' : 'items'}`
+              : 'Loading'}
           </p>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {items.map((item, index) => {
-            const poster = getPoster(item, index);
-            const progress = Math.max(12, Math.min(100, item.progress ?? 100));
-            const playerHref = item.streamId
-              ? `/${locale}/browse/streams/${item.streamId}/player?autoplay=1`
-              : `/${locale}/browse`;
-            const detailsHref = item.eventId
-              ? `/${locale}/browse/events/${item.eventId}`
-              : `/${locale}/browse`;
+        {!isHistoryLoaded ? (
+          <div role="status" className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-10 text-center text-sm text-white/60">
+            Loading your watch history…
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/15 bg-white/[0.025] px-6 py-12 text-center">
+            <History className="h-10 w-10 text-white/45" />
+            <h3 className="mt-4 text-lg font-black text-white">No watch history yet</h3>
+            <p className="mt-2 max-w-md text-sm leading-6 text-white/60">
+              Streams you unlock will appear here, ready to watch again.
+            </p>
+            <Link
+              href={`/${locale}/browse`}
+              className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#f71849] px-5 text-sm font-black text-white transition hover:bg-[#de1642]"
+            >
+              <Radio className="h-4 w-4" />
+              Explore streams
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {items.map((item, index) => {
+              const poster = getPoster(item, index);
+              const progress =
+                typeof item.progress === 'number'
+                  ? Math.max(0, Math.min(100, item.progress))
+                  : null;
+              const playerHref = getPlayerHref(locale, item);
+              const detailsHref = item.eventId
+                ? `/${locale}/browse/events/${item.eventId}`
+                : `/${locale}/browse`;
 
-            return (
-              <article
-                key={`${item.id}-${index}`}
-                className="group overflow-hidden rounded-[18px] border border-white/10 bg-white/[0.045] shadow-[0_22px_70px_rgba(0,0,0,0.32)] backdrop-blur"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden bg-[#111]">
-                  <img
-                    src={poster}
-                    alt={item.title}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    onError={event => {
-                      event.currentTarget.src = getFallbackImage(index);
-                    }}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/86 via-black/12 to-transparent" />
-                  <div className="absolute left-4 top-4 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-white backdrop-blur">
-                    {progress}% watched
-                  </div>
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <p className="line-clamp-2 text-lg font-black uppercase leading-tight text-white">
-                      {item.title}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-white/45">
-                    <CalendarClock className="h-3.5 w-3.5 text-[#f98d21]" />
-                    {formatLastWatched(item.watchedAt)}
-                  </div>
-
-                  <p className="mt-3 line-clamp-1 text-sm font-black text-white/70">
-                    {item.artist}
-                  </p>
-
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-[#f71849]"
-                      style={{ width: `${progress}%` }}
+              return (
+                <article
+                  key={`${item.id}-${index}`}
+                  className="group overflow-hidden rounded-xl border border-white/10 bg-[#111116] shadow-[0_18px_48px_rgba(0,0,0,0.3)] transition duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-[#17171d]">
+                    <img
+                      src={poster}
+                      alt={item.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                      onError={event => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src = getFallbackImage(index);
+                      }}
                     />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+                    <span className="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.15em] text-white backdrop-blur">
+                      {progress === null
+                        ? item.recordingId
+                          ? 'Replay available'
+                          : 'Watched'
+                        : `${Math.round(progress)}% watched`}
+                    </span>
+                    <div className="absolute inset-x-4 bottom-4">
+                      <p className="line-clamp-2 text-lg font-black leading-tight text-white drop-shadow-lg">
+                        {item.title}
+                      </p>
+                    </div>
                   </div>
 
-                  <p className="mt-3 min-h-5 text-sm font-semibold text-white/52">{item.note}</p>
+                  <div className="space-y-4 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 truncate text-sm font-bold text-white/80">
+                        {item.artist}
+                      </p>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-white/50">
+                        <CalendarClock className="h-3.5 w-3.5 text-[#f98d21]" />
+                        {formatLastWatched(item.watchedAt)}
+                      </span>
+                    </div>
 
-                  <div className="mt-5 flex gap-3">
-                    <Link
-                      href={playerHref}
-                      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-black text-black transition hover:bg-white/90"
-                    >
-                      <Play className="h-4 w-4 fill-current" />
-                      Resume
-                    </Link>
+                    {progress !== null && (
+                      <div
+                        role="progressbar"
+                        aria-label={`${Math.round(progress)} percent watched`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(progress)}
+                        className="h-1.5 overflow-hidden rounded-full bg-white/10"
+                      >
+                        <div
+                          className="h-full rounded-full bg-[#f71849]"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    )}
 
-                    <Link
-                      href={detailsHref}
-                      className="inline-flex h-11 items-center justify-center rounded-full border border-white/15 bg-white/5 px-5 text-sm font-black text-white transition hover:bg-white/10"
-                    >
-                      Details
-                    </Link>
+                    <div className="flex gap-2.5">
+                      <Link
+                        href={playerHref}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-black text-black transition hover:bg-white/90"
+                      >
+                        <Play className="h-4 w-4 fill-current" />
+                        {progress !== null && progress > 0 && progress < 100
+                          ? 'Resume'
+                          : 'Watch again'}
+                      </Link>
+                      <Link
+                        href={detailsHref}
+                        className="inline-flex h-11 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] px-4 text-sm font-bold text-white transition hover:bg-white/10"
+                      >
+                        Details
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
     </main>
   );

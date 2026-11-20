@@ -1,21 +1,23 @@
-import { Download, LifeBuoy } from "lucide-react";
-import { ActionButton, PageHeader } from "@/components/dashboard";
+import Link from "next/link";
+import { Search } from "lucide-react";
+import { useLocale } from "next-intl";
+import { PageHeader } from "@/components/dashboard";
 
 export default function PaymentsHeader() {
+  const locale = useLocale();
+
   return (
     <PageHeader
       eyebrow="Audience"
-      title="Livestream Payments & Receipts"
-      description="Track your livestream access payments, receipts, failed payments, and refunds."
+      title="Payments"
+      description="Review your purchases, payment status, and invoice numbers."
       action={
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <ActionButton type="button">
-            <Download className="h-4 w-4" />Download Statement
-          </ActionButton>
-          <ActionButton type="button" variant="secondary">
-            <LifeBuoy className="h-4 w-4" />Contact Support
-          </ActionButton>
-        </div>
+        <Link
+          href={`/${locale}/browse`}
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90"
+        >
+          <Search className="h-4 w-4" />Explore events
+        </Link>
       }
     />
   );

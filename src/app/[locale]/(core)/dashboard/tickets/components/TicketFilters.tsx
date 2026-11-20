@@ -1,6 +1,6 @@
 "use client";
 
-import { FilterTabs, SearchInput } from "@/components/dashboard";
+import { CollapsibleFilters, SearchInput } from "@/components/dashboard";
 import type { AudienceTicket } from "@/lib/dashboard/mock-tickets";
 import { matchesTicketTab, type TicketTab } from "./ticket-utils";
 
@@ -13,9 +13,9 @@ type TicketFiltersProps = {
 };
 
 const tabLabels: Array<{ label: string; value: TicketTab }> = [
-  { label: "All", value: "all" },
+  { label: "All access", value: "all" },
   { label: "Upcoming", value: "upcoming" },
-  { label: "Live Access", value: "live" },
+  { label: "Live", value: "live" },
   { label: "Active", value: "active" },
   { label: "Completed", value: "completed" },
   { label: "Refunded", value: "refunded" },
@@ -29,22 +29,36 @@ export default function TicketFilters({
   onTabChange,
   onSearchChange,
 }: TicketFiltersProps) {
-  const tabs = tabLabels.map((tab) => ({
-    ...tab,
-    count: tickets.filter((ticket) => matchesTicketTab(ticket, tab.value)).length,
-  }));
+  const selectedCount = tickets.filter(ticket => matchesTicketTab(ticket, activeTab)).length;
 
   return (
-    <div className="space-y-4">
-      <FilterTabs tabs={tabs} activeValue={activeTab} onChange={(value) => onTabChange(value as TicketTab)} />
-      <div className="rounded-[28px] border border-white/10 bg-white/[0.045] p-4 shadow-2xl shadow-black/15">
+    <CollapsibleFilters activeCount={Number(Boolean(search.trim())) + Number(activeTab !== "all")}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <SearchInput
+          className="min-w-0 flex-1"
           label="Search stream access"
           placeholder="Event title or organizer"
           value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
+          onChange={event => onSearchChange(event.target.value)}
         />
+        <label className="block w-full sm:w-52">
+          <span className="mb-2 block text-sm font-semibold text-zinc-300">Status</span>
+          <select
+            value={activeTab}
+            onChange={event => onTabChange(event.target.value as TicketTab)}
+            className="h-[46px] w-full rounded-2xl border border-white/10 bg-[#15151d] px-4 text-sm text-white outline-none transition focus:border-primary/60"
+          >
+            {tabLabels.map(tab => (
+              <option key={tab.value} value={tab.value}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="pb-3 text-xs text-zinc-500 sm:whitespace-nowrap">
+          {selectedCount} {selectedCount === 1 ? "event" : "events"}
+        </p>
       </div>
-    </div>
+    </CollapsibleFilters>
   );
 }

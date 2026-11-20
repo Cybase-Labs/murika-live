@@ -2,7 +2,7 @@ import type {
   AudienceStreamAccessStatus,
   AudienceStreamPaymentStatus,
   AudienceTicket,
-} from "@/lib/dashboard/mock-tickets";
+} from "@/lib/dashboard/audience-types";
 
 export type TicketTab = "all" | "upcoming" | "live" | "active" | "completed" | "refunded" | "failed";
 
@@ -12,6 +12,7 @@ export function ticketStatusLabel(status: AudienceStreamAccessStatus) {
     upcoming: "Upcoming",
     live_available: "Live access available",
     completed: "Completed",
+    pending: "Pending payment",
     refunded: "Refunded",
     failed: "Failed",
   };
@@ -66,7 +67,9 @@ export function ticketSortPriority(ticket: AudienceTicket) {
 }
 
 export function formatTicketDate(date: string, time: string) {
+  if (!date) return "Date to be announced";
   const value = new Date(`${date}T${time}`);
+  if (Number.isNaN(value.getTime())) return "Date to be announced";
 
   return new Intl.DateTimeFormat("en", {
     month: "short",

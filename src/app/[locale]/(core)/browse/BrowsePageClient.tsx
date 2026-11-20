@@ -1,6 +1,5 @@
 'use client';
 
-import { API_BASE_URL } from '@/config/api';
 import Link from 'next/link';
 import {
   useCallback,
@@ -51,7 +50,7 @@ import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
-import { listVodVideos } from '@/services/vod';
+import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import BrowseCartOverlay from '@/components/BrowseCartOverlay';
 import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
@@ -59,24 +58,7 @@ import LoginModal from '@/components/auth/LoginModal';
 import { useRouter } from 'next/navigation';
 import { getAuthToken } from '@/services/auth';
 import { io } from 'socket.io-client';
-
-const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  API_BASE_URL;
-
-function getLivestreamSocketUrl() {
-  const explicitUrl = process.env.NEXT_PUBLIC_LIVESTREAM_SOCKET_URL;
-
-  if (explicitUrl) {
-    return explicitUrl;
-  }
-
-  const base = RAW_API_BASE_URL.replace(/\/+$/, '')
-    .replace(/\/api\/?$/, '')
-    .replace(/\/v1\/?$/, '');
-
-  return `${base}/events-livestream`;
-}
+import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
 
 type BrowsePageClientProps = {
   locale: string;
@@ -132,6 +114,15 @@ type ProtectedNavigateHandler = (href: string) => void;
 type ProtectedActionHandler = (action: () => void) => void;
 
 const RAIL_ARROW_HOVER_EVENT = 'murika:rail-arrow-hover';
+
+function retryLivestreamQuery(failureCount: number, error: any) {
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('authentication required') || message.includes('access denied')) {
+    return false;
+  }
+
+  return failureCount < 1;
+}
 
 const HERO_VIDEO =
   'https://res.cloudinary.com/veeps/video/fetch/t_video_hero_lg_webm/https://stream.mux.com/ACHQtkyq01Ih01j3400EzU5diiaC02XbZdWIvcESnGpbEzY/high.mp4';
@@ -837,6 +828,10 @@ function getShowPreviewUrl(item: ShowCard) {
     return '';
   }
 
+  if (item.playbackKind === 'vod' && item.isFree === false) {
+    return '';
+  }
+
   if (item.playbackId) {
     return `https://stream.mux.com/${item.playbackId}.m3u8`;
   }
@@ -845,7 +840,7 @@ function getShowPreviewUrl(item: ShowCard) {
 }
 
 function getHeroBackgroundVideoUrl(item: ShowCard) {
-  if (item.playbackKind !== 'vod' || !item.playbackId) return '';
+  if (item.playbackKind !== 'vod' || item.isFree === false || !item.playbackId) return '';
 
   return `https://stream.mux.com/${item.playbackId}.m3u8`;
 }
@@ -2511,30 +2506,28 @@ function RailUnavailableState({
   tone?: 'empty' | 'error';
 }) {
   return (
-    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-5xl shrink-0 rounded-xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025))] px-6 py-8 shadow-[0_18px_48px_rgba(0,0,0,0.2)] backdrop-blur sm:px-8 md:py-10">
-      <div className="flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center">
+    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-3xl shrink-0 rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.06),rgba(255,255,255,0.025))] p-4 shadow-lg shadow-black/15 backdrop-blur sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div
-          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border ${
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
             tone === 'error'
               ? 'border-primary/35 bg-primary/15 text-primary'
               : 'border-white/15 bg-white/10 text-white'
           }`}
         >
-          <Icon className="h-6 w-6" />
+          <Icon className="h-5 w-5" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <h3 className="text-xl font-semibold uppercase tracking-wider text-white md:text-2xl">
-            {title}
-          </h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65 md:text-base">{message}</p>
+          <h3 className="text-base font-semibold text-white md:text-lg">{title}</h3>
+          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-white/65">{message}</p>
         </div>
 
         {onAction && actionLabel && (
           <button
             type="button"
             onClick={onAction}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white transition hover:bg-primary/90"
           >
             <RefreshCw className="h-4 w-4" />
             {actionLabel}
@@ -2549,12 +2542,24 @@ function EmptyRailMessage({
   title,
   message,
   icon,
+  actionLabel,
+  onAction,
 }: {
   title: string;
   message: string;
   icon: ComponentType<{ className?: string }>;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
-  return <RailUnavailableState title={title} message={message} icon={icon} />;
+  return (
+    <RailUnavailableState
+      title={title}
+      message={message}
+      icon={icon}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />
+  );
 }
 
 function FeaturedArtistCard({ artist }: { artist: any }) {
@@ -3026,7 +3031,7 @@ function mapVodToShowCard(source: any): ShowCard {
     image: getVodImageFromSource(source),
     badge: 'Video on Demand',
     isLive: false,
-    isFree: source?.isFree ?? source?.is_free ?? true,
+    isFree: !isPaidVodVideo(source),
     playbackId,
     viewCount: getViewCount(source),
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
@@ -3136,6 +3141,19 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [viewerCounts, setViewerCounts] = useState<Record<string, number>>({});
   const [paidWatchedStreams, setPaidWatchedStreams] = useState<ShowCard[]>([]);
+  const [hasAuthToken, setHasAuthToken] = useState(false);
+
+  useEffect(() => {
+    const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
+    updateAuthState();
+    window.addEventListener('auth:changed', updateAuthState);
+    window.addEventListener('murika:auth-changed', updateAuthState);
+
+    return () => {
+      window.removeEventListener('auth:changed', updateAuthState);
+      window.removeEventListener('murika:auth-changed', updateAuthState);
+    };
+  }, []);
 
   const safeT = (key: string, fallback: string) => {
     try {
@@ -3209,10 +3227,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 300000,
     gcTime: 15 * 60_000,
-    retry: 1,
-    refetchInterval: 300000,
+    retry: retryLivestreamQuery,
+    refetchInterval: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3238,9 +3257,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    // The replay rail is currently hidden. Don't fetch a page of replay assets
+    // until that section is shown again.
+    enabled: false,
     staleTime: 900000,
     gcTime: 15 * 60_000,
-    retry: 1,
+    retry: retryLivestreamQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3266,9 +3288,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 600000,
     gcTime: 15 * 60_000,
-    retry: 1,
+    retry: retryLivestreamQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3294,9 +3317,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken,
     staleTime: 600000,
     gcTime: 15 * 60_000,
-    retry: 1,
+    retry: retryLivestreamQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3625,15 +3649,54 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   }, []);
 
   useEffect(() => {
-    const streamIds = [...mappedLivestreams, ...mappedUpcoming]
-      .map(item => item.streamRouteId)
-      .filter(Boolean) as string[];
+    const subscriptions = new Map<string, { eventId?: string; streamId: string }>();
 
-    if (streamIds.length === 0) return;
+    [...mappedLivestreams, ...mappedUpcoming].forEach(item => {
+      if (!item.streamRouteId) return;
 
-    const socket = io(getLivestreamSocketUrl(), {
-      transports: ['websocket'],
-      forceNew: true,
+      const subscription = {
+        eventId: item.eventId,
+        streamId: item.streamRouteId,
+      };
+      subscriptions.set(`${subscription.eventId || ''}:${subscription.streamId}`, subscription);
+    });
+
+    if (subscriptions.size === 0) return;
+
+    const socket = io(getLivestreamSocketUrl(), { forceNew: true });
+
+    socket.on('connect', () => {
+      subscriptions.forEach(subscription => {
+        socket.emit('livestream:subscribe', subscription);
+      });
+    });
+
+    socket.on('livestream:status', (payload: LivestreamStatusUpdate) => {
+      const queryKeys = [
+        ['livestreams', 'active', LIVE_PAGE_SIZE],
+        ['livestreams', 'ended', RECENT_LIVE_PAGE_SIZE],
+        ['upcomingEvents', 'scheduled', UPCOMING_PAGE_SIZE],
+      ];
+      const currentStream = queryKeys
+        .flatMap(queryKey => {
+          const cached = queryClient.getQueryData<any>(queryKey);
+          return cached?.pages?.flatMap((page: any) => normalizeArray(page)) || [];
+        })
+        .find(
+          (stream: any) =>
+            (payload.streamId && stream?.id === payload.streamId) ||
+            (payload.eventId && stream?.eventId === payload.eventId)
+        );
+
+      if (
+        !currentStream ||
+        (currentStream.status === payload.status && currentStream.appStatus === payload.appStatus)
+      ) {
+        return;
+      }
+
+      void queryClient.invalidateQueries({ queryKey: ['livestreams'] });
+      void queryClient.invalidateQueries({ queryKey: ['upcomingEvents'] });
     });
 
     socket.on('livestream:viewers', (payload: { streamId?: string; viewers?: number }) => {
@@ -3666,7 +3729,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     return () => {
       socket.disconnect();
     };
-  }, [mappedLivestreams, mappedUpcoming]);
+  }, [mappedLivestreams, mappedUpcoming, queryClient]);
 
   const toggleMyShow = (id: string) => {
     setMyShows(prev => {
@@ -3743,8 +3806,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     : heroIsVod
       ? safeT('watchNow', 'Watch Now')
       : heroCtaItem?.isFree
-      ? safeT('watchNow', 'Watch Now')
-      : safeT('getTicket', 'Get Ticket');
+        ? safeT('watchNow', 'Watch Now')
+        : safeT('getTicket', 'Get Ticket');
   const heroCtaHref = isFallbackHero ? `/${locale}/events` : getShowHref(locale, heroCtaItem);
   const heroCtaPlayerHref = isFallbackHero ? null : getPlayerHref(locale, heroCtaItem);
   const heroIsUpcoming =
@@ -4093,9 +4156,11 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </>
           ) : (
             <EmptyRailMessage
-              title="Content coming soon"
-              message="No streams are live right now. New broadcasts will appear here as soon as they start."
+              title="Nothing live right now"
+              message="Browse upcoming broadcasts and come back when a show goes live."
               icon={Radio}
+              actionLabel="Browse upcoming"
+              onAction={() => router.push(`/${locale}/browse/see-all/upcoming`)}
             />
           )}
         </InlineRail>
@@ -4151,8 +4216,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </>
           ) : (
             <EmptyRailMessage
-              title="Content coming soon"
-              message="No upcoming streams are scheduled yet. New announcements will appear here as soon as they are ready."
+              title="No upcoming streams yet"
+              message="New broadcasts will appear here as soon as they are scheduled."
               icon={CalendarClock}
             />
           )}
@@ -4219,8 +4284,8 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </>
           ) : (
             <EmptyRailMessage
-              title="Content coming soon"
-              message="Recently ended livestreams will appear here after broadcasts finish."
+              title="No recent streams yet"
+              message="Recently ended broadcasts will appear here after a show finishes."
               icon={Radio}
             />
           )}

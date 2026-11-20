@@ -14,12 +14,16 @@ import {
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
-import { pollPayment } from '@/app/[locale]/(core)/features/stream-player/api/payments';
+import {
+  getPaymentStatus as readPaymentStatus,
+  pollPayment,
+} from '@/app/[locale]/(core)/features/stream-player/api/payments';
 import {
   formatVodMoney,
   getOpenVodVideo,
   getVodThumbnail,
-  getVodVideo,
+  getVodPlayerData,
+  isPaidVodVideo,
   payForVodVideo,
 } from '@/services/vod';
 
@@ -58,7 +62,7 @@ function getVideoAmount(video: any) {
 }
 
 function contentLooksPaid(video: any) {
-  return Boolean(video?.isPaidContent) || getVideoAmount(video) > 0;
+  return isPaidVodVideo(video);
 }
 
 function getPaymentStatus(video: any) {
@@ -207,44 +211,42 @@ export default function VodPaymentPage({ params }: Props) {
    * Open endpoint for display.
    * This avoids 403 before payment.
    */
+  const playerQuery = useQuery({
+    queryKey: ['vod-player', videoId, 'access'],
+    queryFn: () => getVodPlayerData(videoId, false),
+    enabled: authChecked && isLoggedIn,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
   const openVideoQuery = useQuery({
     queryKey: ['vod-video-open', videoId],
     queryFn: () => getOpenVodVideo(videoId),
-    enabled: authChecked,
+    enabled: authChecked && !isLoggedIn,
+    staleTime: 60_000,
     retry: false,
+    refetchOnWindowFocus: false,
   });
 
-  /**
-   * Protected endpoint is used only to check payment/access status.
-   * It may return 403 before payment, and that is expected.
-   */
-  const accessQuery = useQuery({
-    queryKey: ['vod-video-access', videoId],
-    queryFn: () => getVodVideo(videoId),
-    enabled: authChecked && isLoggedIn,
-    retry: false,
-  });
-
-  const video = accessQuery.data || openVideoQuery.data;
-  const displayVideo = openVideoQuery.data || accessQuery.data;
-
-  const accessGranted = hasPaidAccess(accessQuery.data);
-  const accessKnownUnpaid =
-    hasKnownUnpaidStatus(accessQuery.data) || isPaymentRequiredError(accessQuery.error);
+  const video = isLoggedIn ? playerQuery.data : openVideoQuery.data;
+  const displayVideo = video;
+  const accessGranted = hasPaidAccess(video);
+  const openVideoLooksPaid = contentLooksPaid(video);
+  const accessKnownUnpaid = hasKnownUnpaidStatus(video) || (isLoggedIn && openVideoLooksPaid && !accessGranted);
 
   const shouldSkipPay =
     authChecked &&
-    isLoggedIn &&
-    Boolean(accessQuery.data) &&
-    (accessGranted || !contentLooksPaid(accessQuery.data));
+    Boolean(video) &&
+    (!openVideoLooksPaid || (isLoggedIn && accessGranted));
 
   useEffect(() => {
-    if (!authChecked || !isLoggedIn) return;
+    if (!authChecked) return;
 
     if (shouldSkipPay) {
       router.replace(playerHref);
     }
-  }, [authChecked, isLoggedIn, shouldSkipPay, router, playerHref]);
+  }, [authChecked, shouldSkipPay, router, playerHref]);
 
   const paymentMutation = useMutation({
     mutationFn: async () => {
@@ -274,10 +276,7 @@ export default function VodPaymentPage({ params }: Props) {
     onSuccess: async (payment: any) => {
       setPaymentCreated(true);
 
-      await queryClient.invalidateQueries({ queryKey: ['vod-video', videoId] });
-      await queryClient.invalidateQueries({
-        queryKey: ['vod-video-access', videoId],
-      });
+      await queryClient.invalidateQueries({ queryKey: ['vod-player', videoId] });
       await queryClient.invalidateQueries({
         queryKey: ['vod-video-open', videoId],
       });
@@ -340,8 +339,12 @@ export default function VodPaymentPage({ params }: Props) {
 
     try {
       if (paymentIdToPoll) {
-        const paymentStatus = await pollPayment(paymentIdToPoll);
-        const status = getPaymentStatus(paymentStatus);
+        let paymentStatus = await readPaymentStatus(paymentIdToPoll);
+        let status = getPaymentStatus(paymentStatus);
+        if (!isSuccessStatus(status) && !isFailedStatus(status)) {
+          paymentStatus = await pollPayment(paymentIdToPoll);
+          status = getPaymentStatus(paymentStatus);
+        }
 
         if (isSuccessStatus(status)) {
           router.push(playerHref);
@@ -362,7 +365,7 @@ export default function VodPaymentPage({ params }: Props) {
         }
       }
 
-      const result = await accessQuery.refetch();
+      const result = await playerQuery.refetch();
       const freshVideo = result.data;
 
       if (hasPaidAccess(freshVideo)) {
@@ -380,7 +383,7 @@ export default function VodPaymentPage({ params }: Props) {
       }
 
       setPaymentError(
-        'Payment is not confirmed yet. Complete the prompt on your phone, then check again.'
+        'Payment is still processing. This page will continue checking automatically.'
       );
     } catch (error: any) {
       if (isPaymentRequiredError(error)) {
@@ -397,10 +400,61 @@ export default function VodPaymentPage({ params }: Props) {
     }
   };
 
+  useEffect(() => {
+    if (!paymentCreated || !paymentId) return;
+
+    let stopped = false;
+    let timer: number | undefined;
+    let attempts = 0;
+
+    const checkWebhookStatus = async () => {
+      try {
+        const payment = await readPaymentStatus(paymentId);
+        const status = getPaymentStatus(payment);
+
+        if (isSuccessStatus(status)) {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['vod-player', videoId] }),
+            queryClient.invalidateQueries({ queryKey: ['vod-video-open', videoId] }),
+            queryClient.invalidateQueries({ queryKey: ['vod-videos'] }),
+          ]);
+          if (!stopped) router.replace(playerHref);
+          return;
+        }
+
+        if (isFailedStatus(status)) {
+          if (!stopped) {
+            setPaymentError(
+              'The payment did not complete. Please try again or choose another payment method.'
+            );
+            setPaymentButtonLabel(isIremboPayment ? 'Pay with IremboPay' : 'Pay now');
+          }
+          return;
+        }
+      } catch {
+        // Keep checking: payment notifications can arrive while the user is on
+        // this page, and transient network errors should not stop confirmation.
+      }
+
+      attempts += 1;
+      if (!stopped && attempts < 150) {
+        timer = window.setTimeout(checkWebhookStatus, 2_000);
+      } else if (!stopped) {
+        setPaymentButtonLabel('Check payment status');
+      }
+    };
+
+    timer = window.setTimeout(checkWebhookStatus, 500);
+    return () => {
+      stopped = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [isIremboPayment, paymentCreated, paymentId, playerHref, queryClient, router, videoId]);
+
   const loading =
     !authChecked ||
-    openVideoQuery.isLoading ||
-    (isLoggedIn && accessQuery.isLoading && !openVideoQuery.data);
+    (isLoggedIn && playerQuery.isFetching && !playerQuery.data) ||
+    (!isLoggedIn && openVideoQuery.isFetching && !openVideoQuery.data);
 
   if (loading || shouldSkipPay) {
     return (
@@ -415,9 +469,10 @@ export default function VodPaymentPage({ params }: Props) {
     );
   }
 
-  if (openVideoQuery.isError || !displayVideo) {
-    const isMissing = isNotFoundError(openVideoQuery.error);
-    const isRetrying = openVideoQuery.isFetching;
+  const videoLoadError = isLoggedIn ? playerQuery.error : openVideoQuery.error;
+  if (videoLoadError || !displayVideo) {
+    const isMissing = isNotFoundError(videoLoadError);
+    const isRetrying = isLoggedIn ? playerQuery.isFetching : openVideoQuery.isFetching;
 
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070610] px-4 text-white">
@@ -440,7 +495,10 @@ export default function VodPaymentPage({ params }: Props) {
               <button
                 type="button"
                 disabled={isRetrying}
-                onClick={() => void openVideoQuery.refetch()}
+                onClick={() => {
+                  if (isLoggedIn) void playerQuery.refetch();
+                  else void openVideoQuery.refetch();
+                }}
                 className="inline-flex items-center gap-2 rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white disabled:opacity-60"
               >
                 <Loader2 className={`h-4 w-4 ${isRetrying ? 'animate-spin' : 'hidden'}`} />
@@ -611,8 +669,9 @@ export default function VodPaymentPage({ params }: Props) {
 
                 <p className="mt-3 text-sm leading-6 text-white/60">
                   Complete the{' '}
-                  {isIremboPayment ? 'IremboPay checkout' : 'mobile money prompt on your phone'}.
-                  Once payment is successful, check access below.
+                  {isIremboPayment ? 'IremboPay checkout' : 'mobile money prompt on your phone'}. We
+                  check for confirmation automatically and will open the player as soon as it
+                  arrives.
                 </p>
 
                 {paymentError ? (
@@ -632,7 +691,7 @@ export default function VodPaymentPage({ params }: Props) {
                   ) : (
                     <RefreshCcw className="h-4 w-4" />
                   )}
-                  I have completed payment
+                  {checkingPayment ? 'Checking payment…' : 'Check payment status now'}
                 </button>
 
                 <Link

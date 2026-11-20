@@ -9,6 +9,7 @@ export type DashboardEvent = {
   title: string;
   type: DashboardEventType;
   status: DashboardEventStatus;
+  isLivestream?: boolean;
   coverImage: string;
   date: string;
   time: string;
@@ -46,8 +47,8 @@ export const mockCreativeEvents: DashboardEvent[] = [
     replayEnabled: true,
     payoutStatus: "scheduled",
     stream: {
-      rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "mock-stream-key-not-a-secret",
+      rtmpUrl: "",
+      streamKey: "",
       status: "ready",
     },
   },
@@ -69,8 +70,8 @@ export const mockCreativeEvents: DashboardEvent[] = [
     replayEnabled: false,
     payoutStatus: "pending",
     stream: {
-      rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "mock-stream-key-not-a-secret",
+      rtmpUrl: "",
+      streamKey: "",
       status: "not_ready",
     },
   },
@@ -92,8 +93,8 @@ export const mockCreativeEvents: DashboardEvent[] = [
     replayEnabled: false,
     payoutStatus: "on_hold",
     stream: {
-      rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "mock-stream-key-not-a-secret",
+      rtmpUrl: "",
+      streamKey: "",
       status: "not_ready",
     },
   },
@@ -115,8 +116,8 @@ export const mockCreativeEvents: DashboardEvent[] = [
     replayEnabled: true,
     payoutStatus: "paid",
     stream: {
-      rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "mock-stream-key-not-a-secret",
+      rtmpUrl: "",
+      streamKey: "",
       status: "ended",
     },
   },
@@ -138,8 +139,8 @@ export const mockCreativeEvents: DashboardEvent[] = [
     replayEnabled: true,
     payoutStatus: "pending",
     stream: {
-      rtmpUrl: "rtmp://live.murika.rw/app",
-      streamKey: "mock-stream-key-not-a-secret",
+      rtmpUrl: "",
+      streamKey: "",
       status: "ready",
     },
   },

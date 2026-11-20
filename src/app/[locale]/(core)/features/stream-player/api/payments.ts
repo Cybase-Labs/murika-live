@@ -23,3 +23,8 @@ export function payForStream(
 export function pollPayment(paymentId: string) {
     return apiFetch<PaymentResponse>(`/api/v1/payments/poll/${paymentId}`);
 }
+
+/** Reads webhook-updated payment state without making another provider request. */
+export function getPaymentStatus(paymentId: string) {
+    return apiFetch<PaymentResponse>(`/api/v1/payments/status/${paymentId}`);
+}

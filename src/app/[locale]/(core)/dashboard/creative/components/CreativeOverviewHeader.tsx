@@ -10,7 +10,6 @@ export default function CreativeOverviewHeader() {
 
   return (
     <PageHeader
-      eyebrow="Creative"
       title="Creative Studio"
       description="Manage your livestreams, viewers, revenue, and payouts."
       action={

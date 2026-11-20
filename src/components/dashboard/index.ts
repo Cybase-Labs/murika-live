@@ -16,6 +16,7 @@ export { default as PageHeader } from "./PageHeader";
 export { default as DashboardPlaceholder } from "./DashboardPlaceholder";
 export { default as DataCard } from "./DataCard";
 export { default as FilterTabs } from "./FilterTabs";
+export { default as CollapsibleFilters } from "./CollapsibleFilters";
 export { default as MetricCard } from "./MetricCard";
 export { default as ProgressBar } from "./ProgressBar";
 export { default as StatusBadge } from "./StatusBadge";

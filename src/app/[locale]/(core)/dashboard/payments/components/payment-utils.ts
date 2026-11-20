@@ -3,11 +3,13 @@ import type {
   AudiencePaymentStatus,
   AudiencePaymentType,
   AudienceRefundStatus,
-} from "@/lib/dashboard/mock-payments";
+} from "@/lib/dashboard/audience-types";
 
 export type PaymentTab =
   | "all"
   | "stream"
+  | "gift"
+  | "vod"
   | "paid"
   | "pending"
   | "refund"
@@ -16,7 +18,9 @@ export type PaymentTab =
 export function paymentTypeLabel(type: AudiencePaymentType) {
   const labels: Record<AudiencePaymentType, string> = {
     stream: "Livestream access",
-    refund: "Livestream refund",
+    gift: "Gift",
+    vod: "Video on demand",
+    refund: "Refund",
   };
 
   return labels[type];
@@ -66,15 +70,20 @@ export function matchesPaymentTab(payment: AudiencePayment, tab: PaymentTab) {
   if (tab === "pending") return payment.paymentStatus === "pending";
   if (tab === "failed") return payment.paymentStatus === "failed";
   if (tab === "refund") return payment.paymentType === "refund" || payment.paymentStatus === "refunded" || payment.refund.status !== "none";
+  if (tab === "gift" || tab === "vod") return payment.paymentType === tab;
   return payment.paymentType === tab;
 }
 
 export function formatPaymentDate(value: string) {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
   return new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(value));
+  }).format(date);
 }

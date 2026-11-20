@@ -9,7 +9,7 @@ import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
-import { listVodVideos } from '@/services/vod';
+import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import BrowseSeeAllCard, { BrowseSeeAllCardItem } from '../../BrowseSeeAllCard';
 import LiveSoonEventCard from '../../LiveSoonEventCard';
@@ -24,6 +24,21 @@ type SectionKey = 'live' | 'upcoming' | 'recent-live' | 'vod' | 'replays' | 'art
 const PAGE_SIZE = 10;
 const FALLBACK_IMAGE = '/images/auth/122879.jpg.jpeg';
 const HERO_SLIDE_INTERVAL_MS = 14000;
+
+function retryBrowseQuery(failureCount: number, error: any) {
+  const status = error?.response?.status;
+  const message = String(error?.message || '').toLowerCase();
+  if (
+    status === 401 ||
+    status === 403 ||
+    message.includes('authentication required') ||
+    message.includes('access denied')
+  ) {
+    return false;
+  }
+
+  return failureCount < 1;
+}
 
 const SECTION_CONFIG: Record<
   SectionKey,
@@ -452,7 +467,8 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
   const event = ls?.event || {};
   const title =
     event?.title || ls?.title || ls?.owner?.eventTitle || ls?.owner?.title || 'Upcoming Stream';
-  const scheduledAt = event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
+  const scheduledAt =
+    event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt;
 
   return {
     id: String(ls?.id || ls?.muxLiveStreamId || event?.id || title),
@@ -557,10 +573,7 @@ function mapReplayToCard(source: any): BrowseSeeAllCardItem {
     recordingId,
     muxAssetId: source?.muxAssetId || source?.mux_asset_id,
     streamRouteId:
-      source?.liveStreamId ||
-      source?.live_stream_id ||
-      source?.streamId ||
-      source?.stream_id,
+      source?.liveStreamId || source?.live_stream_id || source?.streamId || source?.stream_id,
     title,
     artist: getArtistName(source),
     ownerImage: getOrganiserProfileImage(source),
@@ -640,6 +653,7 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
     date: source?.createdAt || source?.created_at || source?.updatedAt || source?.updated_at,
     viewCount: extractViewCount(source),
     playbackId,
+    isFree: !isPaidVodVideo(source),
     type: 'vod',
   };
 }
@@ -859,6 +873,19 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const pendingAfterLoginActionRef = useRef<(() => void) | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [hasAuthToken, setHasAuthToken] = useState(false);
+
+  useEffect(() => {
+    const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
+    updateAuthState();
+    window.addEventListener('auth:changed', updateAuthState);
+    window.addEventListener('murika:auth-changed', updateAuthState);
+
+    return () => {
+      window.removeEventListener('auth:changed', updateAuthState);
+      window.removeEventListener('murika:auth-changed', updateAuthState);
+    };
+  }, []);
 
   const requireAuthAction = useCallback((action: () => void) => {
     if (getAuthToken()) {
@@ -937,9 +964,10 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     },
     getNextPageParam: (lastPage, allPages) =>
       resolveNextPageParam(lastPage, allPages, allPages.length),
+    enabled: hasAuthToken || !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    retry: 1,
+    retry: retryBrowseQuery,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -1055,9 +1083,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const heroDateLabel = formatHeroDate(displayHeroItem?.date);
   const heroActionHref = getHeroActionHref(locale, displayHeroItem);
   const heroCreatorHref =
-    isVodSection && displayHeroItem
-      ? getCreatorVideosHref(locale, displayHeroItem.creatorKey)
-      : '';
+    isVodSection && displayHeroItem ? getCreatorVideosHref(locale, displayHeroItem.creatorKey) : '';
   const heroDescription =
     displayHeroItem?.description ||
     (isVodSection ? 'Stream this video anytime on Murika.' : config.description);
@@ -1237,7 +1263,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             </div>
           ) : query.isError ? (
             <div className="rounded-[2rem] border border-primary/20 bg-primary/10 p-8 text-center">
-              <Sparkles className="mx-auto h-10 w-10 text-primary" />
+              {/* <Sparkles className="mx-auto h-10 w-10 text-primary" /> */}
 
               <h2 className="mt-4 text-2xl font-black uppercase text-white">Failed to load</h2>
 
@@ -1247,7 +1273,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-12 text-center">
-              <Sparkles className="mx-auto h-10 w-10 text-white/30" />
+              {/* <Sparkles className="mx-auto h-10 w-10 text-white/30" /> */}
 
               <h2 className="mt-4 text-2xl font-black uppercase text-white">Nothing here yet</h2>
 

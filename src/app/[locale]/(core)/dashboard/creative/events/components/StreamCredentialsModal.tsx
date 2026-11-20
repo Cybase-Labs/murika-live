@@ -1,24 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Copy, RefreshCw, X } from "lucide-react";
-import type { DashboardEvent } from "@/lib/dashboard/mock-events";
+import Link from "next/link";
+import { useLocale } from "next-intl";
+import { AlertTriangle, Copy, ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
+import toast from "react-hot-toast";
+import { getLivestreamEventInfo, regenerateStreamKey } from "@/services/events";
+
+type CredentialEvent = {
+  id: string;
+  title: string;
+};
+
+type StreamCredentials = {
+  streamId: string;
+  streamKey: string;
+  rtmpUrl: string;
+  appStatus: string;
+};
 
 type StreamCredentialsModalProps = {
-  event: DashboardEvent | null;
+  event: CredentialEvent | null;
   onClose: () => void;
 };
+
+function getErrorMessage(error: any) {
+  return error?.response?.data?.message || error?.message || "Could not load stream credentials.";
+}
+
+function readCredentials(stream: any): StreamCredentials {
+  return {
+    streamId: stream?.id || "",
+    streamKey: stream?.ingest?.rtmp?.streamKey || stream?.streamKey || "",
+    rtmpUrl: stream?.ingest?.rtmp?.url || stream?.rtmpUrl || "",
+    appStatus: stream?.appStatus || stream?.status || "scheduled",
+  };
+}
 
 function CredentialRow({
   label,
   value,
+  loading,
   onCopy,
-  copied,
 }: {
   label: string;
   value: string;
+  loading: boolean;
   onCopy: () => void;
-  copied: boolean;
 }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
@@ -26,66 +54,119 @@ function CredentialRow({
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">{label}</p>
         <button
           type="button"
+          disabled={!value || loading}
           onClick={onCopy}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-bold text-white transition hover:bg-white/[0.09]"
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-bold text-white transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Copy className="h-3.5 w-3.5" />
-          {copied ? "Copied" : "Copy"}
+          Copy
         </button>
       </div>
       <p className="break-all rounded-xl bg-black/30 px-3 py-3 font-mono text-sm text-zinc-200">
-        {value}
+        {loading ? "Loading…" : value || "Not provided by the backend"}
       </p>
     </div>
   );
 }
 
 export default function StreamCredentialsModal({ event, onClose }: StreamCredentialsModalProps) {
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [streamKey, setStreamKey] = useState("");
+  const locale = useLocale();
+  const [credentials, setCredentials] = useState<StreamCredentials | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    setStreamKey(event?.stream.streamKey ?? "");
-    setCopiedField(null);
+    let active = true;
+
+    setCredentials(null);
+    setError("");
+    if (!event) return;
+
+    setLoading(true);
+    getLivestreamEventInfo(event.id)
+      .then((eventInfo) => {
+        const stream = eventInfo?.livestream || eventInfo?.liveStream;
+        if (!stream) throw new Error("No livestream is configured for this event.");
+        if (active) setCredentials(readCredentials(stream));
+      })
+      .catch((loadError) => {
+        if (active) setError(getErrorMessage(loadError));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [event]);
 
   if (!event) return null;
 
-  const copyValue = async (field: string, value: string) => {
+  const copyValue = async (label: string, value: string) => {
+    if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
-      setCopiedField(field);
-      window.setTimeout(() => setCopiedField(null), 1600);
+      toast.success(`${label} copied`);
     } catch {
-      setCopiedField(null);
+      toast.error(`Could not copy ${label.toLowerCase()}.`);
     }
   };
 
-  const regenerateStreamKey = () => {
-    const randomSegment = Math.random().toString(36).slice(2, 8).toUpperCase();
-    setStreamKey(`murika_${event.id}_${randomSegment}`);
-    setCopiedField(null);
+  const handleRegenerate = async () => {
+    if (!credentials?.streamId || regenerating) return;
+    if (!window.confirm("The current key will stop working and any active broadcast will disconnect. Continue?")) {
+      return;
+    }
+
+    setRegenerating(true);
+    try {
+      const result = await regenerateStreamKey(credentials.streamId);
+      const next = readCredentials(result);
+      if (!next.streamKey) throw new Error("The backend did not return a new stream key.");
+      setCredentials((current) =>
+        current
+          ? {
+              ...current,
+              streamId: next.streamId || current.streamId,
+              streamKey: next.streamKey,
+              rtmpUrl: next.rtmpUrl || current.rtmpUrl,
+            }
+          : next,
+      );
+      toast.success("Stream key regenerated. Update your encoder before broadcasting again.");
+    } catch (rotateError) {
+      toast.error(getErrorMessage(rotateError));
+    } finally {
+      setRegenerating(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-4 py-6">
       <button
         type="button"
         aria-label="Close stream credentials"
         className="absolute inset-0 cursor-default"
         onClick={onClose}
       />
-      <section className="relative w-full max-w-2xl rounded-[28px] border border-white/10 bg-[#12121b] p-5 shadow-2xl shadow-black/40 md:p-6">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stream-credentials-title"
+        className="relative w-full max-w-2xl rounded-[28px] border border-white/10 bg-[#12121b] p-5 shadow-2xl shadow-black/40 md:p-6"
+      >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
               Stream credentials
             </p>
-            <h2 className="mt-2 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+            <h2 id="stream-credentials-title" className="mt-2 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
               {event.title}
             </h2>
             <p className="mt-2 text-sm text-zinc-400">
-              Use these values in OBS or another RTMP encoder.
+              Copy the server URL and backend-generated key into OBS or another RTMP encoder.
             </p>
           </div>
           <button
@@ -98,27 +179,43 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           </button>
         </div>
 
+        {loading && (
+          <p className="mb-4 flex items-center gap-2 text-sm text-zinc-400">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Fetching credentials securely…
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-100">
+            {error}
+          </p>
+        )}
+
         <div className="space-y-4">
           <CredentialRow
-            label="RTMP Server URL"
-            value={event.stream.rtmpUrl}
-            copied={copiedField === "rtmpUrl"}
-            onCopy={() => copyValue("rtmpUrl", event.stream.rtmpUrl)}
+            label="RTMP server URL"
+            value={credentials?.rtmpUrl ?? ""}
+            loading={loading}
+            onCopy={() => copyValue("RTMP server URL", credentials?.rtmpUrl ?? "")}
           />
           <CredentialRow
-            label="Stream Key"
-            value={streamKey}
-            copied={copiedField === "streamKey"}
-            onCopy={() => copyValue("streamKey", streamKey)}
+            label="Stream key"
+            value={credentials?.streamKey ?? ""}
+            loading={loading}
+            onCopy={() => copyValue("Stream key", credentials?.streamKey ?? "")}
           />
         </div>
+        {credentials && (!credentials.rtmpUrl || !credentials.streamKey) && (
+          <p role="alert" className="mt-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-100">
+            The backend has not returned a complete ingest URL and key. Check the Mux stream configuration before broadcasting.
+          </p>
+        )}
 
         <div className="mt-5 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-4">
           <div className="flex gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-yellow-200" />
             <p className="text-sm leading-6 text-yellow-100">
-              Do not share your stream key. Anyone with this key can broadcast to this event.
-              Regenerate it immediately if you suspect it has been exposed.
+              Keep this key private. Regenerating it invalidates the current key and disconnects an active broadcast.
             </p>
           </div>
         </div>
@@ -131,14 +228,27 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           >
             Close
           </button>
-          <button
-            type="button"
-            onClick={regenerateStreamKey}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Regenerate Stream Key
-          </button>
+          {credentials?.streamId && (
+            <button
+              type="button"
+              onClick={handleRegenerate}
+              disabled={regenerating || loading}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              Regenerate stream key
+            </button>
+          )}
+          {credentials?.appStatus === "live" && (
+            <Link
+              href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
+              onClick={onClose}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]"
+            >
+              <ExternalLink className="h-4 w-4" />
+              View live stream
+            </Link>
+          )}
         </div>
       </section>
     </div>

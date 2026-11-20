@@ -155,10 +155,10 @@ export const getAccountsBaseUrl = () => {
 };
 
 export const getAccountsSessionUrl = () => {
-  return (
-    process.env.NEXT_PUBLIC_ACCOUNTS_SESSION_URL ||
-    `${getAccountsBaseUrl()}/api/auth/session`
-  );
+  // Only probe an account-session endpoint when the host has configured one.
+  // Guessing /api/auth/session on the API host causes a guaranteed 404 in
+  // deployments where authentication is handled by Murika's own API.
+  return process.env.NEXT_PUBLIC_ACCOUNTS_SESSION_URL || '';
 };
 
 export const buildAccountsSigninUrl = (redirectUrl?: string) => {
@@ -190,8 +190,17 @@ export const buildAccountsSignupUrl = (redirectUrl?: string) => {
 };
 
 export const readAccountsSession = async (): Promise<AccountsSession | null> => {
+  const sessionUrl = getAccountsSessionUrl();
+  if (!sessionUrl) return null;
+  if (typeof window !== "undefined") {
+    const url = new URL(sessionUrl, window.location.origin);
+    if (url.origin === window.location.origin && url.pathname === "/api/auth/session") {
+      return null;
+    }
+  }
+
   try {
-    const response = await fetch(getAccountsSessionUrl(), {
+    const response = await fetch(sessionUrl, {
       method: "GET",
       credentials: "include",
       headers: {
@@ -293,13 +302,16 @@ export const hydrateAppAuthFromAccountsSession = async () => {
 };
 
 export const logoutAccountsSession = async () => {
-  try {
-    await fetch(getAccountsSessionUrl(), {
-      method: "DELETE",
-      credentials: "include",
-    });
-  } catch {
-    // Keep local logout working even if Accounts is temporarily unavailable.
+  const sessionUrl = getAccountsSessionUrl();
+  if (sessionUrl) {
+    try {
+      await fetch(sessionUrl, {
+        method: "DELETE",
+        credentials: "include",
+      });
+    } catch {
+      // Keep local logout working even if Accounts is temporarily unavailable.
+    }
   }
 
   if (typeof window !== "undefined") {

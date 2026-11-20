@@ -1,7 +1,7 @@
 "use client";
 
-import { RotateCw, Undo2, X } from "lucide-react";
-import { ActionButton, StatusBadge } from "@/components/dashboard";
+import { X } from "lucide-react";
+import { StatusBadge } from "@/components/dashboard";
 import type { EventAttendee } from "@/lib/dashboard/mock-attendees";
 import { accessTone, labelize, paymentTone, watchTone } from "./attendee-utils";
 
@@ -45,10 +45,6 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
             <Row label="Watch status" value={<StatusBadge label={labelize(attendee.watchStatus)} tone={watchTone(attendee.watchStatus)} />} />
             <Row label="Last watch" value={attendee.lastWatchAt ? new Date(attendee.lastWatchAt).toLocaleString() : "No watch activity"} />
           </Info>
-          <div className="flex flex-wrap gap-2">
-            <ActionButton type="button" variant="secondary"><RotateCw className="h-4 w-4" />Resend stream access</ActionButton>
-            <ActionButton type="button" variant="secondary"><Undo2 className="h-4 w-4" />Refund</ActionButton>
-          </div>
         </div>
       </aside>
     </div>

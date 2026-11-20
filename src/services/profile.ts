@@ -359,6 +359,7 @@ export interface UpdateProfileDto {
     company_website?: string;
     representative_name?: string;
     tin_number?: string;
+    availability_status?: 'OPEN_TO_WORK' | 'BOOKED' | 'NOT_AVAILABLE';
     work_experience?: WorkExperienceDto[];
     email?: string; // Email to match user account
     visibility?: 'PUBLIC' | 'HIDDEN';

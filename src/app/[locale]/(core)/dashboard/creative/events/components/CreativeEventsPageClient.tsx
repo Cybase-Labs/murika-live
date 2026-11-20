@@ -3,181 +3,62 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { CalendarCheck, Download, Plus, Radio, Users, WalletCards } from "lucide-react";
-import { EmptyState, FilterTabs, MetricCard, PageHeader } from "@/components/dashboard";
-import {
-  type DashboardEvent,
-  mockCreativeEvents,
-} from "@/lib/dashboard/mock-events";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarCheck, Plus } from "lucide-react";
+import { EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
+import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
+import { getAllMyEvents, type Event as CreativeEvent } from "@/services/events";
+import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 import EventCard from "./EventCard";
 import StreamCredentialsModal from "./StreamCredentialsModal";
+import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
-type EventFilter = "all" | "upcoming" | "live_ready" | "draft" | "completed" | "replay_enabled";
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency: "RWF",
-    maximumFractionDigits: 0,
-    notation: value >= 1000000 ? "compact" : "standard",
-  }).format(value);
-}
+type EventFilter = "all" | "upcoming" | "draft" | "completed";
 
 export default function CreativeEventsPageClient() {
   const locale = useLocale();
   const [activeFilter, setActiveFilter] = useState<EventFilter>("all");
   const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
+  const { data, isLoading, error, refetch } = useQuery({
+    // Overview caches a different response shape under its own key.
+    queryKey: ["creative-event-list"],
+    queryFn: getAllMyEvents,
+  });
 
-  const summary = useMemo(() => {
-    return mockCreativeEvents.reduce(
-      (acc, event) => {
-        acc.totalEvents += 1;
-        acc.liveUpcoming += event.status === "upcoming" || event.status === "live_ready" ? 1 : 0;
-        acc.drafts += event.status === "draft" ? 1 : 0;
-        acc.totalRevenue += event.revenue;
-        acc.totalViewers += event.streamAccessSold;
-        return acc;
-      },
-      {
-        totalEvents: 0,
-        liveUpcoming: 0,
-        drafts: 0,
-        totalRevenue: 0,
-        totalViewers: 0,
-      },
-    );
-  }, []);
-
+  const rawEvents: CreativeEvent[] = Array.isArray(data) ? data : [];
+  const events = useMemo(() => rawEvents.map(toDashboardEvent), [rawEvents]);
   const tabs = useMemo(
     () => [
-      { label: "All", value: "all", count: mockCreativeEvents.length },
-      {
-        label: "Upcoming",
-        value: "upcoming",
-        count: mockCreativeEvents.filter((event) => event.status === "upcoming").length,
-      },
-      {
-        label: "Live Ready",
-        value: "live_ready",
-        count: mockCreativeEvents.filter((event) => event.status === "live_ready").length,
-      },
-      {
-        label: "Drafts",
-        value: "draft",
-        count: mockCreativeEvents.filter((event) => event.status === "draft").length,
-      },
-      {
-        label: "Completed",
-        value: "completed",
-        count: mockCreativeEvents.filter((event) => event.status === "completed").length,
-      },
-      {
-        label: "Replay Enabled",
-        value: "replay_enabled",
-        count: mockCreativeEvents.filter((event) => event.replayEnabled).length,
-      },
+      { label: "All", value: "all", count: events.length },
+      { label: "Upcoming", value: "upcoming", count: events.filter((event) => event.status === "upcoming").length },
+      { label: "Drafts", value: "draft", count: events.filter((event) => event.status === "draft").length },
+      { label: "Completed", value: "completed", count: events.filter((event) => event.status === "completed").length },
     ],
-    [],
+    [events],
   );
-
-  const filteredEvents = useMemo(() => {
-    if (activeFilter === "all") return mockCreativeEvents;
-    if (activeFilter === "replay_enabled") {
-      return mockCreativeEvents.filter((event) => event.replayEnabled);
-    }
-
-    return mockCreativeEvents.filter((event) => event.status === activeFilter);
-  }, [activeFilter]);
-
-  const csvDownloadHref = useMemo(() => {
-    const headers = [
-      "id",
-      "slug",
-      "title",
-      "type",
-      "status",
-      "date",
-      "time",
-      "venue",
-      "totalAttendees",
-      "physicalTicketsSold",
-      "streamAccessSold",
-      "revenue",
-      "ticketGoal",
-      "replayEnabled",
-      "payoutStatus",
-    ];
-    const rows = filteredEvents.map((event) =>
-      headers.map((key) => {
-        const value = event[key as keyof DashboardEvent];
-        return `"${String(value).replaceAll('"', '""')}"`;
-      }).join(","),
-    );
-    const csv = [headers.join(","), ...rows].join("\n");
-    return `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`;
-  }, [activeFilter, filteredEvents]);
+  const filteredEvents = useMemo(
+    () => activeFilter === "all" ? events : events.filter((event) => event.status === activeFilter),
+    [activeFilter, events],
+  );
 
   return (
     <section>
       <PageHeader
         eyebrow="Creative"
         title="Events"
-        description="Manage your livestreams, upcoming broadcasts, drafts, and replays."
+        description="Manage your livestreams and upcoming events."
         action={
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Link
-              href={`/${locale}/dashboard/creative/events/create`}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90"
-            >
-              <Plus className="h-4 w-4" />
-              Create Event
-            </Link>
-            <a
-              href={csvDownloadHref}
-              download={`murika-events-${activeFilter}.csv`}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]"
-            >
-              <Download className="h-4 w-4" />
-              Export Events
-            </a>
-          </div>
+          <Link
+            href={`/${locale}/dashboard/creative/events/create`}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            Create Event
+          </Link>
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <MetricCard
-          label="Total Events"
-          value={summary.totalEvents.toLocaleString()}
-          detail="Across livestreams and drafts"
-          icon={CalendarCheck}
-        />
-        <MetricCard
-          label="Live / Upcoming"
-          value={summary.liveUpcoming.toLocaleString()}
-          detail="Ready or actively selling"
-          icon={Radio}
-        />
-        <MetricCard
-          label="Drafts"
-          value={summary.drafts.toLocaleString()}
-          detail="Broadcasts still in setup"
-          icon={Radio}
-        />
-        <MetricCard
-          label="Total Revenue"
-          value={formatCurrency(summary.totalRevenue)}
-          detail="Gross livestream revenue"
-          icon={WalletCards}
-        />
-        <MetricCard
-          label="Total Viewers"
-          value={summary.totalViewers.toLocaleString()}
-          detail="Stream access sold"
-          icon={Users}
-        />
-      </div>
-
-      <div className="mt-7">
+      <div className="mt-5">
         <FilterTabs
           tabs={tabs}
           activeValue={activeFilter}
@@ -185,20 +66,31 @@ export default function CreativeEventsPageClient() {
         />
       </div>
 
-      <div className="mt-6 space-y-5">
-        {filteredEvents.length > 0 ? (
+      <div className="mt-4 space-y-3">
+        {isLoading ? (
+          <p className="py-5 text-sm text-zinc-400">Loading your events…</p>
+        ) : error ? (
+          <ApiErrorState error={error} resource="your events" onRetry={() => void refetch()} retrying={isLoading} />
+        ) : filteredEvents.length > 0 ? (
           filteredEvents.map((event) => (
-            <EventCard key={event.id} event={event} onCredentials={setCredentialsEvent} />
+            <EventCard
+              key={event.id}
+              event={event}
+              onCredentials={setCredentialsEvent}
+            />
           ))
         ) : (
           <EmptyState
-            title="No events match this filter"
-            description="Try a different event status or create a new event when you are ready."
+            title={events.length === 0 ? "No events yet" : "No events match this filter"}
+            description={
+              events.length === 0
+                ? "Create your first event to see it here."
+                : "Choose another status to see more events."
+            }
             icon={CalendarCheck}
           />
         )}
       </div>
-
       <StreamCredentialsModal
         event={credentialsEvent}
         onClose={() => setCredentialsEvent(null)}

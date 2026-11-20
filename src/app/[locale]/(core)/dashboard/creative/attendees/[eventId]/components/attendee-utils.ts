@@ -30,7 +30,7 @@ export function checkInTone(status: AttendeeCheckInStatus) {
 }
 
 export function watchTone(status: AttendeeWatchStatus) {
-  if (status === "completed") return "green";
+  if (status === "completed" || status === "viewed") return "green";
   if (status === "watching") return "blue";
   if (status === "not_started") return "yellow";
   return "gray";
