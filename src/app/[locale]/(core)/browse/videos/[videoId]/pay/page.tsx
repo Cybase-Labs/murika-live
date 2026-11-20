@@ -22,7 +22,7 @@ import {
   formatVodMoney,
   getOpenVodVideo,
   getVodThumbnail,
-  getVodVideo,
+  getVodPlayerData,
   isPaidVodVideo,
   payForVodVideo,
 } from '@/services/vod';
@@ -211,37 +211,33 @@ export default function VodPaymentPage({ params }: Props) {
    * Open endpoint for display.
    * This avoids 403 before payment.
    */
+  const playerQuery = useQuery({
+    queryKey: ['vod-player', videoId, 'access'],
+    queryFn: () => getVodPlayerData(videoId, false),
+    enabled: authChecked && isLoggedIn,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
   const openVideoQuery = useQuery({
     queryKey: ['vod-video-open', videoId],
     queryFn: () => getOpenVodVideo(videoId),
-    enabled: authChecked,
+    enabled: authChecked && !isLoggedIn,
     staleTime: 60_000,
     retry: false,
+    refetchOnWindowFocus: false,
   });
 
-  const openVideoLooksPaid = contentLooksPaid(openVideoQuery.data);
-
-  /**
-   * Protected endpoint is used only to check payment/access status.
-   * It may return 403 before payment, and that is expected.
-   */
-  const accessQuery = useQuery({
-    queryKey: ['vod-video', videoId],
-    queryFn: () => getVodVideo(videoId),
-    enabled: authChecked && isLoggedIn && openVideoLooksPaid,
-    retry: false,
-  });
-
-  const video = accessQuery.data || openVideoQuery.data;
-  const displayVideo = openVideoQuery.data || accessQuery.data;
-
-  const accessGranted = hasPaidAccess(accessQuery.data);
-  const accessKnownUnpaid =
-    hasKnownUnpaidStatus(accessQuery.data) || isPaymentRequiredError(accessQuery.error);
+  const video = isLoggedIn ? playerQuery.data : openVideoQuery.data;
+  const displayVideo = video;
+  const accessGranted = hasPaidAccess(video);
+  const openVideoLooksPaid = contentLooksPaid(video);
+  const accessKnownUnpaid = hasKnownUnpaidStatus(video) || (isLoggedIn && openVideoLooksPaid && !accessGranted);
 
   const shouldSkipPay =
     authChecked &&
-    Boolean(openVideoQuery.data) &&
+    Boolean(video) &&
     (!openVideoLooksPaid || (isLoggedIn && accessGranted));
 
   useEffect(() => {
@@ -280,7 +276,7 @@ export default function VodPaymentPage({ params }: Props) {
     onSuccess: async (payment: any) => {
       setPaymentCreated(true);
 
-      await queryClient.invalidateQueries({ queryKey: ['vod-video', videoId] });
+      await queryClient.invalidateQueries({ queryKey: ['vod-player', videoId] });
       await queryClient.invalidateQueries({
         queryKey: ['vod-video-open', videoId],
       });
@@ -369,7 +365,7 @@ export default function VodPaymentPage({ params }: Props) {
         }
       }
 
-      const result = await accessQuery.refetch();
+      const result = await playerQuery.refetch();
       const freshVideo = result.data;
 
       if (hasPaidAccess(freshVideo)) {
@@ -418,7 +414,7 @@ export default function VodPaymentPage({ params }: Props) {
 
         if (isSuccessStatus(status)) {
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['vod-video', videoId] }),
+            queryClient.invalidateQueries({ queryKey: ['vod-player', videoId] }),
             queryClient.invalidateQueries({ queryKey: ['vod-video-open', videoId] }),
             queryClient.invalidateQueries({ queryKey: ['vod-videos'] }),
           ]);
@@ -455,9 +451,10 @@ export default function VodPaymentPage({ params }: Props) {
     };
   }, [isIremboPayment, paymentCreated, paymentId, playerHref, queryClient, router, videoId]);
 
-  const needsAccessCheck = isLoggedIn && openVideoLooksPaid;
   const loading =
-    !authChecked || openVideoQuery.isLoading || (needsAccessCheck && accessQuery.isLoading);
+    !authChecked ||
+    (isLoggedIn && playerQuery.isFetching && !playerQuery.data) ||
+    (!isLoggedIn && openVideoQuery.isFetching && !openVideoQuery.data);
 
   if (loading || shouldSkipPay) {
     return (
@@ -472,9 +469,10 @@ export default function VodPaymentPage({ params }: Props) {
     );
   }
 
-  if (openVideoQuery.isError || !displayVideo) {
-    const isMissing = isNotFoundError(openVideoQuery.error);
-    const isRetrying = openVideoQuery.isFetching;
+  const videoLoadError = isLoggedIn ? playerQuery.error : openVideoQuery.error;
+  if (videoLoadError || !displayVideo) {
+    const isMissing = isNotFoundError(videoLoadError);
+    const isRetrying = isLoggedIn ? playerQuery.isFetching : openVideoQuery.isFetching;
 
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#070610] px-4 text-white">
@@ -497,7 +495,10 @@ export default function VodPaymentPage({ params }: Props) {
               <button
                 type="button"
                 disabled={isRetrying}
-                onClick={() => void openVideoQuery.refetch()}
+                onClick={() => {
+                  if (isLoggedIn) void playerQuery.refetch();
+                  else void openVideoQuery.refetch();
+                }}
                 className="inline-flex items-center gap-2 rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white disabled:opacity-60"
               >
                 <Loader2 className={`h-4 w-4 ${isRetrying ? 'animate-spin' : 'hidden'}`} />

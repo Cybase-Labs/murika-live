@@ -110,6 +110,9 @@ export type VodPlayback = {
   videoId: string;
   muxAssetId: string;
   status: string;
+  playbackPolicy?: string;
+  playbackUrl?: string | null;
+  playbackId?: string | null;
   visibility: VodVisibility;
   publicPlaybackUrl?: string | null;
   signedPlaybackUrl?: string | null;
@@ -280,6 +283,14 @@ export async function getOpenVodVideo(videoId: string) {
 export async function getVodVideo(videoId: string) {
   const response = await vodApi.get(`/${videoId}`);
   return unwrap<VodVideo>(response);
+}
+
+/** Loads VOD metadata, payment access, and its playback URL in one request. */
+export async function getVodPlayerData(videoId: string, includePlayback = true) {
+  const response = await vodApi.get(`/player/${videoId}`, {
+    params: includePlayback ? undefined : { includePlayback: false },
+  });
+  return unwrap<VodVideo & VodPlayback & { accessGranted: boolean }>(response);
 }
 
 export async function updateVodVideo(videoId: string, payload: UpdateVodPayload) {
