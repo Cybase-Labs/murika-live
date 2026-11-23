@@ -2506,28 +2506,29 @@ function RailUnavailableState({
   tone?: 'empty' | 'error';
 }) {
   return (
-    <div className="w-[calc(100vw-var(--page-gutter)*2)] max-w-3xl shrink-0 rounded-2xl border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.06),rgba(255,255,255,0.025))] p-4 shadow-lg shadow-black/15 backdrop-blur sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className="relative flex min-h-32 w-[calc(100vw-var(--page-gutter)*2)] max-w-none shrink-0 items-center overflow-hidden rounded-3xl border border-white/[0.11] bg-[linear-gradient(115deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025)_58%,rgba(247,24,73,0.07))] p-5 shadow-lg shadow-black/15 backdrop-blur sm:p-7">
+      <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-primary/[0.08] blur-3xl" />
+      <div className="relative flex w-full flex-col gap-5 sm:flex-row sm:items-center">
         <div
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border shadow-inner ${
             tone === 'error'
               ? 'border-primary/35 bg-primary/15 text-primary'
-              : 'border-white/15 bg-white/10 text-white'
+              : 'border-white/15 bg-white/[0.07] text-white/90'
           }`}
         >
-          <Icon className="h-5 w-5" />
+          <Icon className="h-6 w-6" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <h3 className="text-base font-semibold text-white md:text-lg">{title}</h3>
-          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-white/65">{message}</p>
+          <h3 className="text-lg font-bold tracking-tight text-white md:text-xl">{title}</h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65 md:text-base">{message}</p>
         </div>
 
         {onAction && actionLabel && (
           <button
             type="button"
             onClick={onAction}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white transition hover:bg-primary/90"
+            className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[#09070f]"
           >
             <RefreshCw className="h-4 w-4" />
             {actionLabel}
