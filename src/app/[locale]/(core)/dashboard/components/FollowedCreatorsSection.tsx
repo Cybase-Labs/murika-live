@@ -17,14 +17,14 @@ export default function FollowedCreatorsSection({ creators, onUnfollow }: { crea
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {creators.map((creator) => (
-            <article key={creator.id} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+            <article key={creator.id} className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
               <div className="flex items-center gap-3">
-                <img src={creator.avatar} alt="" className="h-14 w-14 rounded-2xl object-cover" />
+                <img src={creator.avatar} alt="" className="h-14 w-14 rounded-xl object-cover" />
                 <div className="min-w-0">
                   <h3 className="truncate text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
                     {creator.name}
                   </h3>
-                  <p className="mt-1 text-sm text-zinc-500">{creator.category}</p>
+                  <p className="mt-1 text-sm text-zinc-400">{creator.category}</p>
                 </div>
               </div>
               <div className="mt-4">

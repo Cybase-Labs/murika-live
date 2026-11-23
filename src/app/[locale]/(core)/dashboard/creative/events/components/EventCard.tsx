@@ -35,8 +35,18 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
   const locale = useLocale();
 
   return (
-    <article className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <article className="rounded-3xl border border-white/10 bg-white/[0.035] overflow-hidden">
+      {event.coverImage && (
+        <img 
+          src={event.coverImage} 
+          alt="" 
+          className="h-48 w-full object-cover"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+        />
+      )}
+      <div className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="truncate text-lg font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
             {event.title}

@@ -56,9 +56,9 @@ export default function AttendeeTableSection({
       <div className="space-y-4">
         <BulkActionBar selectedCount={selectedIds.length} onClear={() => onSelectedIdsChange([])} onExport={onExportSelected} />
 
-        <div className="hidden overflow-x-auto rounded-2xl border border-white/10 lg:block">
+        <div className="hidden overflow-x-auto rounded-3xl border border-white/10 lg:block">
           <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-            <thead className="bg-white/[0.04] text-xs uppercase tracking-[0.12em] text-zinc-500">
+            <thead className="bg-white/[0.04] text-xs uppercase tracking-[0.12em] text-zinc-300">
               <tr>
                 <th className="px-4 py-3">
                   <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} />
@@ -79,8 +79,8 @@ export default function AttendeeTableSection({
                   </td>
                   <td className="px-4 py-4">
                     <p className="font-bold text-white">{attendee.name}</p>
-                    <p className="mt-1 text-zinc-500">{attendee.email}</p>
-                    <p className="mt-1 text-zinc-500">{attendee.phone}</p>
+                    <p className="mt-1 text-zinc-400">{attendee.email}</p>
+                    <p className="mt-1 text-zinc-400">{attendee.phone}</p>
                   </td>
                   <td className="px-4 py-4"><StatusBadge label={attendee.accessType} tone={accessTone(attendee.accessType)} /></td>
                   <td className="px-4 py-4"><StatusBadge label={attendee.paymentStatus} tone={paymentTone(attendee.paymentStatus)} /></td>
@@ -104,7 +104,7 @@ export default function AttendeeTableSection({
 
         <div className="space-y-3 lg:hidden">
           {attendees.map((attendee) => (
-            <div key={attendee.id} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+            <div key={attendee.id} className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
               <div className="flex items-start gap-3">
                 <input
                   type="checkbox"
@@ -114,8 +114,8 @@ export default function AttendeeTableSection({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-white">{attendee.name}</p>
-                  <p className="mt-1 break-all text-sm text-zinc-500">{attendee.email}</p>
-                  <p className="mt-1 text-sm text-zinc-500">{attendee.phone}</p>
+                  <p className="mt-1 break-all text-sm text-zinc-400">{attendee.email}</p>
+                  <p className="mt-1 text-sm text-zinc-400">{attendee.phone}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <StatusBadge label={attendee.accessType} tone={accessTone(attendee.accessType)} />
                     <StatusBadge label={attendee.paymentStatus} tone={paymentTone(attendee.paymentStatus)} />
@@ -135,7 +135,7 @@ export default function AttendeeTableSection({
         </div>
 
         {attendees.length === 0 && (
-          <div className="rounded-2xl bg-white/[0.035] p-8 text-center text-sm text-zinc-400">
+          <div className="rounded-3xl bg-white/[0.035] p-8 text-center text-sm text-zinc-300">
             No viewers match the current filters.
           </div>
         )}
