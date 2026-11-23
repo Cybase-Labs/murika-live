@@ -59,7 +59,7 @@ export default function AudienceHomePageClient() {
     <section className="space-y-5">
       <AudienceHomeHeader />
       {isPending ? (
-        <p role="status" className="text-sm text-zinc-400">Loading your audience dashboard…</p>
+        <p role="status" className="text-sm text-zinc-300">Loading your audience dashboard…</p>
       ) : error ? (
         <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">
           Could not load your audience dashboard.{" "}

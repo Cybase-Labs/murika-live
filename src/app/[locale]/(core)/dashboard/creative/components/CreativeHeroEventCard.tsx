@@ -68,21 +68,28 @@ export default function CreativeHeroEventCard({ event }: CreativeHeroEventCardPr
             </Link>
           </div>
         </div>
-        <div className="relative min-h-48 overflow-hidden rounded-xl bg-gradient-to-br from-primary/30 via-[#1a1622] to-[#09090f]">
-          {event.coverImage ? (
-            <img
-              src={event.coverImage}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover"
-              onError={(error) => {
-                error.currentTarget.style.display = "none";
-              }}
+        <div className="relative min-h-48 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/30 via-[#1a1622] to-[#09090f]">
+          <div className="absolute inset-0">
+            {event.coverImage ? (
+              <img
+                src={event.coverImage}
+                alt={event.title}
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(error) => {
+                  error.currentTarget.style.display = "none";
+                  const fallback = error.currentTarget.parentElement?.querySelector('.image-fallback') as HTMLElement;
+                  if (fallback) fallback.style.display = "block";
+                }}
+              />
+            ) : null}
+            <div 
+              className="image-fallback absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent"
+              style={{ display: event.coverImage ? "none" : "block" }}
             />
-          ) : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-          <p className="absolute bottom-4 left-4 text-xs font-bold uppercase tracking-[0.16em] text-white/75">
-            Event artwork
-          </p>
+            <p className="absolute bottom-4 left-4 text-xs font-bold uppercase tracking-[0.16em] text-white/75">
+              Event artwork
+            </p>
+          </div>
         </div>
       </div>
     </DataCard>

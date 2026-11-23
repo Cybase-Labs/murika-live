@@ -66,19 +66,25 @@ export default function AudienceHeroCard({
             )}
           </div>
         </div>
-        <div className="overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.035]">
-          {streamAccess.coverImage ? (
-            <img
-              src={streamAccess.coverImage}
-              alt=""
-              onError={(event) => {
-                event.currentTarget.style.display = "none";
-              }}
-              className="h-full min-h-[260px] w-full object-cover"
+        <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035]">
+          <div className="relative min-h-[260px]">
+            {streamAccess.coverImage ? (
+              <img
+                src={streamAccess.coverImage}
+                alt={streamAccess.eventTitle}
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                  const fallback = event.currentTarget.parentElement?.querySelector('.image-fallback') as HTMLElement;
+                  if (fallback) fallback.style.display = "block";
+                }}
+              />
+            ) : null}
+            <div 
+              className="image-fallback absolute inset-0 bg-[radial-gradient(circle_at_25%_30%,rgba(247,24,73,0.35),transparent_40%),linear-gradient(135deg,#24212c,#101017)]"
+              style={{ display: streamAccess.coverImage ? "none" : "block" }}
             />
-          ) : (
-            <div className="min-h-[260px] bg-[radial-gradient(circle_at_25%_30%,rgba(247,24,73,0.35),transparent_40%),linear-gradient(135deg,#24212c,#101017)]" />
-          )}
+          </div>
         </div>
       </div>
     </DataCard>
