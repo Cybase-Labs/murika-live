@@ -1184,20 +1184,25 @@ function ProfilePage() {
 
   const updateTabUrl = useCallback(
     (tab: TabType, mode: "push" | "replace" = "push") => {
-      const params = new URLSearchParams(searchParams.toString());
+      if (typeof window === "undefined") return;
 
+      const params = new URLSearchParams(window.location.search);
       params.set("tab", tab);
 
-      const nextUrl = `${pathname}?${params.toString()}`;
+      const nextQuery = params.toString();
+      const nextUrl = `${pathname}${nextQuery ? `?${nextQuery}` : ""}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+
+      if (nextUrl === currentUrl) return;
 
       if (mode === "replace") {
-        nextRouter.replace(nextUrl, { scroll: false });
+        window.history.replaceState(null, "", nextUrl);
         return;
       }
 
-      nextRouter.push(nextUrl, { scroll: false });
+      window.history.pushState(null, "", nextUrl);
     },
-    [nextRouter, pathname, searchParams],
+    [pathname],
   );
 
   const handleProfileTabChange = useCallback(
@@ -1228,7 +1233,10 @@ function ProfilePage() {
   );
 
   useEffect(() => {
-    const tabFromUrl = searchParams.get("tab");
+    if (typeof window === 'undefined') return;
+
+    const params = new URLSearchParams(window.location.search);
+    const tabFromUrl = params.get('tab');
     const requestedTab = isProfileTab(tabFromUrl) ? tabFromUrl : null;
 
     if (requestedTab && availableTabIds.has(requestedTab)) {
@@ -1241,15 +1249,14 @@ function ProfilePage() {
 
     if (!availableTabIds.has(activeTab)) {
       setActiveTab(defaultAvailableTab);
-      updateTabUrl(defaultAvailableTab, "replace");
+      updateTabUrl(defaultAvailableTab, 'replace');
       return;
     }
 
     if (!requestedTab) {
-      updateTabUrl(activeTab, "replace");
+      updateTabUrl(activeTab, 'replace');
     }
   }, [
-    searchParams,
     availableTabIds,
     activeTab,
     defaultAvailableTab,
