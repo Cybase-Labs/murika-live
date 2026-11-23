@@ -58,14 +58,14 @@ function NavSection({
               key={href}
               href={`/${locale}${href}`}
               onClick={onNavigate}
-              className={`flex items-center gap-3 px-3 py-3 text-sm font-semibold transition ${
+              className={`flex items-center gap-3 px-3 py-3 text-sm font-semibold transition rounded-xl ${
                 active
                   ? "bg-white/10 text-white"
                   : "text-stone-300 hover:bg-white/5 hover:text-white"
               }`}
             >
               <span
-                className={`grid h-9 w-9 place-items-center ${
+                className={`grid h-9 w-9 place-items-center rounded-lg ${
                   active ? "bg-primary text-white" : "bg-white/5 text-stone-300"
                 }`}
               >
@@ -87,7 +87,7 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
   const primaryItems = visibleMode === "creative" ? creativeNavItems : audienceNavItems;
 
   return (
-    <aside className="flex h-full flex-col bg-[#12121a] px-4 py-5">
+    <aside className="flex h-full flex-col border-r border-gray-900 px-4 py-5">
       <Link
         href={`/${locale}`}
         onClick={onNavigate}
@@ -116,7 +116,7 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
       </div>
 
       <div className="mt-auto space-y-3">
-        <div className="bg-[linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4">
+        <div className="bg-[linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] rounded-xl p-4">
           <p className="text-sm font-bold text-white">
             {visibleMode === "creative" ? "Ready for the next show?" : "Your events, one place"}
           </p>
@@ -132,7 +132,7 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
           onClick={onLogout}
           className="flex w-full items-center gap-3 px-3 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10"
         >
-          <span className="grid h-9 w-9 place-items-center bg-red-500/10 text-red-400">
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-red-500/10 text-red-400">
             <LogOut className="h-4 w-4" />
           </span>
           <span>Logout</span>

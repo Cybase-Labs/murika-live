@@ -43,7 +43,7 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
         <p className="truncate text-lg font-bold text-white">Dashboard</p>
       </div>
 
-      <label className="ml-auto hidden min-w-0 max-w-md flex-1 items-center gap-3 border border-white/10 bg-white/10 px-4 py-3 text-stone-300 lg:flex">
+      <label className="ml-auto hidden min-w-0 max-w-md flex-1 items-center gap-3 border border-white/10 bg-white/10 px-4 py-3 text-stone-300 lg:flex rounded-xl">
         <Search className="h-4 w-4 shrink-0" />
         <input
           type="search"
@@ -56,7 +56,7 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
         <button
           type="button"
           onClick={() => setMenuOpen((current) => !current)}
-          className="grid h-11 w-11 place-items-center border border-white/10 bg-white/10 text-stone-300 transition hover:text-white"
+          className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/10 text-stone-300 transition hover:text-white"
           aria-label="Open account menu"
           aria-expanded={menuOpen}
         >
