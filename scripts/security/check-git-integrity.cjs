@@ -29,11 +29,16 @@ function inspectGit(root, revision) {
   } });
 }
 
-function inspectRange(root, base, head) {
-  if (!hex.test(head) || (base && !hex.test(base))) throw new Error('Expected full commit SHAs.');
-  const revisions = base && base !== head ? git(root, ['rev-list', '--reverse', `${base}..${head}`]).toString().trim().split('\n').filter(Boolean) : [];
+function inspectRange(root, base, head, exclude) {
+  if (!hex.test(head) || (base && !hex.test(base)) || (exclude && !hex.test(exclude))) throw new Error('Expected full commit SHAs.');
+  const skipPublished = exclude && exclude !== head ? ['--not', exclude] : [];
+  const revisions = base && base !== head ? git(root, ['rev-list', '--reverse', `${base}..${head}`, ...skipPublished]).toString().trim().split('\n').filter(Boolean) : [];
   if (!revisions.includes(head)) revisions.push(head);
   return revisions.flatMap(sha => inspectGit(root, sha).map(f => `${sha.slice(0, 12)}:${f}`));
+}
+
+function publishedTip(root) {
+  try { return baseline(root); } catch { return null; }
 }
 
 function baseline(root) {
@@ -54,6 +59,7 @@ function inspectBranchUpdate(root, remoteRef, remote, local) {
 }
 
 function inspectPush(root, input) {
+  const published = publishedTip(root);
   return input.trim().split('\n').filter(Boolean).flatMap(line => {
     const [, local, remoteRef, remote] = line.trim().split(/\s+/);
     if (!hex.test(local || '') || !hex.test(remote || '')) throw new Error('Invalid pre-push input.');
@@ -62,7 +68,7 @@ function inspectPush(root, input) {
       const findings = inspectBranchUpdate(root, remoteRef, remote, local);
       if (findings.length) return findings;
     }
-    return inspectRange(root, zero.test(remote) ? baseline(root) : remote, local);
+    return inspectRange(root, zero.test(remote) ? baseline(root) : remote, local, published);
   });
 }
 
@@ -76,7 +82,7 @@ if (require.main === module) {
       const base = process.env.BASE_SHA;
       const ref = process.env.GITHUB_REF || '';
       findings = process.env.GITHUB_EVENT_NAME === 'push' && ref.startsWith('refs/heads/') && base && !zero.test(base) ? inspectBranchUpdate(root, ref, base, head) : [];
-      if (!findings.length) findings = inspectRange(root, base && !zero.test(base) ? base : baseline(root), head);
+      if (!findings.length) findings = inspectRange(root, base && !zero.test(base) ? base : baseline(root), head, publishedTip(root));
     } else throw new Error('Use --staged, --pre-push, or --ci.');
     if (findings.length) { console.error(findings.join('\n')); process.exitCode = 1; }
     else console.log('Git snapshot integrity checks passed.');
