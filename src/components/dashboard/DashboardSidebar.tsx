@@ -46,7 +46,7 @@ function NavSection({
 }) {
   return (
     <div>
-      <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-stone-400">
+      <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-stone-300">
         {label}
       </p>
       <nav className="space-y-1.5">
@@ -58,15 +58,15 @@ function NavSection({
               key={href}
               href={`/${locale}${href}`}
               onClick={onNavigate}
-              className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold transition ${
+              className={`flex items-center gap-3 px-3 py-3 text-sm font-semibold transition ${
                 active
-                  ? "bg-[#f6f3f0] text-stone-950"
-                  : "text-stone-500 hover:bg-[#f6f3f0] hover:text-stone-900"
+                  ? "bg-white/10 text-white"
+                  : "text-stone-300 hover:bg-white/5 hover:text-white"
               }`}
             >
               <span
-                className={`grid h-9 w-9 place-items-center rounded-xl ${
-                  active ? "bg-primary text-white" : "bg-[#f3f1ee] text-stone-500"
+                className={`grid h-9 w-9 place-items-center ${
+                  active ? "bg-primary text-white" : "bg-white/5 text-stone-300"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -87,19 +87,19 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
   const primaryItems = visibleMode === "creative" ? creativeNavItems : audienceNavItems;
 
   return (
-    <aside className="flex h-full flex-col rounded-[28px] border border-black/[0.04] bg-white px-4 py-5 shadow-[0_20px_50px_-32px_rgba(28,25,23,0.45)]">
+    <aside className="flex h-full flex-col border-r border-white/[0.08] bg-[#12121a] px-4 py-5">
       <Link
         href={`/${locale}`}
         onClick={onNavigate}
-        className="mb-7 flex items-center gap-3 rounded-2xl px-2 py-1"
+        className="mb-7 flex items-center gap-3 px-2 py-1"
         aria-label="Murika Live home"
       >
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f6f3f0]">
+        <span className="grid h-11 w-11 place-items-center bg-white/10">
           <Logo width={30} height={30} />
         </span>
         <span>
-          <span className="block text-base font-bold text-stone-950">Murika Live</span>
-          <span className="text-xs font-medium text-stone-400">Dashboard</span>
+          <span className="block text-base font-bold text-white">Murika Live</span>
+          <span className="text-xs font-medium text-stone-300">Dashboard</span>
         </span>
       </Link>
 
@@ -116,11 +116,11 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
       </div>
 
       <div className="mt-auto space-y-3">
-        <div className="rounded-3xl bg-[linear-gradient(160deg,#fff1f4,#f6f1ff)] p-4">
-          <p className="text-sm font-bold text-stone-950">
+        <div className="bg-[linear-gradient(160deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4">
+          <p className="text-sm font-bold text-white">
             {visibleMode === "creative" ? "Ready for the next show?" : "Your events, one place"}
           </p>
-          <p className="mt-2 text-sm leading-5 text-stone-500">
+          <p className="mt-2 text-sm leading-5 text-stone-300">
             {visibleMode === "creative"
               ? "Manage event setup, attendees, analytics, and payouts from one routed workspace."
               : "Track tickets, replays, payments, and receipts without leaving Murika."}
@@ -130,9 +130,9 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
         <button
           type="button"
           onClick={onLogout}
-          className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+          className="flex w-full items-center gap-3 px-3 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10"
         >
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-red-50 text-red-600">
+          <span className="grid h-9 w-9 place-items-center bg-red-500/10 text-red-400">
             <LogOut className="h-4 w-4" />
           </span>
           <span>Logout</span>
