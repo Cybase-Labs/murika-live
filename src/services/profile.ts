@@ -399,6 +399,16 @@ export const getProfileCompleteness = async (profileId: string): Promise<Profile
     return response.data;
 };
 
+export const isProfileCompletionComplete = (
+    completeness: ProfileCompletenessResponse['data'] | null | undefined
+): boolean => {
+    if (Array.isArray(completeness?.missingSteps)) {
+        return completeness.missingSteps.length === 0;
+    }
+
+    return Number(completeness?.score ?? 0) >= 100;
+};
+
 /**
  * Get paginated predefined skills
  * @param page - Page number (default: 1)
