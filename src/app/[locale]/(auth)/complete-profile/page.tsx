@@ -1193,26 +1193,6 @@ function CompleteProfilePage() {
     }
   }, [selectedProfileType]);
 
-  // Use React Query to fetch completion score (dependent on profileId)
-  // Only fetch when authenticated to prevent 401 errors
-  const { data: completenessData } = useQuery({
-    queryKey: ['profileCompleteness', profileId],
-    queryFn: async () => {
-      if (!profileId) return null;
-      const response = await getProfileCompleteness(profileId);
-      return response.data;
-    },
-    enabled: !!profileId, // withAuth HOC ensures user is authenticated
-    staleTime: 1000 * 60 * 2,
-  });
-
-  // Update completion score when data is loaded
-  useEffect(() => {
-    if (completenessData?.score !== undefined) {
-      setCompletionScore(completenessData.score);
-    }
-  }, [completenessData]);
-
   // Load work experience from existing profile
   useEffect(() => {
     if (existingProfile?.work_experience && existingProfile.work_experience.length > 0) {
