@@ -15,7 +15,7 @@ const modes: Array<{ label: string; mode: DashboardMode; href: string }> = [
   { label: "Creative", mode: "creative", href: "/dashboard/creative" },
 ];
 
-export default function DashboardModeSwitcher({ mode }: DashboardModeSwitcherProps) {
+export default function DashboardModeSwitcher({ mode, currentUser }: DashboardModeSwitcherProps) {
   const locale = useLocale();
 
   return (
