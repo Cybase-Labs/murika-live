@@ -80,7 +80,7 @@ function NavSection({
   );
 }
 
-export default function DashboardSidebar({ mode, onNavigate, onLogout }: DashboardSidebarProps) {
+export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogout }: DashboardSidebarProps) {
   const locale = useLocale();
   const pathname = usePathname() || "";
   const visibleMode = mode;
