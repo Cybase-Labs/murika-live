@@ -25,6 +25,7 @@ export function toDashboardEvent(event: Event): DashboardEvent {
     id: event.id,
     slug: event.slug || event.id,
     title: event.title,
+    description: event.description || "",
     type:
       event.format === "IN_PERSON"
         ? "in_person"
