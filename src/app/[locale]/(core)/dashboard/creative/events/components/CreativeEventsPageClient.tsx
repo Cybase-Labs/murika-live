@@ -66,11 +66,13 @@ export default function CreativeEventsPageClient() {
         />
       </div>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {isLoading ? (
-          <p className="py-5 text-sm text-zinc-400">Loading your events…</p>
+          <p className="py-5 text-sm text-zinc-400 sm:col-span-2 xl:col-span-3">Loading your events…</p>
         ) : error ? (
-          <ApiErrorState error={error} resource="your events" onRetry={() => void refetch()} retrying={isLoading} />
+          <div className="sm:col-span-2 xl:col-span-3">
+            <ApiErrorState error={error} resource="your events" onRetry={() => void refetch()} retrying={isLoading} />
+          </div>
         ) : filteredEvents.length > 0 ? (
           filteredEvents.map((event) => (
             <EventCard
@@ -80,15 +82,17 @@ export default function CreativeEventsPageClient() {
             />
           ))
         ) : (
-          <EmptyState
-            title={events.length === 0 ? "No events yet" : "No events match this filter"}
-            description={
-              events.length === 0
-                ? "Create your first event to see it here."
-                : "Choose another status to see more events."
-            }
-            icon={CalendarCheck}
-          />
+          <div className="sm:col-span-2 xl:col-span-3">
+            <EmptyState
+              title={events.length === 0 ? "No events yet" : "No events match this filter"}
+              description={
+                events.length === 0
+                  ? "Create your first event to see it here."
+                  : "Choose another status to see more events."
+              }
+              icon={CalendarCheck}
+            />
+          </div>
         )}
       </div>
       <StreamCredentialsModal

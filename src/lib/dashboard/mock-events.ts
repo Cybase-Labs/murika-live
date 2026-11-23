@@ -7,6 +7,7 @@ export type DashboardEvent = {
   id: string;
   slug: string;
   title: string;
+  description?: string;
   type: DashboardEventType;
   status: DashboardEventStatus;
   isLivestream?: boolean;
