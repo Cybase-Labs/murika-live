@@ -87,7 +87,7 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
   const primaryItems = visibleMode === "creative" ? creativeNavItems : audienceNavItems;
 
   return (
-    <aside className="flex h-full flex-col border-r border-white/[0.08] bg-[#12121a] px-4 py-5">
+    <aside className="flex h-full flex-col bg-[#12121a] px-4 py-5">
       <Link
         href={`/${locale}`}
         onClick={onNavigate}
