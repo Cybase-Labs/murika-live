@@ -837,6 +837,18 @@ function ProfilePage() {
     placeholderData: (previousData) => previousData,
   });
 
+  const { data: ownerReferences = [] } = useQuery({
+    queryKey: ['ownerProfileReferences', profileId],
+    queryFn: () => getOwnerProfileReviews(profileId!),
+    enabled: !!profileId,
+  });
+
+  const { data: profileInbox = [] } = useQuery({
+    queryKey: ['profileInbox', profileId],
+    queryFn: () => getProfileInbox(profileId!),
+    enabled: !!profileId,
+  });
+
   const tk = useTranslations("knowledgeHub");
 
   const { data: socialLinksData } = useQuery({
@@ -993,6 +1005,11 @@ function ProfilePage() {
   const canViewJobTabs = useMemo(() => {
     return canPostJobs || isCreativeArtist;
   }, [canPostJobs, isCreativeArtist]);
+
+  const openWorkWithMe = (tab: 'message' | 'services') => {
+    setWorkWithMeInitialTab(tab);
+    setShowWorkWithMeModal(true);
+  };
 
   const canManageCreativeContent = useMemo(() => {
     return Boolean(profileId) && (isCreativeArtist || isCreativeSupporter);
@@ -1714,126 +1731,271 @@ function ProfilePage() {
     setShowAddWorkExperienceModal(true);
   };
   const renderTabManagerBar = (tab: TabType) => {
-    const shouldShowManagerBar =
-      (tab === "posts" && canManageCreativeContent) ||
-      (tab === "services" && canManageCreativeContent) ||
-      (tab === "my-videos" && profileId) ||
-      (tab === "products" && profileId) ||
-      (tab === "featured-jobs" && profileId && canPostJobs);
+    const copy: Record<TabType, { title: string; description: string }> = {
+      posts: {
+        title: 'Showcase your projects',
+        description: 'Share work samples that help clients understand your experience and style.',
+      },
+      services: {
+        title: 'Manage your services',
+        description: 'Describe what you offer so clients can quickly find the right service.',
+      },
+      testimonials: {
+        title: 'Manage your testimonials',
+        description: 'Review feedback from people who have worked with you.',
+      },
+      messages: {
+        title: 'Profile messages',
+        description: 'Read collaboration enquiries sent from your public profile.',
+      },
+      favorites: {
+        title: 'Saved work',
+        description: 'Keep inspiring projects and creative work together for easy access.',
+      },
+      'featured-jobs': {
+        title: 'Manage your featured jobs',
+        description: 'Publish opportunities and connect with the right creative talent.',
+      },
+      'social-media': {
+        title: 'Manage your social media',
+        description: 'Add public profile URLs and preview the latest posts shown on your profile.',
+      },
+      projects: {
+        title: 'Manage your projects',
+        description: 'Track the projects connected to your Murika activity.',
+      },
+      applications: {
+        title: 'Your applications',
+        description: 'Follow the opportunities you have applied for and their current status.',
+      },
+      applicants: {
+        title: 'Review applicants',
+        description: 'Compare candidates and manage responses to your opportunities.',
+      },
+      'my-events': {
+        title: 'Manage your events',
+        description: 'Create events and keep upcoming experiences easy to discover.',
+      },
+      products: {
+        title: 'Manage your products',
+        description: 'Add and maintain the products shown in the Murika marketplace.',
+      },
+    };
 
-    if (!shouldShowManagerBar) return null;
-
-    const title =
-      tab === "posts"
-        ? "Manage your projects"
-        : tab === "services"
-          ? "Manage your services"
-          : tab === "my-videos"
-            ? "Manage your videos"
-            : tab === "products"
-              ? "Manage your products"
-              : "Manage your featured jobs";
+    const { title, description } = copy[tab];
 
     return (
-      <div className="mt-5 flex flex-col gap-4 border-t border-[#EAECF0] pt-5 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#3B424E] md:text-base">
-            {title}
-          </p>
+          <p className="text-sm font-semibold text-[#3B424E] md:text-base">{title}</p>
 
-          <p className="mt-1 text-xs font-medium text-slate-400 md:text-sm">
-            Add new content directly from this profile section.
+          <p className="mt-1 max-w-2xl text-xs font-medium leading-5 text-slate-500 md:text-sm">
+            {description}
           </p>
         </div>
 
-        {tab === "posts" && canManageCreativeContent && (
-          <button
-            type="button"
-            onClick={() => portfolioSectionRef.current?.openAddModal()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+        {tab === 'featured-jobs' && profileId && canPostJobs && (
+          <Link
+            href={`/${locale}/post-job`}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 md:w-auto"
           >
             <Plus className="h-3.5 w-3.5" />
-            {t("add-item") || "Add Item"}
-          </button>
+            {t('postJobs') || 'Add Job'}
+          </Link>
         )}
 
-        {tab === "services" && canManageCreativeContent && (
-          <button
-            type="button"
-            onClick={() => servicesSectionRef.current?.openAddModal()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+        {tab === 'my-events' && profileId && (
+          <Link
+            href={`/${locale}/events/create`}
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 md:w-auto"
           >
             <Plus className="h-3.5 w-3.5" />
-            {t("addService") || "Add Service"}
-          </button>
+            Add Event
+          </Link>
         )}
 
-        {tab === "my-videos" && profileId && (
+        {tab === 'products' && profileId && (
           <button
             type="button"
-            onClick={() => {
-              const button = document.querySelector(
-                '[data-add-video-button="true"]',
-              ) as HTMLButtonElement | null;
-
-              button?.click();
-            }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Video
-          </button>
-        )}
-
-        {tab === "products" && profileId && (
-          <button
-            type="button"
-            onClick={() => {
-              const button = document.querySelector(
-                '[data-add-product-button="true"]',
-              ) as HTMLButtonElement | null;
-
-              button?.click();
-            }}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
+            onClick={() => window.dispatchEvent(new Event('murika-open-product-modal'))}
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 md:w-auto"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Product
           </button>
-        )}
-
-        {tab === "featured-jobs" && profileId && canPostJobs && (
-          <Link
-            href={`/${locale}/post-job`}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition hover:bg-primary/90 md:w-auto"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t("postJobs") || "Add Job"}
-          </Link>
         )}
       </div>
     );
   };
 
   const renderTabContent = (tab: TabType) => {
+    if (tab === 'testimonials' && profileId) {
+      return (
+        <div className="space-y-4">
+          {ownerReferences.length === 0 ? (
+            <div className="rounded-[18px] border border-[#e5e7eb] bg-[#f8f9fc] px-5 py-5 sm:px-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="text-[#16181d]">
+                    Collect references from past clients
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-[#667085] sm:text-base">
+                    Share your reference link. Clients and collaborators fill it in directly, and
+                    you approve before it goes live.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const referenceUrl = getPublicProfileUrl(
+                      profileData.username,
+                      locale,
+                      userType
+                    );
+                    if (!referenceUrl) return;
+                    try {
+                      await navigator.clipboard.writeText(referenceUrl);
+                      setIsUrlCopied(true);
+                      window.setTimeout(() => setIsUrlCopied(false), 1800);
+                    } catch (error) {
+                      console.error('Failed to copy reference link:', error);
+                    }
+                  }}
+                  className="shrink-0 rounded-[14px] bg-[#f2ebff] px-5 py-3 text-sm font-semibold text-[#582898] transition hover:bg-[#e9ddff]"
+                >
+                  {isUrlCopied ? 'Copied' : 'Copy reference link'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            ownerReferences.map((review: any) => (
+              <article
+                key={review.id}
+                className="rounded-[18px] border border-[#e8eaf0] bg-white p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">
+                      {review.reviewer_profile?.official_name ||
+                        review.reviewer_profile?.username ||
+                        t('verifiedClient')}
+                    </p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#667085]">
+                      {review.review_text}
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${review.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : review.status === 'REJECTED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}
+                  >
+                    {review.status}
+                  </span>
+                </div>
+                {review.status === 'PENDING' && (
+                  <div className="mt-4 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await moderateProfileReview(profileId, review.id, true);
+                        queryClient.invalidateQueries({
+                          queryKey: ['ownerProfileReferences', profileId],
+                        });
+                      }}
+                      className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                    >
+                      {t('approve')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await moderateProfileReview(profileId, review.id, false);
+                        queryClient.invalidateQueries({
+                          queryKey: ['ownerProfileReferences', profileId],
+                        });
+                      }}
+                      className="rounded-full bg-gray-100 px-4 py-2 text-xs font-bold text-gray-700"
+                    >
+                      {t('reject')}
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))
+          )}
+        </div>
+      );
+    }
+
+    if (tab === 'messages' && profileId) {
+      return (
+        <div className="space-y-3">
+          {profileInbox.length === 0 ? (
+            <ProfileTabEmptyState title="No profile messages yet" description="New collaboration enquiries sent from your public profile will appear here." />
+          ) : (
+            profileInbox.map((message: any) => (
+              <article
+                key={message.id}
+                className="rounded-[18px] border border-[#e8eaf0] bg-white p-5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <strong>{message.subject || t('profileInquiry')}</strong>
+                  <span className="text-xs text-[#98a2b3]">
+                    {new Date(message.created_at).toLocaleDateString(locale)}
+                  </span>
+                </div>
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#667085]">
+                  {message.message}
+                </p>
+                <span className="mt-3 inline-flex rounded-full bg-[#f4efff] px-3 py-1 text-[11px] font-semibold text-[#6231b3]">
+                  {message.context_type}
+                </span>
+              </article>
+            ))
+          )}
+        </div>
+      );
+    }
+
     if (
-      tab === "services" &&
-      (userType === "CREATIVE_ARTIST" || profileType === "creative-artist") &&
+      tab === 'services' &&
+      (userType === 'CREATIVE_ARTIST' || profileType === 'creative-artist') &&
       profileId
     ) {
       return (
-        <ServicesSection
-          ref={servicesSectionRef}
-          profileId={profileId}
-          displayName={displayName}
-          profileImageSrc={
-            (profileImageFileId
-              ? getStreamUrl(profileImageFileId)
-              : profileImageUrl) || "/images/profile.png"
-          }
-          isLoggedIn={!!authSnapshot.token}
-          onRequireAuth={() => router.push(`/${locale}/signin`)}
-        />
+        <div className="space-y-4">
+          <div className="rounded-[18px] border border-[#f3d3dc] bg-gradient-to-r from-[#fff7fa] to-[#f8f3ff] px-5 py-5 sm:px-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h3 className="text-lg font-semibold text-[#16181d] sm:text-xl">
+                  Rates agreed per project
+                </h3>
+                <p className="mt-1 text-sm leading-6 text-[#667085] sm:text-base">
+                  {computedSkills.length
+                    ? `Services include ${computedSkills.slice(0, 3).join(', ')}. Message for a quote.`
+                    : 'Message for a quote.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWorkWithMeModal(true)}
+                className="shrink-0 rounded-[14px] bg-[#f2ebff] px-5 py-3 text-sm font-semibold text-[#582898] transition hover:bg-[#e9ddff]"
+              >
+                {t('getQuote') || 'Get Quote'}
+              </button>
+            </div>
+          </div>
+          <ServicesSection
+            ref={servicesSectionRef}
+            profileId={profileId}
+            displayName={displayName}
+            profileImageSrc={
+              (profileImageFileId
+                ? getStreamUrl(profileImageFileId)
+                : profileImageUrl) || "/images/profile.png"
+            }
+            isLoggedIn={!!authSnapshot.token}
+            onRequireAuth={() => router.push(`/${locale}/signin`)}
+          />
+        </div>
       );
     }
 
@@ -4679,6 +4841,23 @@ function ProfilePage() {
             : null
         }
       />
+
+      {profileId && isCreativeArtist && (
+        <WorkWithMeModal
+          isOpen={showWorkWithMeModal}
+          onClose={() => setShowWorkWithMeModal(false)}
+          displayName={displayName}
+          profileImageSrc={
+            (profileImageFileId ? getStreamUrl(profileImageFileId) : profileImageUrl) || "/images/profile.png"
+          }
+          profileId={profileId}
+          services={servicesData || []}
+          isLoadingServices={false}
+          isLoggedIn={!!authSnapshot.token}
+          onRequireAuth={() => router.push(`/${locale}/signin`)}
+          initialTab={workWithMeInitialTab}
+        />
+      )}
     </div>
   );
 }
