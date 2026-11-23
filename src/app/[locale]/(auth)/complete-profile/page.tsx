@@ -15,14 +15,19 @@ import CompanyDetailsMoreInfo from '@/components/ProfileSteps/CompanyDetailsMore
 import { getPersonalInfoComponent, getFirstStepForUserType, getStepsForUserType } from '@/utils/personalInfoComponentSelector';
 import { CreativeArtistProfileData, CreativeHubProfileData, ClientProfileData, CreativeSupporterProfileData, CreativeSupporterCompanyData, UserProfileData } from '@/types/userProfileForms';
 import SkillsStep from '@/components/SkillsStep';
-// import EducationStep, { FormalEducation, InformalEducation, Certificate } from '@/components/EducationStep';
+import EducationStep, { FormalEducation, InformalEducation, Certificate } from '@/components/EducationStep';
 // import LegalDocumentsStep from '@/components/LegalDocumentsStep';
 import CategoriesStep, { CategoriesStepRef } from '@/components/CategoriesStep';
-import FormalEducationSection, { FormalEducation } from '@/components/FormalEducation';
-import CertificatesStep, { Certificate, InformalEducation } from '@/components/CertificatesStep';
+import CompanyDetailsStep from '@/components/CompanyDetailsStep';
+import FormalEducationSection from '@/components/FormalEducation';
+import CertificatesStep from '@/components/CertificatesStep';
+import TagsStep from '@/components/TagsStep';
+import ProfileImagesStep from '@/components/ProfileImagesStep';
 import SocialLinksStep from '@/components/SocialLinksStep';
 import StepHeader from '@/components/StepHeader';
 import ProgressBar from '@/components/ProgressBar';
+import ErrorMessage from '@/components/ErrorMessage';
+import NavigationButtons from '@/components/NavigationButtons';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ProfileTypeSelectionModal from '@/components/ProfileTypeSelectionModal';
 import AuthArtworkImage from '@/components/auth/AuthArtworkImage';
@@ -58,6 +63,7 @@ import {
   getProfileCategories,
   getProfileTags,
   getProfilePortfolioItems,
+  isProfileCompletionComplete,
 } from '@/services/profile';
 
 import { CompleteProfileStep as Step } from '@/types/complete-profile';
@@ -262,10 +268,65 @@ function CompleteProfilePage() {
   const isCreativeHub = selectedProfileType === UserType.CREATIVE_HUB;
   const isCreativeArtist = selectedProfileType === UserType.CREATIVE_ARTIST;
 
-  const steps: Step[] = useMemo(
+  const {
+    data: completenessData,
+    isFetching: isFetchingCompleteness,
+    error: completenessError,
+    refetch: refetchCompleteness,
+  } = useQuery({
+    queryKey: ['profileCompleteness', profileId],
+    queryFn: async () => {
+      if (!profileId) return null;
+      const response = await getProfileCompleteness(profileId);
+      return response.data;
+    },
+    enabled: !!profileId,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+
+  const allSteps: Step[] = useMemo(
     () => getStepsForUserType(selectedProfileType),
     [selectedProfileType]
   );
+
+  const steps: Step[] = useMemo(() => {
+    if (!profileId || !completenessData) return allSteps;
+
+    if (Array.isArray(completenessData.missingSteps)) {
+      if (completenessData.missingSteps.length === 0) return [];
+
+      const missingSteps = new Set(completenessData.missingSteps);
+      const incompleteSteps = allSteps.filter((step) => missingSteps.has(step));
+      return incompleteSteps.length > 0 ? incompleteSteps : allSteps;
+    }
+
+    return Number(completenessData.score ?? 0) >= 100 ? [] : allSteps;
+  }, [allSteps, completenessData, profileId]);
+
+  const isExistingProfileComplete =
+    !!existingProfile &&
+    !!completenessData &&
+    !isFetchingCompleteness &&
+    !completenessError &&
+    isProfileCompletionComplete(completenessData);
+
+  useEffect(() => {
+    if (!isExistingProfileComplete) return;
+
+    const profilePath =
+      existingProfile?.user_type === UserType.CREATIVE_HUB
+        ? `/${locale}/profile/creative-hub`
+        : `/${locale}/profile`;
+    router.replace(profilePath);
+  }, [existingProfile, isExistingProfileComplete, locale, router]);
+
+  useEffect(() => {
+    if (completenessData?.score !== undefined) {
+      setCompletionScore(completenessData.score);
+    }
+  }, [completenessData, setCompletionScore]);
 
   useEffect(() => {
     if (steps.length > 0 && !steps.includes(currentStep)) {

@@ -48,7 +48,6 @@ import { getVerificationRequests } from '@/services/verification';
 import MyProductsTab from '@/components/marketplace/profile/MyProductsTab';
 import AddSocialLinksModal from '@/components/AddSocialLinksModal';
 import ProfileTabEmptyState from '@/components/profile/ProfileTabEmptyState';
-import { ApiErrorState } from '@/components/dashboard/ApiErrorState';
 
 type CreativeHubTab = 'profile' | 'posts' | 'creators' | 'services' | 'products';
 
@@ -76,7 +75,6 @@ function CreativeHubProfilePage() {
     data: profileData,
     isLoading: loading,
     error: queryError,
-    refetch: refetchProfile,
   } = useQuery({
     queryKey: ['currentUserProfile'],
     queryFn: async () => {
@@ -274,6 +272,10 @@ function CreativeHubProfilePage() {
       setForceProfileSkeleton(false);
     }
   }, [forceProfileSkeleton, loading]);
+
+  const error = queryError
+    ? (queryError as any)?.response?.data?.message || 'Failed to load profile'
+    : null;
 
   useEffect(() => {
     if (!profile) return;
@@ -591,37 +593,32 @@ function CreativeHubProfilePage() {
     if (!authSnapshot.token) return;
     if (loading) return;
 
-    const status = (queryError as any)?.response?.status ?? (queryError as any)?.status;
-    if (!profile && (!queryError || status === 404)) {
+    if (error || !profile) {
       router.replace(`/${locale}/complete-profile`);
     }
   }, [
     authChecked,
     authSnapshot.token,
     loading,
-    queryError,
+    error,
     profile,
     router,
     locale,
   ]);
 
   const renderLoadingOrError = () => {
-    if (queryError && !profile) {
+    if (error || !profile) {
       return (
-        <div className="mx-auto flex min-h-[55vh] max-w-5xl items-center px-4 py-10 md:px-8">
-          <div className="w-full">
-            <ApiErrorState
-              error={queryError}
-              resource="your creative profile"
-              onRetry={() => void refetchProfile()}
-              retrying={loading}
-            />
+        <div className="flex min-h-[50vh] items-center justify-center px-4">
+          <div className="max-w-sm text-center">
+            <p className="text-sm text-slate-700 md:text-base">
+              {t('redirectingToCompleteProfile') ||
+                'Redirecting you to complete your profile...'}
+            </p>
           </div>
         </div>
       );
     }
-
-    if (!profile) return <ProfilePageSkeleton />;
 
     return null;
   };
@@ -630,15 +627,13 @@ function CreativeHubProfilePage() {
     return <ProfilePageSkeleton />;
   }
 
-  if (loading) {
+  if (loading || !profile) {
     return <ProfilePageSkeleton />;
   }
 
-  if (!profile && queryError) {
+  if (error) {
     return <div className="min-h-screen bg-white">{renderLoadingOrError()}</div>;
   }
-
-  if (!profile) return <ProfilePageSkeleton />;
 
   const tabs: {
     id: CreativeHubTab;
