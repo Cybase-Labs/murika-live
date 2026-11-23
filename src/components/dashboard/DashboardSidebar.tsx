@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import Logo from "@/components/common/logo";
-import { canAccessCreativeDashboard, type DashboardUser } from "@/lib/dashboard/auth";
+import type { DashboardUser } from "@/lib/dashboard/auth";
 import DashboardModeSwitcher from "./DashboardModeSwitcher";
 import {
   audienceNavItems,
@@ -46,7 +46,7 @@ function NavSection({
 }) {
   return (
     <div>
-      <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+      <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-stone-400">
         {label}
       </p>
       <nav className="space-y-1.5">
@@ -60,13 +60,13 @@ function NavSection({
               onClick={onNavigate}
               className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold transition ${
                 active
-                  ? "bg-white/[0.09] text-white shadow-inner shadow-white/[0.03]"
-                  : "text-zinc-400 hover:bg-white/[0.05] hover:text-white"
+                  ? "bg-[#f6f3f0] text-stone-950"
+                  : "text-stone-500 hover:bg-[#f6f3f0] hover:text-stone-900"
               }`}
             >
               <span
                 className={`grid h-9 w-9 place-items-center rounded-xl ${
-                  active ? "bg-primary text-white" : "bg-white/[0.06] text-zinc-300"
+                  active ? "bg-primary text-white" : "bg-[#f3f1ee] text-stone-500"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -80,27 +80,26 @@ function NavSection({
   );
 }
 
-export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogout }: DashboardSidebarProps) {
+export default function DashboardSidebar({ mode, onNavigate, onLogout }: DashboardSidebarProps) {
   const locale = useLocale();
   const pathname = usePathname() || "";
-  const canUseCreativeMode = canAccessCreativeDashboard(currentUser ?? null);
-  const visibleMode = mode === "creative" && canUseCreativeMode ? "creative" : "audience";
+  const visibleMode = mode;
   const primaryItems = visibleMode === "creative" ? creativeNavItems : audienceNavItems;
 
   return (
-    <aside className="flex h-full flex-col border-r border-white/10 bg-zinc-950/80 px-4 py-5 backdrop-blur-xl">
+    <aside className="flex h-full flex-col rounded-[28px] border border-black/[0.04] bg-white px-4 py-5 shadow-[0_20px_50px_-32px_rgba(28,25,23,0.45)]">
       <Link
         href={`/${locale}`}
         onClick={onNavigate}
         className="mb-7 flex items-center gap-3 rounded-2xl px-2 py-1"
         aria-label="Murika Live home"
       >
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white">
+        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f6f3f0]">
           <Logo width={30} height={30} />
         </span>
         <span>
-          <span className="block text-base font-bold text-white">Murika Live</span>
-          <span className="text-xs font-medium text-zinc-500">Dashboard</span>
+          <span className="block text-base font-bold text-stone-950">Murika Live</span>
+          <span className="text-xs font-medium text-stone-400">Dashboard</span>
         </span>
       </Link>
 
@@ -117,11 +116,11 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
       </div>
 
       <div className="mt-auto space-y-3">
-        <div className="rounded-3xl border border-white/10 bg-[linear-gradient(135deg,rgba(247,24,73,0.18),rgba(152,103,246,0.16))] p-4">
-          <p className="text-sm font-bold text-white">
+        <div className="rounded-3xl bg-[linear-gradient(160deg,#fff1f4,#f6f1ff)] p-4">
+          <p className="text-sm font-bold text-stone-950">
             {visibleMode === "creative" ? "Ready for the next show?" : "Your events, one place"}
           </p>
-          <p className="mt-2 text-sm leading-5 text-zinc-400">
+          <p className="mt-2 text-sm leading-5 text-stone-500">
             {visibleMode === "creative"
               ? "Manage event setup, attendees, analytics, and payouts from one routed workspace."
               : "Track tickets, replays, payments, and receipts without leaving Murika."}
@@ -131,9 +130,9 @@ export default function DashboardSidebar({ mode, currentUser, onNavigate, onLogo
         <button
           type="button"
           onClick={onLogout}
-          className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+          className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
         >
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-red-500/10 text-red-300">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-red-50 text-red-600">
             <LogOut className="h-4 w-4" />
           </span>
           <span>Logout</span>

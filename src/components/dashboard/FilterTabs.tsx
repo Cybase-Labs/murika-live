@@ -15,7 +15,7 @@ type FilterTabsProps = {
 export default function FilterTabs({ tabs, activeValue, onChange }: FilterTabsProps) {
   return (
     <div className="overflow-x-auto pb-2 scrollbar-hide">
-      <div className="inline-flex min-w-full gap-2 rounded-[22px] border border-white/10 bg-white/[0.04] p-2 md:min-w-0">
+      <div className="inline-flex min-w-full gap-2 rounded-full bg-white p-1.5 shadow-sm md:min-w-0">
         {tabs.map((tab) => {
           const active = tab.value === activeValue;
 
@@ -24,15 +24,15 @@ export default function FilterTabs({ tabs, activeValue, onChange }: FilterTabsPr
               key={tab.value}
               type="button"
               onClick={() => onChange(tab.value)}
-              className={`whitespace-nowrap rounded-2xl px-4 py-2.5 text-sm font-bold transition ${
+              className={`whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-bold transition ${
                 active
-                  ? "bg-white text-zinc-950 shadow-lg shadow-black/20"
-                  : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                  ? "bg-stone-950 text-white"
+                  : "text-stone-500 hover:bg-[#f6f3f0] hover:text-stone-900"
               }`}
             >
               {tab.label}
               {typeof tab.count === "number" && (
-                <span className={active ? "ml-2 text-zinc-500" : "ml-2 text-zinc-600"}>
+                <span className={active ? "ml-2 text-white/70" : "ml-2 text-stone-400"}>
                   {tab.count}
                 </span>
               )}

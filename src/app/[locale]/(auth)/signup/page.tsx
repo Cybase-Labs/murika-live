@@ -157,13 +157,14 @@ export default function SignupPage() {
             const token = localStorage.getItem('authToken');
 
             if (isCreativeSignup) {
+                if (token) {
+                    router.replace(`/${locale}/dashboard/creative`);
+                    return;
+                }
+
                 sessionStorage.setItem('selectedProfileType', UserType.CREATIVE_HUB);
                 setSelectedProfileType(UserType.CREATIVE_HUB);
                 setShowProfileTypeModal(false);
-
-                if (token) {
-                    redirectAfterSignup(UserType.CREATIVE_HUB);
-                }
 
                 return;
             }
