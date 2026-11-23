@@ -16,10 +16,10 @@ export default function PageHeader({ eyebrow, title, description, action }: Page
             {eyebrow}
           </p>
         )}
-        <h1 className="text-3xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important] md:text-4xl">
+        <h1 className="text-3xl font-bold tracking-tight text-stone-950 [letter-spacing:0!important] [text-transform:none!important] md:text-4xl">
           {title}
         </h1>
-        {description && <p className="mt-3 max-w-2xl text-base text-zinc-400">{description}</p>}
+        {description && <p className="mt-3 max-w-2xl text-base leading-7 text-stone-500">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

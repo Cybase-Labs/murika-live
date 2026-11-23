@@ -176,10 +176,7 @@ export function requireAuth(user: DashboardUser | null) {
 }
 
 export function canAccessCreativeDashboard(user: DashboardUser | null) {
-  if (!user?.isAuthenticated) return false;
-  if (user.role === "admin") return true;
-
-  return user.role === "creative" && user.creativeProfileStatus === "approved";
+  return Boolean(user?.isAuthenticated);
 }
 
 export function requireCreatorAccess(user: DashboardUser | null) {
