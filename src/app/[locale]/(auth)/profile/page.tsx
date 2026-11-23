@@ -254,6 +254,7 @@ function ProfilePage() {
   const [selectedFavoriteItemId, setSelectedFavoriteItemId] = useState<string | null>(null);
   const portfolioSectionRef = useRef<PortfolioSectionRef>(null);
   const servicesSectionRef = useRef<ServicesSectionRef>(null);
+  const profileTabsSectionRef = useRef<HTMLDivElement>(null);
   const [showAddSkillsModal, setShowAddSkillsModal] = useState(false);
   const [showAddSocialLinksModal, setShowAddSocialLinksModal] = useState(false);
   const [showAddWorkExperienceModal, setShowAddWorkExperienceModal] =
