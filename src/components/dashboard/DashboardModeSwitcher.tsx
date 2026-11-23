@@ -19,7 +19,7 @@ export default function DashboardModeSwitcher({ mode, currentUser }: DashboardMo
   const locale = useLocale();
 
   return (
-    <div className="grid grid-cols-2 rounded-full bg-[#f3f1ee] p-1">
+    <div className="grid grid-cols-2 bg-white/10 p-1">
       {modes.map((item) => {
         const isActive = item.mode === mode;
 
@@ -27,10 +27,10 @@ export default function DashboardModeSwitcher({ mode, currentUser }: DashboardMo
           <Link
             key={item.mode}
             href={`/${locale}${item.href}`}
-            className={`rounded-full px-3 py-2.5 text-center text-sm font-semibold transition ${
+            className={`px-3 py-2.5 text-center text-sm font-semibold transition ${
               isActive
-                ? "bg-white text-stone-950 shadow-sm"
-                : "text-stone-500 hover:text-stone-900"
+                ? "bg-white text-stone-950"
+                : "text-stone-300 hover:text-white"
             }`}
           >
             {item.label}

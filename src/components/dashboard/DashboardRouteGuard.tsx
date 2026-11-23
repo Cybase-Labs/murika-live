@@ -72,13 +72,13 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
   if (!isResolved) {
     return (
       <DashboardShell mode={isCreativeRoute ? "creative" : "audience"} currentUser={user}>
-        <div className="min-h-[60vh] rounded-[32px] border border-black/5 bg-white p-8" />
+        <div className="min-h-[60vh] rounded-[32px] border border-white/10 bg-[#12121a] p-8" />
       </DashboardShell>
     );
   }
 
   if (!requireAuth(user)) {
-    return <div className="min-h-screen bg-[#efece8]" />;
+    return <div className="min-h-screen bg-[#09090f]" />;
   }
 
   if (isCreativeRoute && !canAccessCreativeDashboard(user)) {

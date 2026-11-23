@@ -33,22 +33,22 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
       <button
         type="button"
         onClick={onMenuClick}
-        className="grid h-11 w-11 place-items-center rounded-2xl border border-black/5 bg-white text-stone-800 shadow-sm lg:hidden"
+        className="grid h-11 w-11 place-items-center border border-white/10 bg-white/10 text-white lg:hidden"
         aria-label="Open dashboard navigation"
       >
         <Menu className="h-5 w-5" />
       </button>
 
       <div className="min-w-0 lg:hidden">
-        <p className="truncate text-lg font-bold text-stone-950">Dashboard</p>
+        <p className="truncate text-lg font-bold text-white">Dashboard</p>
       </div>
 
-      <label className="ml-auto hidden min-w-0 max-w-md flex-1 items-center gap-3 rounded-full border border-black/5 bg-white px-4 py-3 text-stone-400 shadow-sm lg:flex">
+      <label className="ml-auto hidden min-w-0 max-w-md flex-1 items-center gap-3 border border-white/10 bg-white/10 px-4 py-3 text-stone-300 lg:flex">
         <Search className="h-4 w-4 shrink-0" />
         <input
           type="search"
           placeholder="Search events, tickets, attendees"
-          className="w-full bg-transparent text-sm text-stone-900 outline-none placeholder:text-stone-400"
+          className="w-full bg-transparent text-sm text-white outline-none placeholder:text-stone-400"
         />
       </label>
 
@@ -56,7 +56,7 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
         <button
           type="button"
           onClick={() => setMenuOpen((current) => !current)}
-          className="grid h-11 w-11 place-items-center rounded-full border border-black/5 bg-white text-stone-700 shadow-sm transition hover:text-stone-950"
+          className="grid h-11 w-11 place-items-center border border-white/10 bg-white/10 text-stone-300 transition hover:text-white"
           aria-label="Open account menu"
           aria-expanded={menuOpen}
         >
@@ -64,13 +64,13 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
         </button>
 
         {menuOpen ? (
-          <div className="absolute right-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-2xl border border-black/5 bg-white py-2 shadow-xl shadow-stone-900/10">
+          <div className="absolute right-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#12121a] py-2 shadow-xl shadow-black/50">
             <Link
               href={settingsHref}
               onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-stone-700 transition hover:bg-[#f6f3f0]"
+              className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-stone-300 transition hover:bg-white/10"
             >
-              <Settings className="h-4 w-4 text-stone-400" />
+              <Settings className="h-4 w-4 text-stone-500" />
               Settings
             </Link>
             <button
@@ -79,7 +79,7 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
                 setMenuOpen(false);
                 onLogout?.();
               }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-red-400 transition hover:bg-red-500/10"
             >
               <LogOut className="h-4 w-4" />
               Logout
