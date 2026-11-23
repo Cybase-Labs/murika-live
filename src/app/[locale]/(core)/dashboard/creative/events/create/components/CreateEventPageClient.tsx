@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { Save, Send } from "lucide-react";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
 import { createEvent, type CreateEventPayload } from "@/services/events";
+import { API_BASE_URL } from "@/config/api";
 import BasicInfoSection from "./BasicInfoSection";
 import EventMediaSection from "./EventMediaSection";
 import StreamCredentialsModal from "../../components/StreamCredentialsModal";
@@ -17,6 +18,12 @@ import {
   createEventPayload,
   defaultCreateEventState,
 } from "./create-event-types";
+
+function extractCoverFileId(coverImage?: string) {
+  if (!coverImage) return "";
+  const match = coverImage.match(/\/api\/files\/stream\/id\/([^/?#]+)/);
+  return match?.[1] ?? "";
+}
 
 function validateEvent(form: CreateEventFormState): CreateEventErrors {
   const errors: CreateEventErrors = {};
@@ -154,7 +161,10 @@ export default function CreateEventPageClient() {
         livestreamPlaybackPolicy: ticketOptions.some((option) => option.name === "Livestream Access")
           ? "signed"
           : "public",
-        coverImageUrl: nextPayload.coverImage || undefined,
+        coverImageFileId: extractCoverFileId(nextPayload.coverImage) || undefined,
+        coverImageUrl: nextPayload.coverImage
+          ? `${API_BASE_URL}/v1/files/stream/id/${extractCoverFileId(nextPayload.coverImage)}`
+          : undefined,
         capacity:
           Number(nextForm.location.capacity) ||
           Number(nextForm.ticketing.streamAccess.limit) ||
