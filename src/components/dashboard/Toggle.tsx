@@ -15,7 +15,7 @@ export default function Toggle({ label, description, checked, onChange }: Toggle
     >
       <span>
         <span className="block text-sm font-bold text-white">{label}</span>
-        {description && <span className="mt-1 block text-sm leading-5 text-zinc-500">{description}</span>}
+        {description && <span className="mt-1 block text-sm leading-5 text-zinc-400">{description}</span>}
       </span>
       <span
         className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition ${

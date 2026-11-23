@@ -23,7 +23,7 @@ function AccessStateCard({
 }) {
   return (
     <section className="grid min-h-[60vh] place-items-center">
-      <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-white/[0.045] p-8 text-center">
+      <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-white/[0.045] p-8 text-center">
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-xl bg-primary/15 text-primary">
           <Icon className="h-7 w-7" />
         </div>
