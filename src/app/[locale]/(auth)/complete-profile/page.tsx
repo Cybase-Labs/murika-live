@@ -1838,6 +1838,7 @@ function CompleteProfilePage() {
                 setProfileId(newId);
                 setProfileCreated(true);
                 setIsSubmitting(false);
+                void queryClient.invalidateQueries({ queryKey: ['profileCompleteness', newId] });
                 handleNextTransition(newId);
               }}
               onError={(err) => {
@@ -1849,6 +1850,7 @@ function CompleteProfilePage() {
               userEmail={localStorage.getItem('userEmail') || sessionStorage.getItem('userEmail')}
               originalPersonalInfo={originalPersonalInfo as CreativeArtistProfileData | null}
               onTitleCategoriesChange={setTitleCategories}
+              missingFields={completenessData?.missingFields}
             />
           );
         } else if (selectedProfileType === UserType.CREATIVE_HUB) {
@@ -2297,6 +2299,22 @@ function CompleteProfilePage() {
                       show={true}
                     />
                   )}
+                  {isCreativeArtist && Array.isArray(completenessData?.missingFields) && completenessData.missingFields.length > 0 && (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3" role="status" aria-live="polite">
+                      <p className="text-sm font-semibold text-slate-900">A few details are still needed for your creative profile</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {completenessData.missingFields.map((field) => {
+                          const labels: Record<string, string> = {
+                            official_name: 'Full name', username: 'Username', email: 'Email',
+                            short_bio: 'Bio (at least 350 characters)', profile_image: 'Profile photo',
+                            location: 'Location', years_active: 'Years active',
+                            skills: 'At least 3 creative skills', professional_categories: 'At least 1 professional category',
+                          };
+                          return <span key={field} className="rounded-full border border-amber-200 bg-white px-3 py-1 text-xs font-medium text-slate-700">{labels[field] || field.replaceAll('_', ' ')}</span>;
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2324,7 +2342,7 @@ function CompleteProfilePage() {
 
                         // For CREATIVE_ARTIST: skills and resume are required
                         if (isCreativeArtist && currentStep === 'skills') {
-                          const hasSkills = skills.selectedSkills.length > 0;
+                          const hasSkills = skills.selectedSkills.length >= 3;
                           // const hasResume = !!(skills.cvFileId || skills.cvFileName);
                           canProceed = hasSkills;
                         }

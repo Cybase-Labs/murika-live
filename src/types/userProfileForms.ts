@@ -21,6 +21,8 @@ export interface CreativeArtistProfileData extends BaseProfileData {
   // Optional fields
   phoneNumber?: string;
   isPhonePublic?: boolean;
+  location?: string;
+  yearsActive?: string;
   title?: string;
   titleObjects?: Array<{ id: string; title_name: string; [key: string]: any }>;
 }

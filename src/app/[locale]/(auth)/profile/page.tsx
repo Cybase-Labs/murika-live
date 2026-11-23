@@ -88,6 +88,7 @@ import MyVideosTab from "@/components/profile/MyVideosTab";
 import { getVerificationRequests } from "@/services/verification";
 import MyProductsTab from "@/components/profile/MyProductsTab";
 import ProfileTabEmptyState from "@/components/profile/ProfileTabEmptyState";
+import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 
 type TabType =
   | "posts"
@@ -757,6 +758,7 @@ function ProfilePage() {
     data: profile,
     isLoading: isLoadingProfile,
     error: profileError,
+    refetch: refetchProfile,
   } = useQuery({
     queryKey: ["currentUserProfile"],
     queryFn: async () => {
@@ -1409,11 +1411,17 @@ function ProfilePage() {
 
   // ✅ FIXED: this useEffect was previously below early returns — now safe here
   useEffect(() => {
-    if (!resolvedProfile && authChecked && !authSnapshot.storedProfileId) {
+    if (!authChecked || !authSnapshot.token || resolvedProfile) return;
+    if (isLoadingProfile) return;
+
+    const status = (profileError as any)?.response?.status ?? (profileError as any)?.status;
+    if (profileError && status !== 404) return;
+
+    if (profileError || !isLoadingProfile) {
       setRedirectingToCompleteProfile(true);
       router.replace(`/${locale}/complete-profile`);
     }
-  }, [resolvedProfile, authChecked, authSnapshot, locale, router]);
+  }, [resolvedProfile, authChecked, authSnapshot.token, isLoadingProfile, profileError, locale, router]);
 
   // ─── EARLY RETURNS — safe because all hooks are declared above ───
 
@@ -1433,6 +1441,20 @@ function ProfilePage() {
     }
     if (redirectingToCompleteProfile) {
       return null;
+    }
+    if (profileError) {
+      return (
+        <div className="min-h-screen bg-gray-100 px-4 py-12 md:px-8">
+          <div className="mx-auto mt-16 max-w-3xl">
+            <ApiErrorState
+              error={profileError}
+              resource="your profile"
+              onRetry={() => void refetchProfile()}
+              retrying={isLoadingProfile}
+            />
+          </div>
+        </div>
+      );
     }
     return <ProfilePageSkeleton />;
   }

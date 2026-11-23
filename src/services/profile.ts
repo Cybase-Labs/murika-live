@@ -389,6 +389,8 @@ export interface ProfileCompletenessResponse {
     message: string;
     data: {
         score: number;
+        missingFields?: string[];
+        missingSteps?: string[];
     };
 }
 

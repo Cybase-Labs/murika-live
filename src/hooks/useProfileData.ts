@@ -21,6 +21,8 @@ export interface PersonalInfo {
   title: string;
   phoneNumber: string;
   bio: string;
+  location?: string;
+  yearsActive?: string;
   companyName?: string;
   companyWebsite?: string;
   companyEmail?: string;
@@ -115,6 +117,8 @@ export function useProfileData(): UseProfileDataReturn {
     title: '',
     phoneNumber: '',
     bio: '',
+    location: '',
+    yearsActive: '',
     companyName: '',
     companyWebsite: '',
     companyEmail: '',
@@ -266,6 +270,8 @@ export function useProfileData(): UseProfileDataReturn {
           titleObjects: Array.isArray(profileData.professional_titles) ? profileData.professional_titles : undefined,
           phoneNumber: profileData.phone || '',
           bio: profileData.short_bio || '',
+          location: profileData.location || '',
+          yearsActive: profileData.years_active != null ? String(profileData.years_active) : '',
           companyName: profileData.company_name || '',
           companyWebsite: profileData.company_website || '',
           tinNumber: profileData.tin_number || '',
@@ -300,6 +306,8 @@ export function useProfileData(): UseProfileDataReturn {
           }
           if (profileData.phone && !prev.phoneNumber) updated.phoneNumber = profileData.phone;
           if (profileData.short_bio && !prev.bio) updated.bio = profileData.short_bio;
+          if (profileData.location && !prev.location) updated.location = profileData.location;
+          if (profileData.years_active != null && !prev.yearsActive) updated.yearsActive = String(profileData.years_active);
           if (profileData.company_name && !prev.companyName) updated.companyName = profileData.company_name;
           if (profileData.company_website && !prev.companyWebsite) updated.companyWebsite = profileData.company_website;
           if (profileData.tin_number && !prev.tinNumber) updated.tinNumber = profileData.tin_number;
