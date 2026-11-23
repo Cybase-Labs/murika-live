@@ -849,8 +849,6 @@ function ProfilePage() {
     enabled: !!profileId,
   });
 
-  const tk = useTranslations("knowledgeHub");
-
   const { data: socialLinksData } = useQuery({
     queryKey: ["profileSocialLinks", profileId],
     queryFn: async () => {
@@ -3641,14 +3639,14 @@ function ProfilePage() {
                     <p className="text-sm text-gray-700 leading-relaxed mb-4">
                       {profileData.bio ||
                         editForm.short_bio ||
-                        tk("noDescriptionAvailable")}
+                        "No description available"}
                     </p>
                     {canPostJobs && (
                       <Link
                         href={`/${locale}/post-job`}
                         className="px-6 py-2 bg-[#d81440] text-white rounded-full text-sm font-semibold hover:bg-primary transition-colors w-fit inline-block"
                       >
-                        {tk("postJobs") || "Post Jobs"}
+                        {"Post Jobs"}
                       </Link>
                     )}
                   </>
