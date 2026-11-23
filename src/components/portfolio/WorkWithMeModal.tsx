@@ -2,12 +2,19 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { X, ChevronLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { ProfileService, ProjectInquiryDuration, sendProjectInquiryMessage, getCurrentUserProfile } from '@/services/profile';
+import {
+  ProfileService,
+  ProjectInquiryDuration,
+  sendProjectInquiryMessage,
+  sendContextualProfileMessage,
+  getCurrentUserProfile,
+} from '@/services/profile';
 import { getStreamUrl } from '@/utils/portfolioHelpers';
 import { PhoneInputWithCountry } from '@/components/ProfileSteps/FormComponents';
 import { isValidPhone, normalizePhone } from '@/services/profile';
+import Modal from '@/components/ui/Modal';
 
 interface WorkWithMeModalProps {
   isOpen: boolean;
@@ -19,6 +26,8 @@ interface WorkWithMeModalProps {
   isLoadingServices: boolean;
   isLoggedIn: boolean;
   onRequireAuth: () => void;
+  initialTab?: 'message' | 'services';
+  initialServiceId?: string | null;
 }
 
 const WorkWithMeModal: React.FC<WorkWithMeModalProps> = ({
@@ -31,8 +40,11 @@ const WorkWithMeModal: React.FC<WorkWithMeModalProps> = ({
   isLoadingServices,
   isLoggedIn,
   onRequireAuth,
+  initialTab = 'message',
+  initialServiceId = null,
 }) => {
-  const [activeTab, setActiveTab] = useState<'message' | 'services'>('services');
+  const [activeTab, setActiveTab] = useState<'message' | 'services'>(initialTab);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(initialServiceId);
   const [projectDetails, setProjectDetails] = useState('');
   const [targetDate, setTargetDate] = useState<ProjectInquiryDuration | ''>('');
   const [projectBudget, setProjectBudget] = useState('');

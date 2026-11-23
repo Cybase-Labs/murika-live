@@ -14,10 +14,10 @@ export default function CreativeOverviewHeader() {
       description="Manage your livestreams, viewers, revenue, and payouts."
       action={
         <div className="flex flex-col gap-3 sm:flex-row">
-          <Link href={`/${locale}/dashboard/creative/events/create`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
+          <Link href={`/${locale}/dashboard/creative/events/create`} className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
             <PlusCircle className="h-4 w-4" />Create Livestream
           </Link>
-          <Link href={`/${locale}/creators/me`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+          <Link href={`/${locale}/creators/me`} className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
             <ExternalLink className="h-4 w-4" />View Public Profile
           </Link>
         </div>

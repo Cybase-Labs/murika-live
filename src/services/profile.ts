@@ -389,12 +389,24 @@ export interface ProfileCompletenessResponse {
     message: string;
     data: {
         score: number;
+        missingFields?: string[];
+        missingSteps?: string[];
     };
 }
 
 export const getProfileCompleteness = async (profileId: string): Promise<ProfileCompletenessResponse> => {
     const response = await apiClient.get<ProfileCompletenessResponse>(`/profiles/${profileId}/completeness`);
     return response.data;
+};
+
+export const isProfileCompletionComplete = (
+    completeness: ProfileCompletenessResponse['data'] | null | undefined
+): boolean => {
+    if (Array.isArray(completeness?.missingSteps)) {
+        return completeness.missingSteps.length === 0;
+    }
+
+    return Number(completeness?.score ?? 0) >= 100;
 };
 
 /**
@@ -1524,6 +1536,15 @@ export const sendProjectInquiryMessage = async (
         payload
     );
     return response.data;
+};
+
+/**
+ * Get profile inbox messages
+ * GET /api/v1/profiles/{profileId}/inquiries
+ */
+export const getProfileInbox = async (profileId: string) => {
+    const response = await apiClient.get(`/profiles/${profileId}/inquiries`);
+    return response.data?.data || [];
 };
 
 /**

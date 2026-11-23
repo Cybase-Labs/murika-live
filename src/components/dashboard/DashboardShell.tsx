@@ -25,10 +25,10 @@ export default function DashboardShell({ children, mode: explicitMode, currentUs
   };
 
   return (
-    <div className="min-h-screen bg-[#09090f] font-body text-white">
+    <div className="murika-dashboard min-h-screen bg-[#09090f] font-body text-white">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top_left,rgba(152,103,246,0.20),transparent_32%),radial-gradient(circle_at_top_right,rgba(247,24,73,0.18),transparent_28%)]" />
 
-      <div className="relative grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="relative mx-auto grid min-h-screen max-w-[1480px] lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-0">
         <div className="sticky top-0 hidden h-screen lg:block">
           <DashboardSidebar mode={mode} currentUser={currentUser} onLogout={handleLogout} />
         </div>

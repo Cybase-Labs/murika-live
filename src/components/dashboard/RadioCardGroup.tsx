@@ -31,7 +31,7 @@ export default function RadioCardGroup({ label, value, options, onChange, error 
               onClick={() => onChange(option.value)}
               className={`rounded-2xl border p-4 text-left transition ${
                 active
-                  ? "border-primary/70 bg-primary/15 shadow-lg shadow-primary/10"
+                  ? "border-primary/70 bg-primary/15"
                   : "border-white/10 bg-white/[0.035] hover:bg-white/[0.06]"
               }`}
             >
@@ -44,7 +44,7 @@ export default function RadioCardGroup({ label, value, options, onChange, error 
                 <span>
                   <span className="block text-sm font-bold text-white">{option.label}</span>
                   {option.description && (
-                    <span className="mt-1 block text-sm leading-5 text-zinc-500">{option.description}</span>
+                    <span className="mt-1 block text-sm leading-5 text-zinc-400">{option.description}</span>
                   )}
                 </span>
               </span>

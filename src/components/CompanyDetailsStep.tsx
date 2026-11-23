@@ -2,8 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useCallback, forwardRef, useImperativeHandle } from 'react';
-import { validateUsername, validatePhone, updateProfile, isValidPhone, normalizePhone } from '@/services/profile';
-import { PhoneInputWithCountry } from './ProfileSteps/FormComponents';
+import { validateUsername, validatePhone, updateProfile } from '@/services/profile';
 
 interface CompanyDetailsStepProps {
   companyName: string;
@@ -91,12 +90,13 @@ const CompanyDetailsStep = forwardRef((
     try {
       // Basic validation
       const cleanedPhone = (companyPhone || '').replace(/\s|-|\(|\)/g, '');
+      const phoneRegex = /^(\+?250|0)?[0-9]{9}$/;
 
       if (!companyName.trim()) {
         throw new Error('Company name is required.');
       }
 
-      if (cleanedPhone && !isValidPhone(cleanedPhone)) {
+      if (cleanedPhone && !phoneRegex.test(cleanedPhone)) {
         throw new Error('Invalid phone number format.');
       }
 
@@ -104,7 +104,7 @@ const CompanyDetailsStep = forwardRef((
         company_name: companyName.trim(),
         company_website: companyWebsite.trim(),
         company_email: companyEmail.trim(),
-        phone: cleanedPhone ? normalizePhone(cleanedPhone) : '',
+        phone: cleanedPhone,
         isPhonePublic,
         representative_name: representativeName.trim(),
         company_address: companyAddress.trim(),
@@ -156,13 +156,14 @@ const CompanyDetailsStep = forwardRef((
   // Validate phone on blur
   const handlePhoneBlur = useCallback(async () => {
     const cleanedPhone = (companyPhone || '').replace(/\s|-|\(|\)/g, '');
+    const phoneRegex = /^(\+?250|0)?[0-9]{9}$/;
 
     if (!cleanedPhone) {
       setPhoneError(null);
       return;
     }
 
-    if (!isValidPhone(cleanedPhone)) {
+    if (!phoneRegex.test(cleanedPhone)) {
       setPhoneError('Invalid phone number format.');
       return;
     }
@@ -217,19 +218,24 @@ const CompanyDetailsStep = forwardRef((
             </div>
 
             <div className='flex flex-col'>
-              <PhoneInputWithCountry
+              <input
+                type="tel"
+                name="companyPhone"
+                placeholder={tPersonal('companyPhonePlaceholder') || 'Enter company phone number'}
                 value={companyPhone}
-                onChange={(value) => {
-                  onCompanyPhoneChange?.(value);
-                  setPhoneError(null);
+                onChange={(e) => {
+                  onCompanyPhoneChange?.(e.target.value);
+                  setPhoneError(null); // Clear error on change
                 }}
                 onBlur={handlePhoneBlur}
-                placeholder={tPersonal('companyPhonePlaceholder') || 'Enter company phone number'}
-                error={phoneError || ''}
-                touched={!!phoneError}
-                isValidating={phoneValidating}
                 disabled={phoneValidating}
+                className={`w-full px-4 py-3 border rounded-full focus:outline-none focus:ring-2 ${phoneError
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                    : 'border-gray-200 focus:border-primary focus:ring-primary/20'
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
               />
+              {phoneError && <p className="text-red-500 text-sm mt-1">{phoneError}</p>}
+              {phoneValidating && <p className="text-blue-500 text-sm mt-1">Validating phone...</p>}
               <label className="mt-2 flex items-center gap-3 text-sm text-gray-700">
                 <input
                   type="checkbox"

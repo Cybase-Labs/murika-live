@@ -14,7 +14,7 @@ export default function ActionButton({
   const classes =
     variant === "primary"
       ? "bg-primary text-white hover:bg-primary/90"
-      : "border border-white/10 bg-white/[0.05] text-white hover:bg-white/[0.09]";
+      : "border border-white/10 bg-white/10 text-white hover:bg-white/20";
 
   return (
     <button

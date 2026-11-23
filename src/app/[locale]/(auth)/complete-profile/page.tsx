@@ -15,14 +15,19 @@ import CompanyDetailsMoreInfo from '@/components/ProfileSteps/CompanyDetailsMore
 import { getPersonalInfoComponent, getFirstStepForUserType, getStepsForUserType } from '@/utils/personalInfoComponentSelector';
 import { CreativeArtistProfileData, CreativeHubProfileData, ClientProfileData, CreativeSupporterProfileData, CreativeSupporterCompanyData, UserProfileData } from '@/types/userProfileForms';
 import SkillsStep from '@/components/SkillsStep';
-// import EducationStep, { FormalEducation, InformalEducation, Certificate } from '@/components/EducationStep';
+import EducationStep, { FormalEducation, InformalEducation, Certificate } from '@/components/EducationStep';
 // import LegalDocumentsStep from '@/components/LegalDocumentsStep';
 import CategoriesStep, { CategoriesStepRef } from '@/components/CategoriesStep';
-import FormalEducationSection, { FormalEducation } from '@/components/FormalEducation';
-import CertificatesStep, { Certificate, InformalEducation } from '@/components/CertificatesStep';
+import CompanyDetailsStep from '@/components/CompanyDetailsStep';
+import FormalEducationSection from '@/components/FormalEducation';
+import CertificatesStep from '@/components/CertificatesStep';
+import TagsStep from '@/components/TagsStep';
+import ProfileImagesStep from '@/components/ProfileImagesStep';
 import SocialLinksStep from '@/components/SocialLinksStep';
 import StepHeader from '@/components/StepHeader';
 import ProgressBar from '@/components/ProgressBar';
+import ErrorMessage from '@/components/ErrorMessage';
+import NavigationButtons from '@/components/NavigationButtons';
 import ProfilePreviewModal from '@/components/ProfilePreviewModal';
 import ProfileTypeSelectionModal from '@/components/ProfileTypeSelectionModal';
 import AuthArtworkImage from '@/components/auth/AuthArtworkImage';
@@ -58,6 +63,7 @@ import {
   getProfileCategories,
   getProfileTags,
   getProfilePortfolioItems,
+  isProfileCompletionComplete,
 } from '@/services/profile';
 
 import { CompleteProfileStep as Step } from '@/types/complete-profile';
@@ -76,7 +82,7 @@ function CompleteProfilePage() {
   const [showDropdown, setShowDropdown] = useState(false);
   const [isCreativeSupport, setIsCreativeSupport] = useState(false);
 
-
+  
 
   // Use custom hook for profile data management
   const profileData = useProfileData();
@@ -262,10 +268,66 @@ function CompleteProfilePage() {
   const isCreativeHub = selectedProfileType === UserType.CREATIVE_HUB;
   const isCreativeArtist = selectedProfileType === UserType.CREATIVE_ARTIST;
 
-  const steps: Step[] = useMemo(
+  const {
+    data: completenessData,
+    isFetching: isFetchingCompleteness,
+    error: completenessError,
+    refetch: refetchCompleteness,
+  } = useQuery({
+    queryKey: ['profileCompleteness', profileId],
+    queryFn: async () => {
+      if (!profileId) return null;
+      const response = await getProfileCompleteness(profileId);
+      return response.data;
+    },
+    enabled: !!profileId,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
+  });
+
+  const allSteps: Step[] = useMemo(
     () => getStepsForUserType(selectedProfileType),
     [selectedProfileType]
   );
+
+  const steps: Step[] = useMemo(() => {
+    if (!profileId || !completenessData) return allSteps;
+
+    if (Array.isArray(completenessData.missingSteps)) {
+      if (completenessData.missingSteps.length === 0) return [];
+
+      const missingSteps = new Set(completenessData.missingSteps);
+      const incompleteSteps = allSteps.filter((step) => missingSteps.has(step));
+      return incompleteSteps.length > 0 ? incompleteSteps : allSteps;
+    }
+
+    return Number(completenessData.score ?? 0) >= 100 ? [] : allSteps;
+  }, [allSteps, completenessData, profileId]);
+
+  const isExistingProfileComplete =
+    !!existingProfile &&
+    !!completenessData &&
+    !isFetchingCompleteness &&
+    !completenessError &&
+    isProfileCompletionComplete(completenessData);
+
+  useEffect(() => {
+    if (!isExistingProfileComplete) return;
+
+    const profilePath =
+      existingProfile?.user_type === UserType.CREATIVE_HUB ||
+      existingProfile?.user_type === UserType.CREATIVE_ARTIST
+        ? `/${locale}/dashboard/creative`
+        : `/${locale}/dashboard`;
+    router.replace(profilePath);
+  }, [existingProfile, isExistingProfileComplete, locale, router]);
+
+  useEffect(() => {
+    if (completenessData?.score !== undefined) {
+      setCompletionScore(completenessData.score);
+    }
+  }, [completenessData, setCompletionScore]);
 
   useEffect(() => {
     if (steps.length > 0 && !steps.includes(currentStep)) {
@@ -422,7 +484,7 @@ function CompleteProfilePage() {
   const getStepTipContent = () => {
     // Get user type for context
     const userType = selectedProfileType || existingProfile?.user_type;
-
+    
     switch (currentStep) {
       case 'personal-info':
         if (userType === UserType.CREATIVE_ARTIST) {
@@ -630,7 +692,14 @@ function CompleteProfilePage() {
     }
   };
 
-  const finishAndRedirect = () => {
+  const finishAndRedirect = (completedProfileId = profileId) => {
+    if (completedProfileId) {
+      void queryClient.invalidateQueries({
+        queryKey: ['profileCompleteness', completedProfileId],
+      });
+    }
+    void queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
+
     // Check for applyJobRedirect in localStorage
     const applyJobRedirectUrl = localStorage.getItem('applyJobRedirect');
     if (applyJobRedirectUrl) {
@@ -644,7 +713,12 @@ function CompleteProfilePage() {
       selectedProfileType === UserType.CREATIVE_HUB ||
       existingProfile?.user_type === UserType.CREATIVE_HUB;
 
-    router.push(isHubUser ? `/${locale}/profile/creative-hub` : `/${locale}/profile`);
+    const isCreativeUser =
+      isHubUser ||
+      selectedProfileType === UserType.CREATIVE_ARTIST ||
+      existingProfile?.user_type === UserType.CREATIVE_ARTIST;
+
+    router.push(isCreativeUser ? `/${locale}/dashboard/creative` : `/${locale}/dashboard`);
   };
 
   // Navigation handlers
@@ -897,7 +971,7 @@ function CompleteProfilePage() {
       }
 
       // Check for applyJobRedirect in localStorage
-      finishAndRedirect();
+      finishAndRedirect(activeProfileId);
       return;
     }
 
@@ -1131,26 +1205,6 @@ function CompleteProfilePage() {
       );
     }
   }, [selectedProfileType]);
-
-  // Use React Query to fetch completion score (dependent on profileId)
-  // Only fetch when authenticated to prevent 401 errors
-  const { data: completenessData } = useQuery({
-    queryKey: ['profileCompleteness', profileId],
-    queryFn: async () => {
-      if (!profileId) return null;
-      const response = await getProfileCompleteness(profileId);
-      return response.data;
-    },
-    enabled: !!profileId, // withAuth HOC ensures user is authenticated
-    staleTime: 1000 * 60 * 2,
-  });
-
-  // Update completion score when data is loaded
-  useEffect(() => {
-    if (completenessData?.score !== undefined) {
-      setCompletionScore(completenessData.score);
-    }
-  }, [completenessData]);
 
   // Load work experience from existing profile
   useEffect(() => {
@@ -1849,6 +1903,7 @@ function CompleteProfilePage() {
               userEmail={localStorage.getItem('userEmail') || sessionStorage.getItem('userEmail')}
               originalPersonalInfo={originalPersonalInfo as CreativeArtistProfileData | null}
               onTitleCategoriesChange={setTitleCategories}
+              missingFields={completenessData?.missingFields}
             />
           );
         } else if (selectedProfileType === UserType.CREATIVE_HUB) {
@@ -2169,6 +2224,42 @@ function CompleteProfilePage() {
 
   const stepInfo = getStepInfo();
   const currentStepTip = getStepTipContent();
+  const completenessErrorStatus = (completenessError as any)?.response?.status;
+
+  if (profileId && (!profileLoaded || isFetchingCompleteness)) {
+    return (
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-white">
+        <Loading message={tComplete('checkingProfileRequirements')} />
+      </div>
+    );
+  }
+
+  if (
+    profileId &&
+    completenessError &&
+    completenessErrorStatus !== 404
+  ) {
+    return (
+      <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-4 bg-white p-6">
+        <ErrorMessage message={tComplete('profileRequirementsCheckFailed')} />
+        <button
+          type="button"
+          onClick={() => void refetchCompleteness()}
+          className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white"
+        >
+          {tComplete('retry')}
+        </button>
+      </div>
+    );
+  }
+
+  if (isExistingProfileComplete) {
+    return (
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-white">
+        <Loading message={tComplete('profileCompleteRedirecting')} />
+      </div>
+    );
+  }
 
   // Authentication is handled by withAuth HOC - no need for manual check here
 
@@ -2309,157 +2400,160 @@ function CompleteProfilePage() {
                   >
                     {renderStepContent()}
 
-                    {/* Navigation Buttons */}
-                    <div className="w-full pt-4 sm:pt-6 pb-4">
-                      {(() => {
-                        const currentStepIndex = steps.indexOf(currentStep);
-                        const isLastStep = currentStepIndex === steps.length - 1;
-                        const canGoBack = currentStepIndex > 0;
+              {/* Navigation Buttons */}
+              <div className="w-full pt-4 sm:pt-6 pb-4">
+                {(() => {
+                  const currentStepIndex = steps.indexOf(currentStep);
+                  const isLastStep = currentStepIndex === steps.length - 1;
+                  const canGoBack = currentStepIndex > 0;
 
-                        // Determine if user can proceed based on current step
-                        let canProceed = true;
-                        if (currentStep === 'personal-info') {
-                          canProceed = isPersonalInfoValid;
+                  // Determine if user can proceed based on current step
+                  let canProceed = true;
+                  if (currentStep === 'personal-info') {
+                    canProceed = isPersonalInfoValid;
+                  }
+
+                  // For CREATIVE_ARTIST: skills and resume are required
+                  if (isCreativeArtist && currentStep === 'skills') {
+                    const hasSkills = skills.selectedSkills.length >= 3;
+                    // const hasResume = !!(skills.cvFileId || skills.cvFileName);
+                    canProceed = hasSkills;
+                  }
+
+                  // Social links are optional profile-strength enhancements and
+                  // must not block completion of required onboarding.
+
+                  // For CREATIVE_ARTIST: categories are required in the education step
+                  if (isCreativeArtist && currentStep === 'education') {
+                    const hasCategories = selectedCategoriesCount > 0 || titleCategories.length > 0;
+                    console.log('🔍 [Education Validation]', {
+                      selectedCategoriesCount,
+                      titleCategoriesLength: titleCategories.length,
+                      hasCategories,
+                      titleCategories,
+                    });
+                    canProceed = hasCategories;
+                  }
+
+                  // Get loading text based on current step
+                  const getLoadingText = () => {
+                    if (currentStep === 'personal-info') return tComplete('creatingProfile');
+                    if (currentStep === 'profile-images') return tComplete('uploadingImages');
+                    if (currentStep === 'categories') return tComplete('savingCategories');
+                    if (currentStep === 'tags') return tComplete('addingTags');
+                    if (currentStep === 'skills') return tComplete('addingSkills');
+                    if (currentStep === 'education') return tComplete('addingEducation');
+                    if (currentStep === 'work-experience') return tComplete('savingWorkExperience');
+                    if (currentStep === 'social-links') return tComplete('savingSocialLinks');
+                    return tComplete('submitting');
+                  };
+
+                  // Get next button text based on user type and step
+                  const getNextText = () => {
+                    if (isLastStep) return tComplete('completeProfile');
+
+                    // CLIENT user
+                    if (isClientUser) {
+                      if (currentStep === 'personal-info') return tComplete('continue');
+                      if (currentStep === 'profile-images') return tComplete('continue');
+                      if (currentStep === 'categories') return tComplete('completeProfile');
+                    }
+
+                    // CREATIVE_ARTIST user
+                    if (isCreativeArtist) {
+                      if (currentStep === 'personal-info') return tComplete('continue');
+                      if (currentStep === 'profile-images') return tComplete('continue');
+                      if (currentStep === 'categories') return tComplete('continue');
+                      if (currentStep === 'skills') return tComplete('continue');
+                      if (currentStep === 'education') return tComplete('continue');
+                      if (currentStep === 'social-links') return tComplete('completeProfile');
+                    }
+
+                    // CREATIVE_HUB user
+                    if (isCreativeHub) {
+                      if (currentStep === 'personal-info') return tComplete('continue');
+                      if (currentStep === 'profile-images') return tComplete('continue');
+                      if (currentStep === 'categories') return tComplete('completeProfile');
+                    }
+
+                    // CREATIVE_SUPPORTER_COMPANY user
+                    if (selectedProfileType === UserType.CREATIVE_SUPPORTER_COMPANY) {
+                      if (currentStep === 'personal-info') return tComplete('continue');
+                      if (currentStep === 'profile-images') return tComplete('continue');
+                      if (currentStep === 'categories') return tComplete('completeProfile');
+                    }
+
+                    // CREATIVE_SUPPORTER (individual) user
+                    if (selectedProfileType === UserType.CREATIVE_SUPPORTER) {
+                      if (currentStep === 'personal-info') return tComplete('continue');
+                      if (currentStep === 'profile-images') return tComplete('continue');
+                    }
+
+                    return tComplete('next');
+                  };
+
+                  // Get validation message for current step
+                  const getValidationMessage = () => {
+                    const hasProfileImage = !!(personalInfo.profileImageFileId || profileImageFileId);
+                    const hasBannerImage = !!(personalInfo.bannerImageFileId || bannerImageFileId);
+
+                    if (currentStep === 'personal-info') {
+                      if (!isPersonalInfoValid) {
+                        if (!hasProfileImage && !hasBannerImage) {
+                          return `${tComplete('profileImageRequired') || 'Profile image required'} & ${tComplete('bannerImageRequired') || 'Banner image required'}`;
                         }
+                        if (!hasProfileImage) return tComplete('profileImageRequired') || 'Profile image required';
+                        if (!hasBannerImage) return tComplete('bannerImageRequired') || 'Banner image required';
+                        return tComplete('fillRequiredFields') || 'Please fill all required fields correctly';
+                      }
+                    }
 
-                        // For CREATIVE_ARTIST: skills and resume are required
-                        if (isCreativeArtist && currentStep === 'skills') {
-                          const hasSkills = skills.selectedSkills.length > 0;
-                          // const hasResume = !!(skills.cvFileId || skills.cvFileName);
-                          canProceed = hasSkills;
-                        }
+                    if (!isCreativeArtist || canProceed) return null;
 
-                        // For CREATIVE_ARTIST: categories are required in the education step
-                        if (isCreativeArtist && currentStep === 'education') {
-                          const hasCategories = selectedCategoriesCount > 0 || titleCategories.length > 0;
-                          console.log('🔍 [Education Validation]', {
-                            selectedCategoriesCount,
-                            titleCategoriesLength: titleCategories.length,
-                            hasCategories,
-                            titleCategories,
-                          });
-                          canProceed = hasCategories;
-                        }
+                    if (currentStep === 'skills') {
+                      const hasSkills = skills.selectedSkills.length >= 3;
+                      if (!hasSkills) {
+                        return 'Add at least 3 skills to continue';
+                      }
+                      if (!hasSkills) return tComplete('skillsRequired');
+                      // if (!hasResume) return tComplete('resumeRequired');
+                    }
 
-                        // Get loading text based on current step
-                        const getLoadingText = () => {
-                          if (currentStep === 'personal-info') return tComplete('creatingProfile');
-                          if (currentStep === 'profile-images') return tComplete('uploadingImages');
-                          if (currentStep === 'categories') return tComplete('savingCategories');
-                          if (currentStep === 'tags') return tComplete('addingTags');
-                          if (currentStep === 'skills') return tComplete('addingSkills');
-                          if (currentStep === 'education') return tComplete('addingEducation');
-                          if (currentStep === 'work-experience') return tComplete('savingWorkExperience');
-                          if (currentStep === 'social-links') return tComplete('savingSocialLinks');
-                          return tComplete('submitting');
-                        };
+                    if (currentStep === 'education') {
+                      if (selectedCategoriesCount === 0 && titleCategories.length === 0) {
+                        return tComplete('categoriesRequired');
+                      }
+                    }
 
-                        // Get next button text based on user type and step
-                        const getNextText = () => {
-                          if (isLastStep) return tComplete('completeProfile');
+                    return null;
+                  };
 
-                          // CLIENT user
-                          if (isClientUser) {
-                            if (currentStep === 'personal-info') return tComplete('continue');
-                            if (currentStep === 'profile-images') return tComplete('continue');
-                            if (currentStep === 'categories') return tComplete('completeProfile');
-                          }
+                  const validationMessage = getValidationMessage();
 
-                          // CREATIVE_ARTIST user
-                          if (isCreativeArtist) {
-                            if (currentStep === 'personal-info') return tComplete('continue');
-                            if (currentStep === 'profile-images') return tComplete('continue');
-                            if (currentStep === 'categories') return tComplete('continue');
-                            if (currentStep === 'skills') return tComplete('continue');
-                            if (currentStep === 'education') return tComplete('continue');
-                            if (currentStep === 'social-links') return tComplete('completeProfile');
-                          }
-
-                          // CREATIVE_HUB user
-                          if (isCreativeHub) {
-                            if (currentStep === 'personal-info') return tComplete('continue');
-                            if (currentStep === 'profile-images') return tComplete('continue');
-                            if (currentStep === 'categories') return tComplete('completeProfile');
-                          }
-
-                          // CREATIVE_SUPPORTER_COMPANY user
-                          if (selectedProfileType === UserType.CREATIVE_SUPPORTER_COMPANY) {
-                            if (currentStep === 'personal-info') return tComplete('continue');
-                            if (currentStep === 'profile-images') return tComplete('continue');
-                            if (currentStep === 'categories') return tComplete('completeProfile');
-                          }
-
-                          // CREATIVE_SUPPORTER (individual) user
-                          if (selectedProfileType === UserType.CREATIVE_SUPPORTER) {
-                            if (currentStep === 'personal-info') return tComplete('continue');
-                            if (currentStep === 'profile-images') return tComplete('continue');
-                          }
-
-                          return tComplete('next');
-                        };
-
-                        // Get validation message for current step
-                        const getValidationMessage = () => {
-                          const hasProfileImage = !!(personalInfo.profileImageFileId || profileImageFileId);
-                          const hasBannerImage = !!(personalInfo.bannerImageFileId || bannerImageFileId);
-
-                          if (currentStep === 'personal-info') {
-                            if (!isPersonalInfoValid) {
-                              if (!hasProfileImage && !hasBannerImage) {
-                                return `${tComplete('profileImageRequired') || 'Profile image required'} & ${tComplete('bannerImageRequired') || 'Banner image required'}`;
-                              }
-                              if (!hasProfileImage) return tComplete('profileImageRequired') || 'Profile image required';
-                              if (!hasBannerImage) return tComplete('bannerImageRequired') || 'Banner image required';
-                              return tComplete('fillRequiredFields') || 'Please fill all required fields correctly';
-                            }
-                          }
-
-                          if (!isCreativeArtist || canProceed) return null;
-
-                          if (currentStep === 'skills') {
-                            const hasSkills = skills.selectedSkills.length > 0;
-                            if (!hasSkills) {
-                              return `${tComplete('skillsRequired')} ${tComplete('resumeRequired')}`;
-                            }
-                            if (!hasSkills) return tComplete('skillsRequired');
-                            // if (!hasResume) return tComplete('resumeRequired');
-                          }
-
-                          if (currentStep === 'education') {
-                            if (selectedCategoriesCount === 0 && titleCategories.length === 0) {
-                              return tComplete('categoriesRequired');
-                            }
-                          }
-
-                          return null;
-                        };
-
-                        const validationMessage = getValidationMessage();
-
-                        return (
-                          <div className="space-y-3">
-                            <div className="flex justify-between gap-4">
-                              {canGoBack && (
-                                <button
-                                  onClick={handleBack}
-                                  disabled={isSubmitting}
-                                  className="border border-gray-200 text-gray-700 font-semibold px-12 py-3 rounded-full transition duration-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                                >
-                                  {tComplete('back') || 'Back'}
-                                </button>
-                              )}
-                              <button
-                                onClick={handleNext}
-                                disabled={isSubmitting || !canProceed}
-                                className="bg-[#d81440] text-white font-semibold px-12 py-3 rounded-full transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary cursor-pointer ml-auto"
-                              >
-                                {isSubmitting ? getLoadingText() : getNextText()}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })()}
+                  return (
+                    <div className="space-y-3">
+                      <div className="flex justify-between gap-4">
+                        {canGoBack && (
+                          <button
+                            onClick={handleBack}
+                            disabled={isSubmitting}
+                            className="border border-gray-200 text-gray-700 font-semibold px-12 py-3 rounded-full transition duration-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            {tComplete('back') || 'Back'}
+                          </button>
+                        )}
+                        <button
+                          onClick={handleNext}
+                          disabled={isSubmitting || !canProceed}
+                          className="bg-[#d81440] text-white font-semibold px-12 py-3 rounded-full transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary cursor-pointer ml-auto"
+                        >
+                          {isSubmitting ? getLoadingText() : getNextText()}
+                        </button>
+                      </div>
                     </div>
+                  );
+                })()}
+              </div>
                   </div>
                 </div>
               </div>

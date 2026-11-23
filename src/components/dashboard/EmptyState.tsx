@@ -15,15 +15,17 @@ export default function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <div className="flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-xl shadow-black/15 sm:flex-row sm:items-center sm:p-6">
-      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/[0.06] text-primary">
-        <Icon className="h-6 w-6" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-lg font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
-          {title}
-        </h2>
-        <p className="mt-1.5 max-w-2xl text-sm leading-6 text-zinc-400">{description}</p>
+    <div className="flex min-h-[280px] flex-col items-start justify-between gap-6 rounded-3xl border border-white/[0.08] bg-[#12121a] p-6 sm:p-8 md:flex-row md:items-center">
+      <div className="flex min-w-0 items-start gap-4">
+        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-primary">
+          <Icon className="h-6 w-6" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+            {title}
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-stone-300">{description}</p>
+        </div>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

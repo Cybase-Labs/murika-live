@@ -97,14 +97,14 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
             Loading event and stream status…
           </p>
         ) : error ? (
-          <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">
+          <div role="alert" className="rounded-3xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">
             Could not load this event.{" "}
             <button type="button" className="font-bold underline" onClick={() => refetch()}>
               Try again
             </button>
           </div>
         ) : (
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="flex items-center gap-2 text-sm text-zinc-400">

@@ -6,12 +6,12 @@ type StatusBadgeProps = {
 };
 
 const toneClasses: Record<StatusBadgeTone, string> = {
-  green: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300",
-  yellow: "border-yellow-400/25 bg-yellow-400/10 text-yellow-200",
-  red: "border-red-400/25 bg-red-400/10 text-red-300",
-  blue: "border-sky-400/25 bg-sky-400/10 text-sky-300",
-  purple: "border-murika-purple/25 bg-murika-purple/10 text-purple-200",
-  gray: "border-white/10 bg-white/[0.06] text-zinc-300",
+  green: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
+  yellow: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+  red: "border-red-500/30 bg-red-500/10 text-red-400",
+  blue: "border-sky-500/30 bg-sky-500/10 text-sky-400",
+  purple: "border-purple-500/30 bg-purple-500/10 text-purple-400",
+  gray: "border-stone-500/30 bg-stone-500/10 text-stone-400",
 };
 
 export default function StatusBadge({ label, tone = "gray" }: StatusBadgeProps) {

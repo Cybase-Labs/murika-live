@@ -41,6 +41,17 @@ test('permits cleanup when compromised history is already in the base', t => {
   const f = fixture(t); f.write('init', 'inert fixture'); const bad = f.commit('historical fixture');
   fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('cleanup'); assert.deepEqual(inspectRange(f.root, bad, head), []);
 });
+test('ignores payload commits already published on the default branch', t => {
+  const f = fixture(t); f.write('init', 'inert fixture'); const bad = f.commit('introduce fixture');
+  f.git('update-ref', 'refs/remotes/origin/main', bad);
+  fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('cleanup');
+  assert.deepEqual(inspectPush(f.root, `refs/heads/dev ${head} refs/heads/dev ${f.base}\n`), []);
+});
+test('still flags new payloads not yet on the default branch', t => {
+  const f = fixture(t); f.write('init', 'inert fixture'); f.commit('introduce fixture');
+  fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('cleanup');
+  assert.match(inspectPush(f.root, `refs/heads/dev ${head} refs/heads/dev ${f.base}\n`).join('\n'), /known loader path/);
+});
 test('new-branch pushes inspect all commits since the fetched default branch', t => {
   const f = fixture(t); f.write('init', 'inert fixture'); f.commit('introduce fixture'); fs.unlinkSync(path.join(f.root, 'init')); const head = f.commit('hide fixture');
   assert.match(inspectPush(f.root, `refs/heads/feature ${head} refs/heads/feature ${'0'.repeat(40)}\n`).join('\n'), /known loader path/);

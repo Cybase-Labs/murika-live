@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useImperativeHandle, forwardRef } from 'react';
+import React, { useCallback, useEffect, useState, useImperativeHandle, forwardRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { CreativeArtistProfileData } from '@/types/userProfileForms';
 import {
@@ -44,7 +44,18 @@ interface CreativeArtistPersonalInfoProps {
   userEmail: string | null;
   originalPersonalInfo?: CreativeArtistProfileData | null;
   onTitleCategoriesChange?: (categories: TitleCategory[]) => void;
+  missingFields?: string[];
 }
+
+const missingFieldToFormField: Record<string, keyof CreativeArtistProfileData> = {
+  official_name: 'name',
+  username: 'username',
+  email: 'email',
+  short_bio: 'bio',
+  profile_image: 'profileImageFileId',
+  location: 'location',
+  years_active: 'yearsActive',
+};
 
 const CreativeArtistPersonalInfo = forwardRef((
   {
@@ -58,6 +69,7 @@ const CreativeArtistPersonalInfo = forwardRef((
     userEmail,
     originalPersonalInfo,
     onTitleCategoriesChange,
+    missingFields,
   }: CreativeArtistPersonalInfoProps,
   ref
 ) => {
@@ -107,19 +119,13 @@ const CreativeArtistPersonalInfo = forwardRef((
     isSubmitting: localIsSubmitting
   }));
 
-  // Only require images for progression if profile exists, otherwise require all fields
-  const requiredFields: (keyof CreativeArtistProfileData)[] =
-    profileCreated || profileId
-      ? ['profileImageFileId', 'bannerImageFileId']
-      : [
-          'username',
-          'name',
-          'title',
-          'bio',
-          'phoneNumber',
-          'profileImageFileId',
-          'bannerImageFileId',
-        ];
+  // For an existing profile, follow the backend's missing-field list so the
+  // wizard blocks only on requirements that still need attention.
+  const requiredFields: (keyof CreativeArtistProfileData)[] = profileCreated || profileId
+    ? missingFields
+      ? missingFields.map((field) => missingFieldToFormField[field]).filter((field): field is keyof CreativeArtistProfileData => Boolean(field))
+      : ['username', 'email', 'name', 'bio', 'location', 'yearsActive', 'profileImageFileId']
+    : ['username', 'email', 'name', 'title', 'bio', 'location', 'yearsActive', 'profileImageFileId'];
 
   // Auto-sync stage name with username
   useEffect(() => {
@@ -128,12 +134,12 @@ const CreativeArtistPersonalInfo = forwardRef((
     }
   }, [data.username]);
 
-  const validateFieldSync = (field: string, value: string): string | undefined => {
+  const validateFieldSync = useCallback((field: string, value: string): string | undefined => {
     switch (field) {
       case 'username':
         if (!value.trim()) return t('usernameRequired');
         if (value.length < 3) return t('validationUsernameMinLength') || 'Username must be at least 3 characters';
-        if (!/^[a-zA-Z0-9._-]+$/.test(value)) return t('validationUsernameFormat') || 'Username can only contain letters, numbers, dots, hyphens, and underscores';
+        if (!/^[a-z0-9_]+$/.test(value)) return 'Use lowercase letters, numbers, and underscores only.';
         return undefined;
 
       case 'email':
@@ -157,8 +163,18 @@ const CreativeArtistPersonalInfo = forwardRef((
 
       case 'bio':
         if (!value.trim()) return t('bioRequired');
-        if (value.length < 10) return t('bioMinLengthError') || 'Bio must be at least 10 characters';
-        if (value.length > 500) return t('bioMaxLengthError') || 'Bio must not exceed 500 characters';
+        if (value.length < 350) return 'Your bio must be at least 350 characters to meet Murika profile requirements.';
+        if (value.length > 2000) return 'Your bio must not exceed 2,000 characters.';
+        return undefined;
+
+      case 'location':
+        if (!value.trim()) return 'Location is required for a creative artist profile.';
+        if (value.length > 100) return 'Location must not exceed 100 characters.';
+        return undefined;
+
+      case 'yearsActive':
+        if (!value.trim()) return 'Years active is required.';
+        if (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 100) return 'Enter a whole number from 0 to 100.';
         return undefined;
 
       case 'phoneNumber':
@@ -178,7 +194,7 @@ const CreativeArtistPersonalInfo = forwardRef((
       default:
         return undefined;
     }
-  };
+  }, [t]);
 
   const handleFieldChange = (field: keyof CreativeArtistProfileData, value: string) => {
     onChange({ ...data, [field]: value });
@@ -253,12 +269,15 @@ const CreativeArtistPersonalInfo = forwardRef((
   useEffect(() => {
     // Only require images for progression if profile exists, otherwise require all fields
     const isValid =
-      requiredFields.every((field) => data[field]?.toString().trim()) &&
+      requiredFields.every((field) => {
+        const value = data[field]?.toString() ?? '';
+        return value.trim() !== '' && !validateFieldSync(field, value);
+      }) &&
       Object.keys(errors).filter(
         (key) => requiredFields.includes(key as keyof CreativeArtistProfileData)
       ).length === 0;
     onValidationChange(isValid);
-  }, [data, errors, requiredFields]);
+  }, [data, errors, onValidationChange, requiredFields, validateFieldSync]);
 
   // Fetch all professional titles once (non-paginated API includes category data)
   useEffect(() => {
@@ -509,6 +528,8 @@ const CreativeArtistPersonalInfo = forwardRef((
         const updateData: any = {
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
+          ...(data.location?.trim() ? { location: data.location.trim() } : {}),
+          ...(data.yearsActive?.trim() ? { years_active: Number(data.yearsActive) } : {}),
           stage_name: data.username.trim(),
           title: selectedTitleIds,
           isPhonePublic: data.isPhonePublic ?? false,
@@ -529,6 +550,8 @@ const CreativeArtistPersonalInfo = forwardRef((
           email: userEmail!,
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
+          location: data.location?.trim(),
+          years_active: Number(data.yearsActive),
           stage_name: data.username.trim(),
           title: selectedTitleIds,
           phone: data.phoneNumber?.trim() ? normalizePhone(data.phoneNumber) : undefined,
@@ -887,6 +910,32 @@ const CreativeArtistPersonalInfo = forwardRef((
           touched={touched.email}
         />
       </div>
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <BaseInput
+          label="Location *"
+          value={data.location || ''}
+          onChange={(e) => handleFieldChange('location', (e.target as HTMLInputElement).value)}
+          onBlur={() => setTouched({ ...touched, location: true })}
+          placeholder="City, country"
+          maxLength={100}
+          error={errors.location}
+          touched={touched.location}
+        />
+        <BaseInput
+          label="Years active *"
+          type="number"
+          min={0}
+          max={100}
+          step={1}
+          value={data.yearsActive || ''}
+          onChange={(e) => handleFieldChange('yearsActive', (e.target as HTMLInputElement).value)}
+          onBlur={() => setTouched({ ...touched, yearsActive: true })}
+          placeholder="For example, 5"
+          error={errors.yearsActive}
+          touched={touched.yearsActive}
+        />
+      </div>
       <BaseInput
         value={data.name || ''}
         onChange={(e) => handleFieldChange('name', (e.target as HTMLInputElement).value)}
@@ -1063,8 +1112,11 @@ const CreativeArtistPersonalInfo = forwardRef((
         placeholder={t('bioPlaceholderLong')}
         error={errors.bio}
         touched={touched.bio}
-        maxLength={500}
+        maxLength={2000}
       />
+      <p className={`-mt-4 text-right text-xs ${(data.bio?.length || 0) < 350 ? 'text-amber-700' : 'text-gray-500'}`}>
+        {data.bio?.length || 0}/2,000 characters · at least 350 required
+      </p>
 
       {/* Profile Image Crop Modal */}
       {showProfileCropModal && profileImageToCrop && (

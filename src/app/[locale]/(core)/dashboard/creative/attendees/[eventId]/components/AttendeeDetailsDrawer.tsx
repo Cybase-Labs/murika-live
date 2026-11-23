@@ -20,7 +20,7 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.05] text-white"
+          className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-white"
           aria-label="Close"
         >
           <X className="h-5 w-5" />
@@ -53,7 +53,7 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
 
 function Info({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+    <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
       <h3 className="text-sm font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">{title}</h3>
       <div className="mt-3 space-y-2">{children}</div>
     </section>

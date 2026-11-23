@@ -23,14 +23,14 @@ function AccessStateCard({
 }) {
   return (
     <section className="grid min-h-[60vh] place-items-center">
-      <div className="w-full max-w-2xl rounded-[32px] border border-white/10 bg-white/[0.045] p-8 text-center shadow-2xl shadow-black/20">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-primary/15 text-primary">
+      <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-white/[0.045] p-8 text-center">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-xl bg-primary/15 text-primary">
           <Icon className="h-7 w-7" />
         </div>
         <h1 className="mt-6 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
           {title}
         </h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-400">{description}</p>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-300">{description}</p>
         {children ? <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">{children}</div> : null}
       </div>
     </section>
