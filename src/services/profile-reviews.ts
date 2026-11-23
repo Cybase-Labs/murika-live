@@ -97,6 +97,16 @@ export async function getProfileReviews(
   return response.data;
 }
 
+export async function getOwnerProfileReviews(creativeId: string): Promise<Review[]> {
+  const response = await apiClient.get(`/profiles/${creativeId}/reviews/manage`);
+  return response.data?.data || [];
+}
+
+export async function moderateProfileReview(creativeId: string, reviewId: string, approve: boolean): Promise<Review> {
+  const response = await apiClient.patch(`/profiles/${creativeId}/reviews/${reviewId}/${approve ? 'approve' : 'reject'}`);
+  return response.data?.data?.review;
+}
+
 /**
  * Get rating summary, distribution, and badge for a creative profile
  */

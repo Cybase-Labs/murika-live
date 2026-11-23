@@ -1539,6 +1539,15 @@ export const sendProjectInquiryMessage = async (
 };
 
 /**
+ * Get profile inbox messages
+ * GET /api/v1/profiles/{profileId}/inquiries
+ */
+export const getProfileInbox = async (profileId: string) => {
+    const response = await apiClient.get(`/profiles/${profileId}/inquiries`);
+    return response.data?.data || [];
+};
+
+/**
  * Social Links APIs
  */
 
