@@ -1,12 +1,11 @@
-"use client";
-import { API_BASE_URL } from '@/config/api';
-import dynamic from "next/dynamic";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { useTranslations, useLocale } from "next-intl";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Image from "next/image";
-import { usePathname, useRouter as useNextRouter, useSearchParams } from "next/navigation";
+'use client';
+import dynamic from 'next/dynamic';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslations, useLocale } from 'next-intl';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import {
   getCurrentUserProfile,
   updateProfile,
@@ -21,6 +20,7 @@ import {
   getProfilePortfolioItems,
   getProfileTags,
   getProfileSocialLinks,
+  getProfileServices,
   getPortfolioFavorites,
   uploadResume,
   deleteResume,
@@ -34,34 +34,33 @@ import {
   WorkExperienceDto,
   PortfolioItem,
   PortfolioItemType,
-} from "@/services/profile";
-import { getProfileData, storeProfileData } from "@/services/auth";
-import PortfolioSection, {
-  PortfolioSectionRef,
-} from "@/components/PortfolioSection";
-import { getExternalUrlPreview } from "@/components/PortfolioMediaPreview";
-import SocialLinksEditor from "@/components/SocialLinksEditor";
-import { getPublicProfileUrl } from "@/utils/profileUrl";
-import Loading from "@/components/Loading";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
-import UploadIndicator from "@/components/UploadIndicator";
-import Link from "next/link";
+  getProfileInbox,
+} from '@/services/profile';
+import { getOwnerProfileReviews, moderateProfileReview } from '@/services/profile-reviews';
+import { getProfileData, storeProfileData } from '@/services/auth';
+import PortfolioSection, { PortfolioSectionRef } from '@/components/PortfolioSection';
+import { getExternalUrlPreview } from '@/components/PortfolioMediaPreview';
+import SocialLinksEditor from '@/components/SocialLinksEditor';
+import { getPublicProfileUrl } from '@/utils/profileUrl';
+import Loading from '@/components/Loading';
+import ImagePlaceholder from '@/components/ImagePlaceholder';
+import UploadIndicator from '@/components/UploadIndicator';
+import Link from 'next/link';
 import {
   fetchOpportunities,
   fetchMyCreatedOpportunities,
   fetchMyEvents,
-} from "@/services/opportunity";
-import VerificationBanner from "@/components/VerificationBanner";
-import VerificationRequestsModal from "@/components/profile/VerificationRequestsModal";
-import AddSkillsModal from "@/components/AddSkillsModal";
-import AddSocialLinksModal from "@/components/AddSocialLinksModal";
-import WorkExperienceStep from "@/components/WorkExperienceStep";
-import ServicesSection, {
-  ServicesSectionRef,
-} from "@/components/ServicesSection";
+} from '@/services/opportunity';
+import VerificationBanner from '@/components/VerificationBanner';
+import VerificationRequestsModal from '@/components/profile/VerificationRequestsModal';
+import AddSkillsModal from '@/components/AddSkillsModal';
+import AddSocialLinksModal from '@/components/AddSocialLinksModal';
+import WorkExperienceStep from '@/components/WorkExperienceStep';
+import ServicesSection, { ServicesSectionRef } from '@/components/ServicesSection';
 import {
   Wallet,
   Briefcase,
+  Bookmark,
   Edit3,
   Plus,
   Trash2,
@@ -71,36 +70,37 @@ import {
   ChevronDown,
   ChevronUp,
   MoreHorizontal,
-} from "lucide-react";
-import { useLocaleRouter } from "@/hooks/useLocaleRouter";
-import { ProfilePageSkeleton } from "@/components/common/skeleton";
-import { withAuth } from "@/hoc/withAuth";
-import { getStreamUrl as getStreamUrlHelper } from "@/utils/portfolioHelpers";
-import FeaturedJobsTab from "@/components/profile/FeaturedJobsTab";
-import ApplicationsTab from "@/components/profile/ApplicationsTab";
-import PortfolioItemViewModal from "@/components/PortfolioItemViewModal";
-import BannerImageCropModal from "@/components/BannerImageCropModal";
-import ProfileImageCropModal from "@/components/ProfileImageCropModal";
-import Modal from "@/components/ui/Modal";
-import { CvPortfolioRadioPrompt } from "@/components/SkillsStep";
-import MyEventsTab from "@/components/profile/MyEventsTab";
-import MyVideosTab from "@/components/profile/MyVideosTab";
-import { getVerificationRequests } from "@/services/verification";
-import MyProductsTab from "@/components/profile/MyProductsTab";
-import ProfileTabEmptyState from "@/components/profile/ProfileTabEmptyState";
-import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
+} from 'lucide-react';
+import { useLocaleRouter } from '@/hooks/useLocaleRouter';
+import { ProfilePageSkeleton } from '@/components/common/skeleton';
+import { withAuth } from '@/hoc/withAuth';
+import { getStreamUrl as getStreamUrlHelper } from '@/utils/portfolioHelpers';
+import FeaturedJobsTab from '@/components/profile/FeaturedJobsTab';
+import ApplicationsTab from '@/components/profile/ApplicationsTab';
+import PortfolioItemViewModal from '@/components/PortfolioItemViewModal';
+import BannerImageCropModal from '@/components/BannerImageCropModal';
+import ProfileImageCropModal from '@/components/ProfileImageCropModal';
+import Modal from '@/components/ui/Modal';
+import MyEventsTab from '@/components/profile/MyEventsTab';
+import { getVerificationRequests } from '@/services/verification';
+import { refreshActiveProfileData } from '@/lib/profile-refresh';
+import MyProductsTab from '@/components/marketplace/profile/MyProductsTab';
+import WorkWithMeModal from '@/components/portfolio/WorkWithMeModal';
+import ProfileTabEmptyState from '@/components/profile/ProfileTabEmptyState';
 
 type TabType =
-  | "posts"
-  | "favorites"
-  | "featured-jobs"
-  | "projects"
-  | "applications"
-  | "applicants"
-  | "my-events"
-  | "my-videos"
-  | "services"
-  | "products";
+  | 'posts'
+  | 'favorites'
+  | 'featured-jobs'
+  | 'social-media'
+  | 'projects'
+  | 'applications'
+  | 'applicants'
+  | 'my-events'
+  | 'services'
+  | 'products'
+  | 'testimonials'
+  | 'messages';
 
 type ProfileTabItem = {
   id: TabType;
@@ -108,16 +108,18 @@ type ProfileTabItem = {
 };
 
 const PROFILE_TAB_IDS: TabType[] = [
-  "posts",
-  "favorites",
-  "featured-jobs",
-  "projects",
-  "applications",
-  "applicants",
-  "my-events",
-  "my-videos",
-  "services",
-  "products",
+  'posts',
+  'favorites',
+  'featured-jobs',
+  'social-media',
+  'projects',
+  'applications',
+  'applicants',
+  'my-events',
+  'services',
+  'products',
+  'testimonials',
+  'messages',
 ];
 
 function isProfileTab(value: string | null): value is TabType {
@@ -125,109 +127,45 @@ function isProfileTab(value: string | null): value is TabType {
 }
 
 function getInitialProfileTab(): TabType {
-  if (typeof window === "undefined") return "posts";
+  if (typeof window === 'undefined') return 'social-media';
 
-  const urlTab = new URLSearchParams(window.location.search).get("tab");
+  const urlTab = new URLSearchParams(window.location.search).get('tab');
 
-  return isProfileTab(urlTab) ? urlTab : "posts";
+  return isProfileTab(urlTab) ? urlTab : 'social-media';
 }
-
-type TabTransitionPhase = "idle" | "exiting" | "entering";
-
-const TAB_FADE_OUT_MS = 110;
-const TAB_FADE_IN_MS = 190;
 
 function useSmoothProfileTabTransition<T extends string>(activeTab: T) {
   const tabContentRef = useRef<HTMLDivElement | null>(null);
-  const timeoutRefs = useRef<number[]>([]);
-
-  const [renderedTab, setRenderedTab] = useState<T>(activeTab);
-  const [phase, setPhase] = useState<TabTransitionPhase>("idle");
-  const [lockedHeight, setLockedHeight] = useState<number | null>(null);
-
-  const clearTimers = useCallback(() => {
-    timeoutRefs.current.forEach((timeout) => window.clearTimeout(timeout));
-    timeoutRefs.current = [];
-  }, []);
+  const [isSettling, setIsSettling] = useState(false);
 
   useEffect(() => {
-    return () => clearTimers();
-  }, [clearTimers]);
+    if (typeof window === 'undefined') return;
 
-  useEffect(() => {
-    if (activeTab === renderedTab) return;
-
-    if (typeof window === "undefined") {
-      setRenderedTab(activeTab);
-      return;
-    }
-
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-
-    clearTimers();
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReducedMotion) {
-      setRenderedTab(activeTab);
-      setPhase("idle");
-      setLockedHeight(null);
+      setIsSettling(false);
       return;
     }
 
-    const currentHeight = tabContentRef.current?.offsetHeight || 0;
+    setIsSettling(true);
 
-    if (currentHeight > 0) {
-      setLockedHeight(currentHeight);
-    }
+    const frame = window.requestAnimationFrame(() => {
+      setIsSettling(false);
+    });
 
-    setPhase("exiting");
-
-    const exitTimer = window.setTimeout(() => {
-      setRenderedTab(activeTab);
-
-      window.requestAnimationFrame(() => {
-        const nextHeight = tabContentRef.current?.scrollHeight || currentHeight;
-
-        if (nextHeight > 0) {
-          setLockedHeight(nextHeight);
-        }
-
-        setPhase("entering");
-
-        const enterTimer = window.setTimeout(() => {
-          setPhase("idle");
-          setLockedHeight(null);
-        }, TAB_FADE_IN_MS);
-
-        timeoutRefs.current.push(enterTimer);
-      });
-    }, TAB_FADE_OUT_MS);
-
-    timeoutRefs.current.push(exitTimer);
-  }, [activeTab, renderedTab, clearTimers]);
-
-  const tabContentStyle = useMemo(
-    () =>
-      lockedHeight
-        ? ({ minHeight: `${lockedHeight}px` } as React.CSSProperties)
-        : undefined,
-    [lockedHeight],
-  );
-
-  const tabContentClassName = [
-    "transform-gpu transition-all duration-200 ease-out will-change-[opacity,transform]",
-    phase === "exiting"
-      ? "translate-y-2 scale-[0.995] opacity-0"
-      : "translate-y-0 scale-100 opacity-100",
-  ].join(" ");
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeTab]);
 
   return {
-    renderedTab,
+    renderedTab: activeTab,
     tabContentRef,
-    tabContentStyle,
-    tabContentClassName,
-    isTabTransitioning: phase !== "idle",
+    tabContentStyle: undefined as React.CSSProperties | undefined,
+    tabContentClassName: [
+      'opacity-100 transition-opacity duration-150 ease-out will-change-[opacity]',
+      isSettling ? 'motion-safe:opacity-95' : '',
+    ].join(' '),
+    isTabTransitioning: false,
   };
 }
 
@@ -235,151 +173,43 @@ function ProfileTabsNavigation({
   tabs,
   activeTab,
   onChange,
+  jobsCount = 0,
 }: {
   tabs: ProfileTabItem[];
   activeTab: TabType;
   onChange: (tab: TabType) => void;
+  jobsCount?: number;
 }) {
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement | null>(null);
-
-  const mobileMainTabs = tabs.slice(0, 3);
-  const mobileMoreTabs = tabs.slice(3);
-  const desktopMainTabs = tabs.slice(0, 5);
-  const desktopMoreTabs = tabs.slice(5);
-
-  const activeTabIsInMobileMore = mobileMoreTabs.some(
-    (tab) => tab.id === activeTab,
-  );
-  const activeTabIsInDesktopMore = desktopMoreTabs.some(
-    (tab) => tab.id === activeTab,
-  );
-
-  useEffect(() => {
-    if (!isMoreOpen) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (!moreRef.current?.contains(event.target as Node)) {
-        setIsMoreOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isMoreOpen]);
-
-  const renderTabButton = (tab: ProfileTabItem, compact = false) => {
-    const active = activeTab === tab.id;
-
-    return (
-      <button
-        key={tab.id}
-        type="button"
-        onClick={() => {
-          onChange(tab.id);
-          setIsMoreOpen(false);
-        }}
-        className={[
-          "relative inline-flex shrink-0 items-center justify-center whitespace-nowrap font-semibold tracking-tight transition-all duration-200",
-          compact
-            ? "h-10 rounded-xl px-3 text-sm"
-            : "h-11 rounded-2xl px-4 text-[15px]",
-          active
-            ? "bg-primary text-white shadow-[0_14px_30px_rgba(247,24,73,0.24)]"
-            : "bg-white text-[#3B424E] hover:bg-[#fff1f5] hover:text-primary",
-        ].join(" ")}
-      >
-        {tab.label}
-      </button>
-    );
-  };
-
-  const renderMoreButton = (isActive: boolean) => (
-    <button
-      type="button"
-      onClick={() => setIsMoreOpen((current) => !current)}
-      className={[
-        "inline-flex h-11 w-auto shrink-0 items-center justify-center gap-2 rounded-2xl px-4 text-[15px] font-semibold tracking-tight transition-all duration-200",
-        isActive || isMoreOpen
-          ? "bg-primary text-white shadow-[0_14px_30px_rgba(247,24,73,0.24)]"
-          : "bg-white text-[#3B424E] hover:bg-[#fff1f5] hover:text-primary",
-      ].join(" ")}
-    >
-      <MoreHorizontal className="h-4 w-4" />
-      More
-      <ChevronDown
-        className={[
-          "h-3.5 w-3.5 transition-transform duration-200",
-          isMoreOpen ? "rotate-180" : "",
-        ].join(" ")}
-      />
-    </button>
-  );
-
-  const renderMoreDropdown = (items: ProfileTabItem[]) => {
-    if (!isMoreOpen || items.length === 0) return null;
-
-    return (
-      <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 overflow-hidden rounded-2xl border border-[#EAECF0] bg-white p-2 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
-        {items.map((tab) => {
+  return (
+    <div className="overflow-x-auto border-b border-[#e8eaf0] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex min-w-max items-center gap-7 px-1">
+        {tabs.map(tab => {
           const active = activeTab === tab.id;
-
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => {
-                onChange(tab.id);
-                setIsMoreOpen(false);
-              }}
-              className={[
-                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition",
-                active
-                  ? "bg-primary text-white"
-                  : "text-[#3B424E] hover:bg-[#F9FAFB] hover:text-primary",
-              ].join(" ")}
+              onClick={() => onChange(tab.id)}
+              className={`relative inline-flex h-12 items-center whitespace-nowrap px-1 text-[15px] font-semibold transition-colors ${active ? 'text-[#ff174e]' : 'text-[#667085] hover:text-[#344054]'}`}
             >
-              <span>{tab.label}</span>
-              {active ? (
-                <span className="h-2.5 w-2.5 rounded-full bg-white" />
-              ) : null}
+              {tab.label}
+              {tab.id === 'featured-jobs' && (
+                <span className="ml-2 rounded-full bg-[#f0f1f3] px-2 py-0.5 text-[11px] font-semibold text-[#667085]">
+                  {jobsCount}
+                </span>
+              )}
+              {active && (
+                <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#ff174e]" />
+              )}
             </button>
           );
         })}
-      </div>
-    );
-  };
-
-  return (
-    <div className="relative shrink-0">
-      <div className="md:hidden">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {mobileMainTabs.map((tab) => renderTabButton(tab, true))}
-          {mobileMoreTabs.length > 0 ? (
-            <div ref={moreRef} className="relative shrink-0">
-              {renderMoreButton(activeTabIsInMobileMore)}
-              {renderMoreDropdown(mobileMoreTabs)}
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="hidden md:block">
-        <div className="flex justify-between items-center gap-2 overflow-visible">
-          {desktopMainTabs.map((tab) => renderTabButton(tab))}
-          {desktopMoreTabs.length > 0 ? (
-            <div ref={moreRef} className="relative shrink-0">
-              {renderMoreButton(activeTabIsInDesktopMore)}
-              {renderMoreDropdown(desktopMoreTabs)}
-            </div>
-          ) : null}
-        </div>
       </div>
     </div>
   );
 }
 
-const ResumePdfModal = dynamic(() => import("@/components/ResumePdfModal"), {
+const ResumePdfModal = dynamic(() => import('@/components/ResumePdfModal'), {
   ssr: false,
 });
 
@@ -401,12 +231,10 @@ function ProfilePage() {
   const [cvPortfolioType, setCvPortfolioType] = useState("cv");
   const [showCvPortfolioPrompt, setShowCvPortfolioPrompt] = useState(false);
   const [pendingCvFile, setPendingCvFile] = useState<File | null>(null);
-  const t = useTranslations("profile");
+  const t = useTranslations('profile');
   const locale = useLocale();
   const router = useLocaleRouter();
-  const nextRouter = useNextRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabType>(getInitialProfileTab);
   const {
@@ -423,12 +251,9 @@ function ProfilePage() {
   const [expandedWorkExperience, setExpandedWorkExperience] = useState(true);
   const [copyToast, setCopyToast] = useState(false);
   const [isUrlCopied, setIsUrlCopied] = useState(false);
-  const [selectedFavoriteItemId, setSelectedFavoriteItemId] = useState<
-    string | null
-  >(null);
+  const [selectedFavoriteItemId, setSelectedFavoriteItemId] = useState<string | null>(null);
   const portfolioSectionRef = useRef<PortfolioSectionRef>(null);
   const servicesSectionRef = useRef<ServicesSectionRef>(null);
-  const profileTabsSectionRef = useRef<HTMLDivElement | null>(null);
   const [showAddSkillsModal, setShowAddSkillsModal] = useState(false);
   const [showAddSocialLinksModal, setShowAddSocialLinksModal] = useState(false);
   const [showAddWorkExperienceModal, setShowAddWorkExperienceModal] =
@@ -479,18 +304,22 @@ function ProfilePage() {
     useState(false);
   const [isEditingCompanyInfo, setIsEditingCompanyInfo] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
-  const [showVerificationRequestsModal, setShowVerificationRequestsModal] =
-    useState(false);
+  const [accountModalTab, setAccountModalTab] = useState<'basic' | 'professional' | 'contact'>('basic');
+  const [accountSaveError, setAccountSaveError] = useState<string | null>(null);
+  const [showVerificationRequestsModal, setShowVerificationRequestsModal] = useState(false);
   const [showResumeModal, setShowResumeModal] = useState(false);
-    const [profileData, setProfileData] = useState({
-    name: "",
-    username: "",
-    stageName: "",
-    bio: "",
-    companyName: "",
-    companyWebsite: "",
+  const [showWorkWithMeModal, setShowWorkWithMeModal] = useState(false);
+  const [workWithMeInitialTab, setWorkWithMeInitialTab] = useState<'message' | 'services'>('services');
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const [profileData, setProfileData] = useState({
+    name: '',
+    username: '',
+    stageName: '',
+    bio: '',
+    companyName: '',
+    companyWebsite: '',
     skills: [] as string[],
-    cvFileName: "",
+    cvFileName: '',
     education: {
       formalEducations: [] as any[],
       informalEducations: [] as any[],
@@ -528,27 +357,62 @@ function ProfilePage() {
   const [forceProfileSkeleton, setForceProfileSkeleton] = useState(false);
 
   // ✅ FIXED: moved here from below the early returns
-  const [redirectingToCompleteProfile, setRedirectingToCompleteProfile] =
-    useState(false);
+  const [redirectingToCompleteProfile, setRedirectingToCompleteProfile] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshActiveProfileData(queryClient);
+      }
+    };
+    const handleVisibilityChange = () => refresh();
+    const interval = window.setInterval(refresh, 30_000);
+
+    window.addEventListener('focus', refresh);
+    window.addEventListener('murika:profile-updated', refresh);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('murika:profile-updated', refresh);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [queryClient]);
   const [isUploading, setIsUploading] = useState(false);
   const [isUploadingBanner, setIsUploadingBanner] = useState(false);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
   const [resumeFileId, setResumeFileId] = useState<string | null>(null);
   const [resumeFileInfo, setResumeFileInfo] = useState<{
     originalName: string;
     url: string;
   } | null>(null);
-  const [userType, setUserType] = useState<string>("");
+  const [userType, setUserType] = useState<string>('');
+  const { data: workWithMeServicesResponse, isLoading: isLoadingWorkWithMeServices } = useQuery({
+    queryKey: ['profileServices', profileId],
+    queryFn: async () => {
+      if (!profileId) return [];
+      const response = await getProfileServices(profileId);
+      return Array.isArray(response?.data) ? response.data : [];
+    },
+    enabled: !!profileId,
+    staleTime: 1000 * 60 * 2,
+  });
+  const workWithMeServices = Array.isArray(workWithMeServicesResponse)
+    ? workWithMeServicesResponse
+    : [];
   const [editForm, setEditForm] = useState({
-    official_name: "",
-    stage_name: "",
-    short_bio: "",
-    phone: "",
-    location: "",
-    company_name: "",
-    company_website: "",
+    official_name: '',
+    stage_name: '',
+    email: '',
+    short_bio: '',
+    phone: '',
+    location: '',
+    years_active: '',
+    company_name: '',
+    company_website: '',
   });
   const [profileFallback, setProfileFallback] = useState<any>(null);
 
@@ -560,27 +424,19 @@ function ProfilePage() {
     description: "",
   };
 
-  const extractFileIdFromUrl = (
-    url: string | null | undefined,
-  ): string | null => {
+  const extractFileIdFromUrl = (url: string | null | undefined): string | null => {
     if (!url) return null;
     try {
-      console.log("🔍 Extracting file ID from URL:", url);
       const match = url.match(/\/files\/([a-f0-9-]{36})(?:\/|$|\.)/i);
       if (match && match[1]) {
-        console.log("✅ File ID extracted via regex:", match[1]);
         return match[1];
       }
-      const urlParts = url.split("/");
+      const urlParts = url.split('/');
       const lastPart = urlParts[urlParts.length - 1];
       if (lastPart && /^[a-f0-9-]{36}$/i.test(lastPart)) {
-        console.log("✅ File ID extracted from last URL part:", lastPart);
         return lastPart;
       }
-      console.log("⚠️ Could not extract file ID from URL");
-    } catch (error) {
-      console.error("❌ Error extracting file ID:", error);
-    }
+    } catch (error) { }
     return null;
   };
 
@@ -590,9 +446,7 @@ function ProfilePage() {
     return (
       (item as any).external_url ||
       (item as any).external_link?.url ||
-      (typeof (item as any).external_link === "string"
-        ? (item as any).external_link
-        : undefined)
+      (typeof (item as any).external_link === 'string' ? (item as any).external_link : undefined)
     );
   };
 
@@ -601,8 +455,7 @@ function ProfilePage() {
     const explicitCoverId =
       externalLink?.audio_cover_id ||
       item.media_files?.[0]?.audio_cover_id ||
-      item.media_files?.find((mediaFile) => !!mediaFile?.audio_cover_id)
-        ?.audio_cover_id;
+      item.media_files?.find(mediaFile => !!mediaFile?.audio_cover_id)?.audio_cover_id;
 
     if (explicitCoverId) {
       const coverStreamUrl = getStreamUrl(explicitCoverId);
@@ -625,9 +478,9 @@ function ProfilePage() {
       item.media_files &&
       item.media_files.length > 0
     ) {
-      const primaryFile = item.media_files.find((mf) => mf.is_primary);
+      const primaryFile = item.media_files.find(mf => mf.is_primary);
       const sorted = [...item.media_files].sort(
-        (a, b) => (a.display_order ?? 999) - (b.display_order ?? 999),
+        (a, b) => (a.display_order ?? 999) - (b.display_order ?? 999)
       );
       const bestFile = primaryFile || sorted[0];
       if (bestFile?.file_id) {
@@ -636,41 +489,38 @@ function ProfilePage() {
       }
     }
 
-    return "/images/background.png";
+    return '/images/background.png';
   };
 
   // ─── ALL useEffects ───
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
 
     const checkAuth = () => {
-      const token =
-        localStorage.getItem("authToken") ||
-        sessionStorage.getItem("authToken");
+      const token = localStorage.getItem('authToken') || sessionStorage.getItem('authToken');
       const storedProfileId =
-        localStorage.getItem("profileId") ||
-        sessionStorage.getItem("profileId");
+        localStorage.getItem('profileId') || sessionStorage.getItem('profileId');
 
       setAuthSnapshot({ token, storedProfileId });
       setAuthChecked(true);
 
       if (storedProfileId && !token) {
-        const personalInfo = localStorage.getItem("personalInfo");
-        const userEmail = localStorage.getItem("userEmail");
-        const profileType = localStorage.getItem("profileType");
+        const personalInfo = localStorage.getItem('personalInfo');
+        const userEmail = localStorage.getItem('userEmail');
+        const profileType = localStorage.getItem('profileType');
         const data = personalInfo ? JSON.parse(personalInfo) : null;
 
         setProfileFallback({
           id: storedProfileId,
-          official_name: data?.name || "",
-          stage_name: data?.stageName || "",
-          short_bio: data?.bio || "",
-          email: userEmail || "",
-          username: data?.username || "",
-          user_type: profileType || "",
-          company_name: data?.companyName || "",
-          company_website: data?.companyWebsite || "",
+          official_name: data?.name || '',
+          stage_name: data?.stageName || '',
+          short_bio: data?.bio || '',
+          email: userEmail || '',
+          username: data?.username || '',
+          user_type: profileType || '',
+          company_name: data?.companyName || '',
+          company_website: data?.companyWebsite || '',
         });
       }
     };
@@ -684,62 +534,62 @@ function ProfilePage() {
   }, [authChecked, authSnapshot, locale, router]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const showSkeleton = sessionStorage.getItem("showProfileSkeleton");
-    if (showSkeleton === "true") {
+    if (typeof window === 'undefined') return;
+    const showSkeleton = sessionStorage.getItem('showProfileSkeleton');
+    if (showSkeleton === 'true') {
       setForceProfileSkeleton(true);
     }
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
 
-    const token = localStorage.getItem("authToken");
+    const token = localStorage.getItem('authToken');
     if (!token) return;
 
     document.cookie = `authToken=${token}; path=/; max-age=86400; SameSite=Lax`;
 
-    const savedProfileType = localStorage.getItem("profileType");
+    const savedProfileType = localStorage.getItem('profileType');
     if (savedProfileType) {
       if (savedProfileType !== profileType) {
         setProfileType(savedProfileType);
       }
 
-      if (savedProfileType === "creative-hub") {
+      if (savedProfileType === 'creative-hub') {
         setRedirectingToHub(true);
         router.replace(`/${locale}/profile/creative-hub`);
         return;
       }
     }
 
-    const personalInfo = localStorage.getItem("personalInfo");
+    const personalInfo = localStorage.getItem('personalInfo');
     if (personalInfo) {
       const data = JSON.parse(personalInfo);
-      setProfileData((prev) => ({
+      setProfileData(prev => ({
         ...prev,
-        name: data.name || "",
-        username: data.username || "",
-        stageName: data.stageName || "",
-        bio: data.bio || "",
+        name: data.name || '',
+        username: data.username || '',
+        stageName: data.stageName || '',
+        bio: data.bio || '',
       }));
     }
 
     const profileTypeForSkills = savedProfileType || profileType;
-    if (profileTypeForSkills && profileTypeForSkills !== "client-user") {
-      const skills = localStorage.getItem("skills");
+    if (profileTypeForSkills && profileTypeForSkills !== 'client-user') {
+      const skills = localStorage.getItem('skills');
       if (skills) {
         const data = JSON.parse(skills);
-        setProfileData((prev) => ({
+        setProfileData(prev => ({
           ...prev,
           skills: data.selectedSkills || [],
-          cvFileName: data.cvFileName || "",
+          cvFileName: data.cvFileName || '',
         }));
       }
 
-      const education = localStorage.getItem("education");
+      const education = localStorage.getItem('education');
       if (education) {
         const data = JSON.parse(education);
-        setProfileData((prev) => ({
+        setProfileData(prev => ({
           ...prev,
           education: {
             formalEducations: data.formalEducations || [],
@@ -780,8 +630,8 @@ function ProfilePage() {
   useEffect(() => {
     if (!forceProfileSkeleton) return;
     if (!isLoadingProfile) {
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem("showProfileSkeleton");
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('showProfileSkeleton');
       }
       setForceProfileSkeleton(false);
     }
@@ -792,29 +642,25 @@ function ProfilePage() {
 
     const error = profileError as any;
     const statusCode = error?.response?.status || error?.statusCode;
-    const message = error?.response?.data?.message || error?.message || "";
+    const message = error?.response?.data?.message || error?.message || '';
 
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
 
     const storedProfileId =
-      localStorage.getItem("profileId") || sessionStorage.getItem("profileId");
+      localStorage.getItem('profileId') || sessionStorage.getItem('profileId');
 
-    if (
-      statusCode === 404 ||
-      message.toLowerCase().includes("profile not found")
-    ) {
+    if (statusCode === 404 || message.toLowerCase().includes('profile not found')) {
       if (!storedProfileId) {
         router.replace(`/${locale}/complete-profile`);
       }
       return;
     }
 
-    if (statusCode === 401 || message.toLowerCase().includes("unauthorized"))
-      return;
+    if (statusCode === 401 || message.toLowerCase().includes('unauthorized')) return;
   }, [profileError, locale, router]);
 
   useEffect(() => {
-    if (resolvedProfile && resolvedProfile.user_type === "CREATIVE_HUB") {
+    if (resolvedProfile && resolvedProfile.user_type === 'CREATIVE_HUB') {
       setRedirectingToHub(true);
       router.replace(`/${locale}/profile/creative-hub`);
       return;
@@ -823,45 +669,47 @@ function ProfilePage() {
   }, [resolvedProfile, locale]);
 
   useEffect(() => {
-    if (resolvedProfile && resolvedProfile.user_type !== "CREATIVE_HUB") {
+    if (resolvedProfile && resolvedProfile.user_type !== 'CREATIVE_HUB') {
       setProfileId(resolvedProfile.id);
-      setUserType(resolvedProfile.user_type || "");
+      setUserType(resolvedProfile.user_type || '');
 
-      if (resolvedProfile.user_type === "CLIENT" && activeTab === "posts") {
-        setActiveTab("featured-jobs");
+      if (resolvedProfile.user_type === 'CLIENT' && activeTab === 'posts') {
+        setActiveTab('featured-jobs');
       }
 
-      setProfileData((prev) => ({
+      setProfileData(prev => ({
         ...prev,
         name: resolvedProfile.official_name || prev.name,
         username: resolvedProfile.username || prev.username,
         stageName: resolvedProfile.stage_name || prev.stageName,
         bio: resolvedProfile.short_bio || prev.bio,
-        companyName:
-          resolvedProfile.company_name || (prev as any).companyName || "",
-        companyWebsite:
-          resolvedProfile.company_website || (prev as any).companyWebsite || "",
+        companyName: resolvedProfile.company_name || (prev as any).companyName || '',
+        companyWebsite: resolvedProfile.company_website || (prev as any).companyWebsite || '',
       }));
 
-      setEditForm({
-        official_name: resolvedProfile.official_name || "",
-        stage_name: resolvedProfile.stage_name || "",
-        short_bio: resolvedProfile.short_bio || "",
-        phone: resolvedProfile.phone || "",
-        location: resolvedProfile.location || "",
-        company_name: resolvedProfile.company_name || "",
-        company_website: resolvedProfile.company_website || "",
-      });
+      // Do not overwrite fields while the account modal is open.
+      // React Query/profile refreshes can otherwise reset a controlled input after
+      // every keystroke, which makes the field appear to accept one character only.
+      if (!showAccountModal) {
+        setEditForm({
+          official_name: resolvedProfile.official_name || '',
+          stage_name: resolvedProfile.stage_name || '',
+          email: resolvedProfile.email || '',
+          short_bio: resolvedProfile.short_bio || '',
+          phone: resolvedProfile.phone || '',
+          location: resolvedProfile.location || '',
+          years_active:
+            resolvedProfile.years_active != null ? String(resolvedProfile.years_active) : '',
+          company_name: resolvedProfile.company_name || '',
+          company_website: resolvedProfile.company_website || '',
+        });
+      }
 
       if (resolvedProfile.user_type) {
-        const mappedType = resolvedProfile.user_type
-          .toLowerCase()
-          .replace("_", "-");
+        const mappedType = resolvedProfile.user_type.toLowerCase().replace('_', '-');
         setProfileType(mappedType);
       }
-      setProfileVisibility(
-        (resolvedProfile as any).visibility === "HIDDEN" ? "HIDDEN" : "PUBLIC",
-      );
+      setProfileVisibility((resolvedProfile as any).visibility === 'HIDDEN' ? 'HIDDEN' : 'PUBLIC');
 
       if (resolvedProfile.profile_image_file_id) {
         setProfileImageFileId(resolvedProfile.profile_image_file_id);
@@ -869,9 +717,7 @@ function ProfilePage() {
         setProfileImageError(false);
         profileImageErrorRef.current = false;
       } else if (resolvedProfile.profile_image_url) {
-        const profileFileId = extractFileIdFromUrl(
-          resolvedProfile.profile_image_url,
-        );
+        const profileFileId = extractFileIdFromUrl(resolvedProfile.profile_image_url);
         if (profileFileId) {
           setProfileImageFileId(profileFileId);
           setProfileImageUrl(getStreamUrl(profileFileId));
@@ -895,9 +741,7 @@ function ProfilePage() {
         setBannerImageError(false);
         bannerImageErrorRef.current = false;
       } else if (resolvedProfile.banner_image_url) {
-        const bannerFileId = extractFileIdFromUrl(
-          resolvedProfile.banner_image_url,
-        );
+        const bannerFileId = extractFileIdFromUrl(resolvedProfile.banner_image_url);
         if (bannerFileId) {
           setBannerImageFileId(bannerFileId);
           setBannerImageUrl(getStreamUrl(bannerFileId));
@@ -930,7 +774,7 @@ function ProfilePage() {
         setWorkExperiences(resolvedProfile.work_experience);
       }
     }
-  }, [resolvedProfile, activeTab]);
+  }, [resolvedProfile, activeTab, showAccountModal]);
 
   const { data: resumeFileInfoData } = useQuery({
     queryKey: ["resumeFileInfo", resumeFileId],
@@ -1411,17 +1255,11 @@ function ProfilePage() {
 
   // ✅ FIXED: this useEffect was previously below early returns — now safe here
   useEffect(() => {
-    if (!authChecked || !authSnapshot.token || resolvedProfile) return;
-    if (isLoadingProfile) return;
-
-    const status = (profileError as any)?.response?.status ?? (profileError as any)?.status;
-    if (profileError && status !== 404) return;
-
-    if (profileError || !isLoadingProfile) {
+    if (!resolvedProfile && authChecked && !authSnapshot.storedProfileId) {
       setRedirectingToCompleteProfile(true);
       router.replace(`/${locale}/complete-profile`);
     }
-  }, [resolvedProfile, authChecked, authSnapshot.token, isLoadingProfile, profileError, locale, router]);
+  }, [resolvedProfile, authChecked, authSnapshot, locale, router]);
 
   // ─── EARLY RETURNS — safe because all hooks are declared above ───
 
