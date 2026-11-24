@@ -2092,3 +2092,15 @@ export const assignCreativeSupporterCategories = async (
     });
     return response.data;
 };
+
+export interface ContextualProfileMessageDto {
+    subject?: string;
+    message: string;
+    context_type?: 'GENERAL' | 'PORTFOLIO' | 'SERVICE' | 'BOOKING';
+    context_id?: string;
+}
+
+export const sendContextualProfileMessage = async (profileId: string, payload: ContextualProfileMessageDto) => {
+    const response = await apiClient.post(`/profiles/${profileId}/inquiries`, payload);
+    return response.data;
+};

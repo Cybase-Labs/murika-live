@@ -87,6 +87,9 @@ import { refreshActiveProfileData } from '@/lib/profile-refresh';
 import MyProductsTab from '@/components/marketplace/profile/MyProductsTab';
 import WorkWithMeModal from '@/components/portfolio/WorkWithMeModal';
 import ProfileTabEmptyState from '@/components/profile/ProfileTabEmptyState';
+import MyVideosTab from '@/components/profile/MyVideosTab';
+import { CvPortfolioRadioPrompt } from '@/components/SkillsStep';
+import { ApiErrorState } from '@/components/dashboard/ApiErrorState';
 
 type TabType =
   | 'posts'
@@ -97,6 +100,7 @@ type TabType =
   | 'applications'
   | 'applicants'
   | 'my-events'
+  | 'my-videos'
   | 'services'
   | 'products'
   | 'testimonials'
@@ -116,6 +120,7 @@ const PROFILE_TAB_IDS: TabType[] = [
   'applications',
   'applicants',
   'my-events',
+  'my-videos',
   'services',
   'products',
   'testimonials',
@@ -1782,6 +1787,10 @@ function ProfilePage() {
         title: 'Manage your events',
         description: 'Create events and keep upcoming experiences easy to discover.',
       },
+      'my-videos': {
+        title: 'Manage your videos',
+        description: 'Upload and organize videos available on demand.',
+      },
       products: {
         title: 'Manage your products',
         description: 'Add and maintain the products shown in the Murika marketplace.',
@@ -2412,9 +2421,11 @@ function ProfilePage() {
                                   profileType === "client-user"
                                   ? ""
                                   : profileData.stageName || "",
+                              email: (profileData as any).email || "",
                               short_bio: profileData.bio || "",
                               phone: "",
                               location: "",
+                              years_active: "",
                               company_name:
                                 (profileData as any).companyName || "",
                               company_website:
@@ -4857,7 +4868,7 @@ function ProfilePage() {
             (profileImageFileId ? getStreamUrl(profileImageFileId) : profileImageUrl) || "/images/profile.png"
           }
           profileId={profileId}
-          services={servicesData || []}
+          services={workWithMeServices || []}
           isLoadingServices={false}
           isLoggedIn={!!authSnapshot.token}
           onRequireAuth={() => router.push(`/${locale}/signin`)}
