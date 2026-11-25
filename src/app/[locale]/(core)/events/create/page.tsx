@@ -209,6 +209,7 @@ function CreateEventPage() {
     ticketMode: "FREE" as EventTicketMode,
     ticketOptions: [] as TicketOptionForm[],
     visibility: "PUBLIC" as EventVisibility,
+    status: "DRAFT" as "DRAFT" | "PUBLISHED",
     disciplinesInput: "",
     isLivestream: false,
     needsTechnicalSupport: false,
@@ -465,6 +466,7 @@ function CreateEventPage() {
       ticketMode: formData.ticketMode,
       ticketOptions: regularTicketOptions,
       visibility: formData.visibility,
+      status: formData.status,
       disciplines,
       speakers: [],
       agenda: [],
@@ -911,6 +913,25 @@ function CreateEventPage() {
               >
                 <option value="PUBLIC">Public</option>
                 <option value="PRIVATE">Private</option>
+              </select>
+            </label>
+
+            <label className="mt-4 block">
+              <span className="text-sm font-black text-[#3B424E]">
+                Publishing status
+              </span>
+              <select
+                value={formData.status}
+                onChange={(event) =>
+                  updateField(
+                    "status",
+                    event.target.value as "DRAFT" | "PUBLISHED",
+                  )
+                }
+                className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
+              >
+                <option value="DRAFT">Draft</option>
+                <option value="PUBLISHED">Published</option>
               </select>
             </label>
 

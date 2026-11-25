@@ -360,6 +360,13 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
     if (profileImageUrl) return profileImageUrl;
 
+    if (typeof window !== 'undefined') {
+      const googleAvatar =
+        localStorage.getItem('googleAvatarUrl') ||
+        sessionStorage.getItem('googleAvatarUrl');
+      if (googleAvatar) return googleAvatar;
+    }
+
     return null;
   }, [profileImageFilename, profileImageUrl]);
 
