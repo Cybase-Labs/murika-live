@@ -59,6 +59,22 @@ const DEFAULT_TICKET: TicketOptionForm = {
   earlyBirdEndAt: "",
 };
 
+const EVENT_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  SUBMITTED: "Submitted",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+  CLOSED: "Closed",
+};
+
+const EDITABLE_STATUSES = ["DRAFT", "PUBLISHED"];
+const LOCKED_STATUSES = ["CANCELLED", "CLOSED"];
+
+function eventStatusLabel(value?: string | null) {
+  return EVENT_STATUS_LABELS[String(value || "").toUpperCase()] || "Unknown";
+}
+
 function cleanText(value?: string | null) {
   return String(value || "").trim();
 }
@@ -333,6 +349,7 @@ function EditEventPage() {
     ticketMode: "FREE" as EventTicketMode,
     ticketOptions: [] as TicketOptionForm[],
     visibility: "PUBLIC" as EventVisibility,
+    status: "",
     disciplinesInput: "",
     isLivestream: false,
     needsTechnicalSupport: false,
@@ -417,6 +434,7 @@ function EditEventPage() {
         }))
         : [],
       visibility: event.visibility || "PUBLIC",
+      status: typeof event.status === "string" ? event.status.toUpperCase() : "",
       disciplinesInput: getEventDisciplines(event),
       isLivestream: Boolean(event.isLivestream),
       needsTechnicalSupport: Boolean(event.needsTechnicalSupport),
@@ -645,6 +663,9 @@ function EditEventPage() {
       ticketMode: formData.ticketMode,
       ticketOptions: regularTicketOptions,
       visibility: formData.visibility,
+      status: EDITABLE_STATUSES.includes(formData.status)
+        ? formData.status
+        : undefined,
       disciplines,
       speakers: [],
       agenda: [],
@@ -703,6 +724,9 @@ function EditEventPage() {
       </main>
     );
   }
+
+  const currentEventStatus = String(event?.status || "").toUpperCase();
+  const isStatusLocked = LOCKED_STATUSES.includes(currentEventStatus);
 
   return (
     <main className="min-h-screen bg-[#F9FAFB] text-[#3B424E]">
@@ -1142,6 +1166,34 @@ function EditEventPage() {
                 <option value="PRIVATE">Private</option>
               </select>
             </label>
+
+            <div className="mt-4">
+              <span className="text-sm font-black text-[#3B424E]">
+                Publishing status
+              </span>
+              {isStatusLocked ? (
+                <p className="mt-2 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm font-semibold text-[#606060]">
+                  {eventStatusLabel(currentEventStatus)} — this status can't be
+                  changed here.
+                </p>
+              ) : (
+                <select
+                  value={formData.status}
+                  onChange={(selectEvent) =>
+                    updateField("status", selectEvent.target.value)
+                  }
+                  className="mt-2 w-full rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-4 text-sm outline-none transition focus:border-[#f71849] focus:bg-white"
+                >
+                  {!EDITABLE_STATUSES.includes(formData.status) && (
+                    <option value={formData.status} disabled>
+                      {eventStatusLabel(formData.status)} (current)
+                    </option>
+                  )}
+                  <option value="DRAFT">Draft</option>
+                  <option value="PUBLISHED">Published</option>
+                </select>
+              )}
+            </div>
 
             <button
               type="submit"

@@ -46,7 +46,7 @@ export interface Event {
   ticketOptions?: TicketOption[]
   visibility: 'PUBLIC' | 'MEMBERS_ONLY' | 'PRIVATE_LINK'
   disciplines: string[]
-  status?: 'DRAFT' | 'PUBLISHED' | 'CANCELLED'
+  status?: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED' | 'CLOSED' | 'REJECTED' | 'CANCELLED'
   ownerId?: string
   userId?: string
   registrationsCount?: any
