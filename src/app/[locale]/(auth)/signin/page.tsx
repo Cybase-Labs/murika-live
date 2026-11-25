@@ -527,8 +527,27 @@ export default function PasswordLogin() {
         const tokenClient = (window as any).google.accounts.oauth2.initTokenClient({
           client_id: clientId,
           scope: 'openid email profile',
-          callback: (tokResponse: any) => {
+          callback: async (tokResponse: any) => {
             if (tokResponse && tokResponse.access_token) {
+              try {
+                const infoResponse = await fetch(
+                  'https://www.googleapis.com/oauth2/v3/userinfo',
+                  { headers: { Authorization: `Bearer ${tokResponse.access_token}` } }
+                );
+                if (infoResponse.ok) {
+                  const info = await infoResponse.json();
+                  if (info?.picture) {
+                    localStorage.setItem('googleAvatarUrl', info.picture);
+                    sessionStorage.setItem('googleAvatarUrl', info.picture);
+                  }
+                  if (info?.name) {
+                    localStorage.setItem('googleName', info.name);
+                    sessionStorage.setItem('googleName', info.name);
+                  }
+                }
+              } catch {
+                // Avatar fallback is best-effort; login should still proceed.
+              }
               googleLoginMutation.mutate(tokResponse.access_token);
             } else {
               setError(t('googleTokenFailed'));
