@@ -402,7 +402,8 @@
         "tip3": "Sobanura ubwigize bw'ubuhanzi ubatanga",
         "tip4": "Amwirondoro wuzuye akinana inzira byinshi kuva mu bakozi bw'ubuhanzi"
       }
-    }
+    },
+    "guidedServicesDescription": "Ongeraho imikorere n'ibikorwa byawe"
   },
   "personalInfo": {
     "title": "Umwirondoro ukuranga",
@@ -494,7 +495,8 @@
     "validationPhoneRequired": "Nimero ya telefoni bya ngombwa",
     "validationPhoneFormat": "Nyamuneka shyiramo numero ya telefoni ikwiye",
     "phoneAlreadyRegistered": "Nimero ya telefoni isanzwe ihari",
-    "validationBioRequired": "Biographie ni ngombwa"
+    "validationBioRequired": "Biographie ni ngombwa",
+    "stageNameWarning": "Iyi ni izina abantu bazakwita; niba idahagaze, izina ryawe rizakoreshwa."
   },
   "skills": {
     "title": "Ubuhanga n'inararibonye",
@@ -514,7 +516,11 @@
     "menuPersonalInfo": "Amakuru bwite",
     "menuSkills": "Ubuhanga n'ubuhanga",
     "menuEducation": "Amashuri",
-    "menuProfile": "Umwirondoro"
+    "menuProfile": "Umwirondoro",
+    "deleteResume": "Siba CV",
+    "failedToDeleteCertificate": "Byanze gusiba icyemezo. Ongera ugerageze.",
+    "failedToDeleteFormalEducation": "Byanze gusiba indege. Ongera ugerageze.",
+    "failedToDeleteInformalEducation": "Byanze gusiba ubuhungashe. Ongera ugerageze."
   },
   "education": {
     "title": "Amashuri",
@@ -540,7 +546,8 @@
     "menuProfile": "Umwirondoro",
     "failedToDeleteFormalEducation": "Gusiba amashuri y'ibanze byanze. Nyamuneka wongere ugerageze.",
     "failedToDeleteInformalEducation": "Gusiba amashuri atari y'ibanze byanze. Nyamuneka wongere ugerageze.",
-    "failedToDeleteCertificate": "Gusiba sertifika byanze. Nyamuneka wongere ugerageze."
+    "failedToDeleteCertificate": "Gusiba sertifika byanze. Nyamuneka wongere ugerageze.",
+    "certificates": "Ibyemezo"
   },
   "profile": {
     "menuProfile": "Umwirondoro",
@@ -694,7 +701,12 @@
     "searchTagsPlaceholder": "Shakisha tags...",
     "noTagsFoundText": "Nta tags zabonetse",
     "clearFiltersLabel": "Kuraho ayungurura",
-    "noPortfolioItemsMatchFilters": "Nta bikorwa bya portfolio bihuye n'ayungurura wahisemo"
+    "noPortfolioItemsMatchFilters": "Nta bikorwa bya portfolio bihuye n'ayungurura wahisemo",
+    "addWorkExperienceTitle": "Ongeraho Umurimo",
+    "eventsCreateEvent": "Kora Igikorwa",
+    "my-events": "Ib Capitons Byanjye",
+    "noProjectsYet": "Nta mushinga kuri ubu.",
+    "projectsWillAppear": "Umushinga wawe uzagaragara hano."
   },
   "footer": {
     "tagline": "Urubuga Rw'Igihugu rwa Digita Rwo Gukora",
@@ -866,5 +878,17 @@
       "scrollLeft": "Gihure guburyo",
       "scrollRight": "Gihure gucyaburyo"
     }
+  },
+  "bannerCrop": {
+    "title": "Hindura ifoto y'ishusho",
+    "resizeHint": "Kuraho amenyo cyangwa impande bifite ubusa",
+    "zoom": "Gukoresha kurimu",
+    "cancel": "Hagarika",
+    "saveCroppedImage": "Bika ifoto yambuwe",
+    "processing": "Gushyira mu biravuguru",
+    "closeAriaLabel": "Funga",
+    "noCropArea": "Nta mwanya wa mukono utahagaritswe",
+    "cropError": "Ikosa mu guhindura ifoto",
+    "dimensionError": "Ingano y'ifoto irenze yuburyo bworoshye (max {maxWidth}x{maxHeight}px)"
   }
 }
