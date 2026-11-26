@@ -25,6 +25,7 @@ export interface CreativeArtistProfileData extends BaseProfileData {
   yearsActive?: string;
   title?: string;
   titleObjects?: Array<{ id: string; title_name: string; [key: string]: any }>;
+  availabilityStatus?: 'OPEN_TO_WORK' | 'BOOKED' | 'NOT_AVAILABLE';
 }
 
 export interface CreativeArtistFormState extends CreativeArtistProfileData {

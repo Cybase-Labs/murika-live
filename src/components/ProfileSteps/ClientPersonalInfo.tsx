@@ -243,9 +243,16 @@ const ClientPersonalInfo = forwardRef((
           isPhonePublic: data.isPhonePublic ?? false,
           company_name: data.company_name?.trim(),
           company_website: data.company_website?.trim(),
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          updateData.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          updateData.banner_image_file_id = data.bannerImageFileId;
+        }
+
         if (data.phoneNumber?.trim()) {
           updateData.phone = normalizePhone(data.phoneNumber);
         }
@@ -254,7 +261,7 @@ const ClientPersonalInfo = forwardRef((
         onSuccess(effectiveProfileId);
       } else {
         // Creation logic
-        const profilePayload = {
+        const profilePayload: any = {
           user_type: UserType.CLIENT,
           username: data.username.trim().toLowerCase(),
           email: userEmail!,
@@ -264,9 +271,15 @@ const ClientPersonalInfo = forwardRef((
           isPhonePublic: data.isPhonePublic ?? false,
           company_name: data.company_name?.trim(),
           company_website: data.company_website?.trim(),
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          profilePayload.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          profilePayload.banner_image_file_id = data.bannerImageFileId;
+        }
 
         const response = await createProfile(profilePayload);
         const newId = response.id || response.data?.id;

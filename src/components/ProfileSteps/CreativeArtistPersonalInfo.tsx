@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useImperativeHandle, forwardRef } from 'react';
+import React, { useCallback, useEffect, useState, useImperativeHandle, forwardRef, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { CreativeArtistProfileData } from '@/types/userProfileForms';
 import {
@@ -121,11 +121,32 @@ const CreativeArtistPersonalInfo = forwardRef((
 
   // For an existing profile, follow the backend's missing-field list so the
   // wizard blocks only on requirements that still need attention.
-  const requiredFields: (keyof CreativeArtistProfileData)[] = profileCreated || profileId
-    ? missingFields
-      ? missingFields.map((field) => missingFieldToFormField[field]).filter((field): field is keyof CreativeArtistProfileData => Boolean(field))
-      : ['username', 'email', 'name', 'bio', 'location', 'yearsActive', 'profileImageFileId']
-    : ['username', 'email', 'name', 'title', 'bio', 'location', 'yearsActive', 'profileImageFileId'];
+  const requiredFields = useMemo<(keyof CreativeArtistProfileData)[]>(
+    () =>
+      profileCreated || profileId
+        ? missingFields
+          ? Array.from(
+              new Set(
+                missingFields
+                  .map((field) => missingFieldToFormField[field])
+                  .filter((field): field is keyof CreativeArtistProfileData => !!field),
+              ),
+            )
+          : ['profileImageFileId', 'bannerImageFileId']
+        : [
+            'username',
+            'email',
+            'name',
+            'title',
+            'bio',
+            'location',
+            'yearsActive',
+            'phoneNumber',
+            'profileImageFileId',
+            'bannerImageFileId',
+          ],
+    [missingFields, profileCreated, profileId],
+  );
 
   // Auto-sync stage name with username
   useEffect(() => {
@@ -139,7 +160,7 @@ const CreativeArtistPersonalInfo = forwardRef((
       case 'username':
         if (!value.trim()) return t('usernameRequired');
         if (value.length < 3) return t('validationUsernameMinLength') || 'Username must be at least 3 characters';
-        if (!/^[a-z0-9_]+$/.test(value)) return 'Use lowercase letters, numbers, and underscores only.';
+        if (!/^[a-zA-Z0-9._-]+$/.test(value)) return t('validationUsernameFormat') || 'Username can only contain letters, numbers, dots, hyphens, and underscores';
         return undefined;
 
       case 'email':
@@ -163,24 +184,24 @@ const CreativeArtistPersonalInfo = forwardRef((
 
       case 'bio':
         if (!value.trim()) return t('bioRequired');
-        if (value.length < 350) return 'Your bio must be at least 350 characters to meet Murika profile requirements.';
-        if (value.length > 2000) return 'Your bio must not exceed 2,000 characters.';
+        if (value.length < 350) return 'Bio must be at least 350 characters';
+        if (value.length > 2000) return 'Bio must not exceed 2,000 characters';
         return undefined;
 
       case 'location':
-        if (!value.trim()) return 'Location is required for a creative artist profile.';
-        if (value.length > 100) return 'Location must not exceed 100 characters.';
+        if (!value.trim()) return 'Location is required';
         return undefined;
 
       case 'yearsActive':
-        if (!value.trim()) return 'Years active is required.';
-        if (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 100) return 'Enter a whole number from 0 to 100.';
+        if (value === '') return 'Years active is required';
+        if (!Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 100) return 'Years active must be between 0 and 100';
         return undefined;
 
       case 'phoneNumber':
         if (!value || !value.trim()) return t('phoneRequired') || 'Phone number is required';
+        const phoneRegex = /^(\+?250|0)?[0-9]{9}$/;
         const cleanedPhone = value.replace(/\s|-|\(|\)/g, '');
-        if (!isValidPhone(cleanedPhone)) return t('validationPhoneFormat') || 'Please enter a valid phone number';
+        if (!phoneRegex.test(cleanedPhone)) return t('validationPhoneFormat') || 'Please enter a valid phone number';
         return undefined;
 
       case 'profileImageFileId':
@@ -528,37 +549,56 @@ const CreativeArtistPersonalInfo = forwardRef((
         const updateData: any = {
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
-          ...(data.location?.trim() ? { location: data.location.trim() } : {}),
-          ...(data.yearsActive?.trim() ? { years_active: Number(data.yearsActive) } : {}),
           stage_name: data.username.trim(),
           title: selectedTitleIds,
-          isPhonePublic: data.isPhonePublic ?? false,
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
+          location: data.location?.trim(),
+          years_active: Number(data.yearsActive),
+          availability_status: data.availabilityStatus || 'OPEN_TO_WORK',
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          updateData.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          updateData.banner_image_file_id = data.bannerImageFileId;
+        }
+
         if (data.phoneNumber?.trim()) {
-          updateData.phone = normalizePhone(data.phoneNumber);
+          updateData.phone = data.phoneNumber.replace(/\s|-|\(|\)/g, '');
+        }
+        if (data.isPhonePublic !== undefined) {
+          updateData.isPhonePublic = data.isPhonePublic;
         }
 
         await updateProfile(effectiveProfileId, updateData);
         onSuccess(effectiveProfileId);
       } else {
         // Creation logic - stage_name is always the username
-        const profilePayload = {
+        const profilePayload: any = {
           user_type: UserType.CREATIVE_ARTIST,
           username: data.username.trim().toLowerCase(),
           email: userEmail!,
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
-          location: data.location?.trim(),
-          years_active: Number(data.yearsActive),
           stage_name: data.username.trim(),
           title: selectedTitleIds,
-          phone: data.phoneNumber?.trim() ? normalizePhone(data.phoneNumber) : undefined,
-          isPhonePublic: data.isPhonePublic ?? false,
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
+          phone: data.phoneNumber?.replace(/\s|-|\(|\)/g, '') || undefined,
+          location: data.location?.trim(),
+          years_active: Number(data.yearsActive),
+          availability_status: data.availabilityStatus || 'OPEN_TO_WORK',
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          profilePayload.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          profilePayload.banner_image_file_id = data.bannerImageFileId;
+        }
+        if (data.isPhonePublic !== undefined) {
+          profilePayload.isPhonePublic = data.isPhonePublic;
+        }
 
         const response = await createProfile(profilePayload);
         const newId = response.id || response.data?.id;
@@ -936,6 +976,19 @@ const CreativeArtistPersonalInfo = forwardRef((
           touched={touched.yearsActive}
         />
       </div>
+      <div>
+        <label htmlFor="availabilityStatus" className="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wider">Availability</label>
+        <select
+          id="availabilityStatus"
+          value={data.availabilityStatus || 'OPEN_TO_WORK'}
+          onChange={(e) => onChange({ ...data, availabilityStatus: e.target.value as CreativeArtistProfileData['availabilityStatus'] })}
+          className="w-full px-4 py-3 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#F71749]"
+        >
+          <option value="OPEN_TO_WORK">Open to work</option>
+          <option value="BOOKED">Booked</option>
+          <option value="NOT_AVAILABLE">Not available</option>
+        </select>
+      </div>
       <BaseInput
         value={data.name || ''}
         onChange={(e) => handleFieldChange('name', (e.target as HTMLInputElement).value)}
@@ -967,16 +1020,18 @@ const CreativeArtistPersonalInfo = forwardRef((
             touched={touched.phoneNumber}
             isValidating={validatingFields.phoneNumber}
           />
-          <div>
-            <CheckboxField
-              label={t('makePhonePublic')}
-              id="isPhonePublic"
-              checked={data.isPhonePublic || false}
-              onChange={(e) =>
-                onChange({ ...data, isPhonePublic: e.target.checked })
-              }
-            />
-          </div>
+          {data.phoneNumber && (
+            <div>
+              <CheckboxField
+                label={t('makePhonePublic')}
+                id="isPhonePublic"
+                checked={data.isPhonePublic || false}
+                onChange={(e) =>
+                  onChange({ ...data, isPhonePublic: e.target.checked })
+                }
+              />
+            </div>
+          )}
         </div>
       </div>
 

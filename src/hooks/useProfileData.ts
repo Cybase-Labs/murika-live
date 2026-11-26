@@ -34,6 +34,7 @@ export interface PersonalInfo {
   titleObjects?: Array<{ id: string; title_name: string;[key: string]: any }>;
   profileImageFileId?: string;
   bannerImageFileId?: string;
+  availabilityStatus?: 'OPEN_TO_WORK' | 'BOOKED' | 'NOT_AVAILABLE';
 }
 
 export interface UseProfileDataReturn {
@@ -129,6 +130,7 @@ export function useProfileData(): UseProfileDataReturn {
     isPhonePublic: false,
     profileImageFileId: '',
     bannerImageFileId: '',
+    availabilityStatus: 'OPEN_TO_WORK',
   });
   const [originalPersonalInfo, setOriginalPersonalInfo] = useState<PersonalInfo | null>(null);
   const [tags, setTags] = useState<string[]>([]);

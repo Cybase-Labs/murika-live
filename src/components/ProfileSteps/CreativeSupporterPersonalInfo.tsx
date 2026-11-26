@@ -628,9 +628,16 @@ const CreativeSupporterPersonalInfo = forwardRef((
           short_bio: data.bio.trim(),
           isPhonePublic: data.isPhonePublic ?? false,
           title: selectedTitleIds,
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          updateData.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          updateData.banner_image_file_id = data.bannerImageFileId;
+        }
+
         if (data.phoneNumber?.trim()) {
           updateData.phone = normalizePhone(data.phoneNumber);
         }
@@ -647,9 +654,16 @@ const CreativeSupporterPersonalInfo = forwardRef((
           short_bio: data.bio.trim(),
           isPhonePublic: data.isPhonePublic ?? false,
           title: selectedTitleIds,
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          profilePayload.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          profilePayload.banner_image_file_id = data.bannerImageFileId;
+        }
+
         if (data.phoneNumber?.trim()) {
           profilePayload.phone = data.phoneNumber.replace(/\s|-|\(|\)/g, '');
         }
