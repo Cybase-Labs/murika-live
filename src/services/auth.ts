@@ -1,6 +1,7 @@
 import { API_BASE_URL } from '@/config/api';
 import axios, { AxiosError } from 'axios';
 import { isTokenExpired } from '@/utils/tokenUtils';
+import { normalizeApiError } from '@/lib/api-error';
 
 
 // Global flag to prevent interceptors from refreshing tokens during logout
@@ -140,7 +141,7 @@ apiClient.interceptors.response.use(
       notifySessionExpired();
     }
 
-    return Promise.reject(error);
+    return Promise.reject(normalizeApiError(error));
   }
 );
 

@@ -29,6 +29,7 @@ import {
   type TicketOption,
 } from "@/services/events";
 import { uploadFile } from "@/services/resource-categories";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 type TicketOptionForm = {
   name: string;
@@ -255,11 +256,7 @@ function CreateEventPage() {
       router.replace(`/${locale}/dashboard/creative/events`);
     },
     onError: (error: any) => {
-      toast.error(
-        error?.response?.data?.message ||
-        error?.message ||
-        "Failed to create event.",
-      );
+      toast.error(getApiErrorMessage(error, "Failed to create event. Please try again."));
     },
   });
 
@@ -334,11 +331,7 @@ function CreateEventPage() {
 
       toast.success("Cover image uploaded.");
     } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message ||
-        error?.message ||
-        "Failed to upload cover image.",
-      );
+      toast.error(getApiErrorMessage(error, "Failed to upload cover image. Please try again."));
     } finally {
       setIsUploading(false);
     }
