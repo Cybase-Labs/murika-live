@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ExternalLink, Loader2, Radio, Settings2, WalletCards } from "lucide-react";
+import { CalendarDays, ExternalLink, Loader2, Radio, RefreshCw, Settings2, WalletCards } from "lucide-react";
 import toast from "react-hot-toast";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
-import { getLivestreamEventInfo, setupLivestream } from "@/services/events";
+import { getLivestreamEventInfo, setupLivestream, syncStreamStatus } from "@/services/events";
 import { getCreativeEventDetails, requestCreativePayout } from "@/services/creative-dashboard";
 import StreamCredentialsModal from "../../components/StreamCredentialsModal";
 
@@ -52,8 +52,38 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
     },
   });
 
+  const syncMutation = useMutation({
+    mutationFn: (streamId: string) => syncStreamStatus(streamId),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: ["creative-event-livestream", eventId] });
+      const nextStatus = result?.appStatus || result?.status;
+      const changed =
+        result?.previousStatus !== result?.status ||
+        result?.previousAppStatus !== result?.appStatus;
+      if (nextStatus === "live" || nextStatus === "active") {
+        toast.success(changed ? "Stream is now live." : "Stream status confirmed: live.");
+      } else if (changed) {
+        toast.success(`Status synced: ${result?.previousAppStatus || result?.previousStatus || "unknown"} → ${nextStatus || "updated"}.`);
+      } else {
+        toast.success("Stream status is up to date.");
+      }
+    },
+    onError: (syncError: any) => {
+      toast.error(syncError?.response?.data?.message || syncError?.message || "Could not sync stream status.");
+    },
+  });
+
   const stream = event?.livestream || event?.liveStream || null;
   const streamStatus = stream?.appStatus || stream?.status || "not configured";
+  const isStreamLive = ["live", "active"].includes(String(streamStatus).toLowerCase());
+  const autoSyncedRef = useRef(false);
+
+  useEffect(() => {
+    if (autoSyncedRef.current || !stream?.id || isStreamLive || syncMutation.isPending) return;
+    autoSyncedRef.current = true;
+    syncMutation.mutate(stream.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream?.id, isStreamLive]);
   const eventTime = event?.startAt
     ? new Date(event.startAt).toLocaleString()
     : "Date not set";
@@ -119,8 +149,23 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
               <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge
                   label={String(streamStatus).replace("_", " ")}
-                  tone={streamStatus === "live" || streamStatus === "active" ? "green" : "yellow"}
+                  tone={isStreamLive ? "green" : "yellow"}
                 />
+                {stream?.id && (
+                  <ActionButton
+                    type="button"
+                    variant="secondary"
+                    disabled={syncMutation.isPending}
+                    onClick={() => syncMutation.mutate(stream.id)}
+                  >
+                    {syncMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    Sync status
+                  </ActionButton>
+                )}
                 {event?.isLivestream && !stream && (
                   <ActionButton
                     type="button"
@@ -145,6 +190,11 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
             {stream && (
               <p className="mt-4 text-sm text-zinc-400">
                 Copy the server-generated RTMP credentials into your encoder. Once the scheduled stream is live, open the player to view it.
+              </p>
+            )}
+            {stream && !isStreamLive && (
+              <p className="mt-2 text-xs text-zinc-500">
+                Broadcasting but status looks stale? Status syncs from Mux automatically — use "Sync status" to pull the latest.
               </p>
             )}
           </div>

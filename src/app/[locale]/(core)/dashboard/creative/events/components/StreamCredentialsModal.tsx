@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { AlertTriangle, Copy, ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
 import toast from "react-hot-toast";
-import { getLivestreamEventInfo, regenerateStreamKey } from "@/services/events";
+import { getLivestreamEventInfo, regenerateStreamKey, syncStreamStatus } from "@/services/events";
 
 type CredentialEvent = {
   id: string;
@@ -74,33 +74,29 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
   const [credentials, setCredentials] = useState<StreamCredentials | null>(null);
   const [loading, setLoading] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-
-    setCredentials(null);
-    setError("");
+  const loadCredentials = useCallback(async () => {
     if (!event) return;
-
     setLoading(true);
-    getLivestreamEventInfo(event.id)
-      .then((eventInfo) => {
-        const stream = eventInfo?.livestream || eventInfo?.liveStream;
-        if (!stream) throw new Error("No livestream is configured for this event.");
-        if (active) setCredentials(readCredentials(stream));
-      })
-      .catch((loadError) => {
-        if (active) setError(getErrorMessage(loadError));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+    setError("");
+    try {
+      const eventInfo = await getLivestreamEventInfo(event.id);
+      const stream = eventInfo?.livestream || eventInfo?.liveStream;
+      if (!stream) throw new Error("No livestream is configured for this event.");
+      setCredentials(readCredentials(stream));
+    } catch (loadError) {
+      setError(getErrorMessage(loadError));
+    } finally {
+      setLoading(false);
+    }
   }, [event]);
+
+  useEffect(() => {
+    setCredentials(null);
+    void loadCredentials();
+  }, [loadCredentials]);
 
   if (!event) return null;
 
@@ -111,6 +107,29 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
       toast.success(`${label} copied`);
     } catch {
       toast.error(`Could not copy ${label.toLowerCase()}.`);
+    }
+  };
+
+  const isLiveStatus = ["live", "active"].includes(
+    String(credentials?.appStatus || "").toLowerCase()
+  );
+
+  const handleSyncStatus = async () => {
+    if (!credentials?.streamId || syncing) return;
+    setSyncing(true);
+    try {
+      const result = await syncStreamStatus(credentials.streamId);
+      await loadCredentials();
+      const nextStatus = result?.appStatus || result?.status;
+      if (nextStatus === "live" || nextStatus === "active") {
+        toast.success("Stream status synced — you're live.");
+      } else {
+        toast.success(`Status synced: ${String(nextStatus || "updated").replace("_", " ")}.`);
+      }
+    } catch (syncError) {
+      toast.error(getErrorMessage(syncError));
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -179,6 +198,38 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           </button>
         </div>
 
+        {credentials && (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                isLiveStatus
+                  ? "bg-emerald-400/15 text-emerald-300"
+                  : "bg-white/[0.06] text-zinc-300"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isLiveStatus ? "animate-pulse bg-emerald-400" : "bg-zinc-500"
+                }`}
+              />
+              {isLiveStatus ? "Live" : String(credentials.appStatus || "scheduled").replace("_", " ")}
+            </span>
+            <button
+              type="button"
+              onClick={handleSyncStatus}
+              disabled={syncing || loading}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-xs font-bold text-zinc-300 transition hover:bg-white/[0.09] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {syncing ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3 w-3" />
+              )}
+              Sync status
+            </button>
+          </div>
+        )}
+
         {loading && (
           <p className="mb-4 flex items-center gap-2 text-sm text-zinc-400">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -239,7 +290,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
               Regenerate stream key
             </button>
           )}
-          {credentials?.appStatus === "live" && (
+          {isLiveStatus && (
             <Link
               href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
               onClick={onClose}
