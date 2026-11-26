@@ -228,9 +228,16 @@ const CreativeHubPersonalInfo = forwardRef((
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
           isPhonePublic: data.isPhonePublic ?? false,
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          updateData.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          updateData.banner_image_file_id = data.bannerImageFileId;
+        }
+
         if (data.phoneNumber?.trim()) {
           updateData.phone = normalizePhone(data.phoneNumber);
         }
@@ -239,7 +246,7 @@ const CreativeHubPersonalInfo = forwardRef((
         onSuccess(effectiveProfileId);
       } else {
         // Creation logic
-        const profilePayload = {
+        const profilePayload: any = {
           user_type: UserType.CREATIVE_HUB,
           username: data.username.trim().toLowerCase(),
           email: userEmail!,
@@ -247,9 +254,15 @@ const CreativeHubPersonalInfo = forwardRef((
           short_bio: data.bio.trim(),
           phone: data.phoneNumber?.trim() ? normalizePhone(data.phoneNumber) : undefined,
           isPhonePublic: data.isPhonePublic ?? false,
-          profile_image_file_id: data.profileImageFileId,
-          banner_image_file_id: data.bannerImageFileId,
         };
+
+        // Only include image file IDs if they have values
+        if (data.profileImageFileId) {
+          profilePayload.profile_image_file_id = data.profileImageFileId;
+        }
+        if (data.bannerImageFileId) {
+          profilePayload.banner_image_file_id = data.bannerImageFileId;
+        }
 
         const response = await createProfile(profilePayload);
         const newId = response.id || response.data?.id;

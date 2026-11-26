@@ -145,6 +145,8 @@ export interface CreateProfileDto {
     isEmailPublic?: boolean;
     isPhonePublic?: boolean;
     location?: string;
+    years_active?: number;
+    availability_status?: 'OPEN_TO_WORK' | 'BOOKED' | 'NOT_AVAILABLE';
     profile_image_url?: string;
     banner_image_url?: string;
     profile_image_file_id?: string;
