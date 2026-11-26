@@ -30,6 +30,7 @@ import {
   type EventVisibility,
 } from "@/services/events";
 import { uploadFile } from "@/services/resource-categories";
+import { getApiErrorMessage } from "@/lib/api-error";
 
 type TicketOptionForm = {
   id?: string;
@@ -80,17 +81,7 @@ function cleanText(value?: string | null) {
 }
 
 function getErrorMessage(error: any, fallback: string) {
-  const message = error?.response?.data?.message ?? error?.message;
-
-  if (Array.isArray(message)) {
-    const readableMessage = message
-      .filter((item) => typeof item === "string" && item.trim())
-      .join("; ");
-
-    return readableMessage || fallback;
-  }
-
-  return typeof message === "string" && message.trim() ? message : fallback;
+  return getApiErrorMessage(error, fallback);
 }
 
 function toIsoDateTime(value: string) {
@@ -456,7 +447,7 @@ function EditEventPage() {
       router.replace(`/${locale}/dashboard/creative/events`);
     },
     onError: (error: any) => {
-      toast.error(getErrorMessage(error, "Failed to update event."));
+      toast.error(getApiErrorMessage(error, "Failed to update event. Please try again."));
     },
   });
 
@@ -530,11 +521,7 @@ function EditEventPage() {
 
       toast.success("Cover image uploaded.");
     } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message ||
-        error?.message ||
-        "Failed to upload cover image.",
-      );
+      toast.error(getApiErrorMessage(error, "Failed to upload cover image. Please try again."));
     } finally {
       setIsUploading(false);
     }

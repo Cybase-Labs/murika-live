@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -8,7 +8,10 @@ import toast from "react-hot-toast";
 import { Save, Send } from "lucide-react";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
 import { createEvent, type CreateEventPayload } from "@/services/events";
+import { getCurrentUserProfile } from "@/services/profile";
+import Loading from "@/components/Loading";
 import { API_BASE_URL } from "@/config/api";
+import { getApiErrorMessage } from "@/lib/api-error";
 import BasicInfoSection from "./BasicInfoSection";
 import EventMediaSection from "./EventMediaSection";
 import StreamCredentialsModal from "../../components/StreamCredentialsModal";
@@ -18,6 +21,37 @@ import {
   createEventPayload,
   defaultCreateEventState,
 } from "./create-event-types";
+
+const EVENT_CREATE_DRAFT_KEY = "murika:event-create-draft";
+const APPLY_JOB_REDIRECT_KEY = "applyJobRedirect";
+
+function readStoredEventDraft(): CreateEventFormState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(EVENT_CREATE_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      return { ...defaultCreateEventState, ...parsed };
+    }
+  } catch {
+    // ignore malformed drafts
+  }
+  return null;
+}
+
+function isMissingProfileError(error: any): boolean {
+  const status = error?.response?.status;
+  const message = String(
+    error?.response?.data?.message ?? error?.message ?? ""
+  );
+  return (
+    status === 404 ||
+    /client profile not found|profile not found|failed to fetch client profile/i.test(
+      message
+    )
+  );
+}
 
 function extractCoverFileId(coverImage?: string) {
   if (!coverImage) return "";
@@ -51,10 +85,52 @@ export default function CreateEventPageClient() {
   const locale = useLocale();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<CreateEventFormState>(defaultCreateEventState);
+  const [form, setForm] = useState<CreateEventFormState>(
+    () => readStoredEventDraft() ?? defaultCreateEventState
+  );
   const [errors, setErrors] = useState<CreateEventErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [credentialsEvent, setCredentialsEvent] = useState<{ id: string; title: string } | null>(null);
+  const [profileChecked, setProfileChecked] = useState(false);
+  const formRef = useRef(form);
+  formRef.current = form;
+
+  const stashDraftAndRedirect = (draft: CreateEventFormState) => {
+    try {
+      sessionStorage.setItem(EVENT_CREATE_DRAFT_KEY, JSON.stringify(draft));
+      localStorage.setItem(
+        APPLY_JOB_REDIRECT_KEY,
+        `${window.location.pathname}${window.location.search}`
+      );
+    } catch {
+      // storage may be unavailable; still redirect
+    }
+    router.push(`/${locale}/complete-profile`);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const checkProfile = async () => {
+      try {
+        await getCurrentUserProfile();
+      } catch (error) {
+        if (cancelled) return;
+        if (isMissingProfileError(error)) {
+          stashDraftAndRedirect(formRef.current);
+          return;
+        }
+      } finally {
+        if (!cancelled) setProfileChecked(true);
+      }
+    };
+
+    void checkProfile();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, router]);
 
   const statusTone = form.publishing.status === "published" ? "green" : "yellow";
   const statusLabel = form.publishing.status === "published" ? "Published" : "Draft";
@@ -186,6 +262,7 @@ export default function CreateEventPageClient() {
 
       const createdEvent = await createEvent(apiPayload);
       if (!createdEvent.id) throw new Error("The event was created without an event ID.");
+      sessionStorage.removeItem(EVENT_CREATE_DRAFT_KEY);
       await queryClient.invalidateQueries({ queryKey: ["creative-events"] });
       toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
       if (apiPayload.isLivestream) {
@@ -194,11 +271,19 @@ export default function CreateEventPageClient() {
         router.push(`/${locale}/dashboard/creative/events`);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create the event.");
+      if (isMissingProfileError(error)) {
+        stashDraftAndRedirect(nextForm);
+        return;
+      }
+      toast.error(getApiErrorMessage(error, "Could not create the event. Please try again."));
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (!profileChecked) {
+    return <Loading message="Checking your profile..." />;
+  }
 
   return (
     <section>

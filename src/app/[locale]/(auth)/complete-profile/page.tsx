@@ -315,6 +315,13 @@ function CompleteProfilePage() {
   useEffect(() => {
     if (!isExistingProfileComplete) return;
 
+    const applyJobRedirectUrl = localStorage.getItem('applyJobRedirect');
+    if (applyJobRedirectUrl) {
+      localStorage.removeItem('applyJobRedirect');
+      router.replace(applyJobRedirectUrl);
+      return;
+    }
+
     const profilePath =
       existingProfile?.user_type === UserType.CREATIVE_HUB ||
       existingProfile?.user_type === UserType.CREATIVE_ARTIST

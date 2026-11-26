@@ -2,6 +2,7 @@ import axios, { AxiosError } from 'axios';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { getAuthToken, isLoggingOut, notifySessionExpired } from './auth';
 import { API_BASE_URL, API_FILE_URL } from '@/config/api';
+import { normalizeApiError } from '@/lib/api-error';
 
 export { API_FILE_URL };
 
@@ -105,7 +106,7 @@ apiClient.interceptors.response.use(
             notifySessionExpired();
         }
 
-        return Promise.reject(error);
+        return Promise.reject(normalizeApiError(error));
     }
 );
 
@@ -116,7 +117,7 @@ fileUploadClient.interceptors.response.use(
             notifySessionExpired();
         }
 
-        return Promise.reject(error);
+        return Promise.reject(normalizeApiError(error));
     }
 );
 
