@@ -26,9 +26,8 @@ export default function SocialLinksStep({ profileId, onValidationChange }: Socia
   }, [profileId]);
 
   useEffect(() => {
-    // Validate: at least one social link is required
-    const hasAtLeastOneLink = linkInputs.some(link => link.url.trim().length > 0);
-    onValidationChange?.(hasAtLeastOneLink);
+    const savedLinks = linkInputs.filter(link => link.id && link.url.trim().length > 0);
+    onValidationChange?.(savedLinks.length >= 2);
   }, [linkInputs, onValidationChange]);
 
   // Links are only saved when the user clicks the "Save Links" button
@@ -70,6 +69,12 @@ export default function SocialLinksStep({ profileId, onValidationChange }: Socia
   };
 
   const handleRemoveInput = async (index: number) => {
+    const populatedCount = linkInputs.filter(link => link.url.trim()).length;
+    if (linkInputs[index]?.url.trim() && populatedCount <= 2) {
+      setError('Creative profiles must keep at least 2 social links.');
+      return;
+    }
+
     if (!profileId) {
       // Just remove from UI if no profileId
       if (linkInputs.length > 1) {
@@ -168,6 +173,7 @@ export default function SocialLinksStep({ profileId, onValidationChange }: Socia
       )}
 
       <div className="space-y-4">
+        <p className="text-sm text-gray-600">Add at least 2 social profiles. Platforms are detected automatically from their URLs.</p>
         {linkInputs.map((link, index) => {
           const isDeleting = deletingLinkId === link.id;
           return (
@@ -223,6 +229,9 @@ export default function SocialLinksStep({ profileId, onValidationChange }: Socia
           {isSaving ? 'Saving...' : 'Save Links'}
         </button>
       </div>
+      {linkInputs.filter(link => link.url.trim()).length < 2 && (
+        <p className="text-sm text-amber-700">{2 - linkInputs.filter(link => link.url.trim()).length} more social link{2 - linkInputs.filter(link => link.url.trim()).length === 1 ? '' : 's'} required.</p>
+      )}
     </div>
   );
 }

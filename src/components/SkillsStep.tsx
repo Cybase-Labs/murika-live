@@ -232,6 +232,10 @@ export default function SkillsStep({
   };
 
   const removeSkill = async (skillName: string) => {
+    if (selectedSkills.length <= 3) {
+      toast.error('Creative profiles must keep at least 3 skills');
+      return;
+    }
     const updated = selectedSkills.filter((s) => s !== skillName);
     onSkillsChange(updated);
 
@@ -302,7 +306,7 @@ export default function SkillsStep({
         <div className="space-y-6">
           <div>
             <p className="text-lg font-semibold text-gray-900 mb-2">{t('skills')}</p>
-            <p className="text-sm text-gray-600">{t('addyourskills')}</p>
+            <p className="text-sm text-gray-600">{t('addyourskills')} Add at least 3 skills.</p>
           </div>
 
 
@@ -311,7 +315,7 @@ export default function SkillsStep({
           {(selectedSkills && selectedSkills.length > 0) && (
             <div>
               <p className="text-sm text-gray-600 mb-2 font-semibold">
-                {t('selectedSkills') || 'Skills:'}
+                {t('selectedSkills') || 'Selected Skills:'}
               </p>
               <div className="flex flex-wrap gap-2">
                 {selectedSkills.map((skill) => (
