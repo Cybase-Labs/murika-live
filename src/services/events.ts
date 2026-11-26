@@ -978,6 +978,31 @@ export const regenerateStreamKey = async (streamId: string): Promise<Regenerated
   }
 }
 
+export type SyncedStreamStatus = {
+  id: string;
+  muxLiveStreamId?: string;
+  status?: string;
+  appStatus?: string;
+  previousStatus?: string;
+  previousAppStatus?: string;
+};
+
+export const syncStreamStatus = async (streamId: string): Promise<SyncedStreamStatus> => {
+  try {
+    const token = getAuthToken()
+    if (!token) throw new Error('Authentication required to sync stream status')
+    const response = await axios.post(
+      `${API_BASE_URL}/v1/events/streams/${streamId}/sync-status`,
+      {},
+      { headers: { Authorization: `Bearer ${token}` } },
+    )
+    return response.data?.data || response.data
+  } catch (error) {
+    console.error('Failed to sync stream status:', error)
+    throw error
+  }
+}
+
 /**
  * Get stream details
  */

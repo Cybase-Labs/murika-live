@@ -179,13 +179,11 @@ function CompleteProfilePage() {
 
   // Sync profileImageFileId and bannerImageFileId into personalInfo for validation
   useEffect(() => {
-    if (profileImageFileId || bannerImageFileId) {
-      setPersonalInfo(prev => ({
-        ...prev,
-        profileImageFileId: profileImageFileId || prev.profileImageFileId,
-        bannerImageFileId: bannerImageFileId || prev.bannerImageFileId,
-      }));
-    }
+    setPersonalInfo(prev => ({
+      ...prev,
+      profileImageFileId: profileImageFileId || '',
+      bannerImageFileId: bannerImageFileId || '',
+    }));
   }, [profileImageFileId, bannerImageFileId, setPersonalInfo]);
 
   // Verify auth token on page mount (original call - placed after the new useEffect)
