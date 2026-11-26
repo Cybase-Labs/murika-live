@@ -15,6 +15,18 @@
     "processing": "Processing",
     "closeAriaLabel": "Close"
   },
+  "bannerCrop": {
+    "title": "Crop Banner Image",
+    "resizeHint": "Drag the corners or edges to resize the crop area",
+    "zoom": "Zoom",
+    "cancel": "Cancel",
+    "saveCroppedImage": "Save Cropped Image",
+    "processing": "Processing",
+    "closeAriaLabel": "Close",
+    "noCropArea": "No crop area selected",
+    "cropError": "Error cropping image",
+    "dimensionError": "Image dimensions exceed maximum allowed size (max {maxWidth}x{maxHeight}px)"
+  },
   "navbar": {
     "logout": "Logout",
     "forCreatives": {

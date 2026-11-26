@@ -177,6 +177,17 @@ function CompleteProfilePage() {
     sessionStorage.setItem('profileId', profileId);
   }, [profileId]);
 
+  // Sync profileImageFileId and bannerImageFileId into personalInfo for validation
+  useEffect(() => {
+    if (profileImageFileId || bannerImageFileId) {
+      setPersonalInfo(prev => ({
+        ...prev,
+        profileImageFileId: profileImageFileId || prev.profileImageFileId,
+        bannerImageFileId: bannerImageFileId || prev.bannerImageFileId,
+      }));
+    }
+  }, [profileImageFileId, bannerImageFileId, setPersonalInfo]);
+
   // Verify auth token on page mount (original call - placed after the new useEffect)
   useEffect(() => {
     if (typeof window === 'undefined') return;
