@@ -1350,6 +1350,37 @@ function isStreamLive(watchData?: StreamWatchResponse | null) {
   return ['active', 'live', 'streaming'].includes(status);
 }
 
+function isMuxBroadcastNotReadyError(error: any) {
+  const detail = error?.detail ?? error;
+  const muxCode = Number(detail?.muxCode ?? detail?.error?.muxCode ?? NaN);
+
+  if (muxCode === 2412000) {
+    return true;
+  }
+
+  const parts = [
+    detail?.message,
+    detail?.errorMessage,
+    detail?.reason,
+    detail?.context,
+  ];
+
+  if (Array.isArray(detail?.messages)) {
+    parts.push(...detail.messages);
+  }
+
+  if (typeof detail === 'string') {
+    parts.push(detail);
+  }
+
+  const text = parts.filter(Boolean).join(' ').toLowerCase();
+
+  return (
+    text.includes('not currently available') ||
+    text.includes('no one is currently streaming')
+  );
+}
+
 function getMuxPlaybackIdFromUrl(playbackUrl?: string) {
   if (!playbackUrl) return '';
 
@@ -3177,6 +3208,62 @@ function PlaybackStatusScreen({
   );
 }
 
+function BroadcastWaitingOverlay({
+  event,
+  viewerCount,
+}: {
+  event: EventDetails;
+  viewerCount?: number;
+}) {
+  const poster = getEventCover(event || null);
+  const title = event?.title || 'Livestream';
+  const viewerLabel = formatViewerCount(viewerCount);
+
+  return (
+    <div className="absolute inset-0 z-30 overflow-hidden bg-black text-white">
+      <img src={poster} alt={title} className="absolute inset-0 h-full w-full object-cover" />
+
+      <div className="absolute inset-0 bg-black/70" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.94)_0%,rgba(0,0,0,0.86)_22%,rgba(0,0,0,0.58)_48%,rgba(0,0,0,0.72)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_40%,rgba(247,24,73,0.18),transparent_36%)]" />
+
+      {viewerLabel && (
+        <div className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-2xl backdrop-blur md:right-8 md:top-8">
+          <Users className="h-4 w-4 text-[#f71849]" />
+          {viewerLabel}
+        </div>
+      )}
+
+      <div className="relative z-10 flex h-full items-center">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl text-left">
+            <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/10 shadow-2xl backdrop-blur-md">
+              <Radio className="h-10 w-10 animate-pulse text-[#f71849]" />
+            </div>
+
+            <p className="mb-4 text-xs font-black uppercase tracking-[0.45em] text-[#f71849] sm:text-sm">
+              Waiting for broadcast
+            </p>
+
+            <h1
+              className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
+              style={{ fontFamily: 'Glancyr' }}
+            >
+              {title}
+            </h1>
+
+            <p className="mt-6 max-w-xl text-left text-lg font-semibold leading-8 text-white/80 sm:text-xl">
+              The broadcast has not started yet or the encoder is reconnecting.
+              This page will begin playing automatically as soon as the stream
+              goes live.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PlayerScreen({
   event,
   playbackUrl,
@@ -3188,7 +3275,9 @@ function PlayerScreen({
   streamId,
   currency,
   isReplay = false,
+  muxWaitingForBroadcast = false,
   onPlaybackError,
+  onPlaybackResumed,
 }: {
   event: EventDetails;
   playbackUrl: string;
@@ -3200,7 +3289,9 @@ function PlayerScreen({
   streamId: string;
   currency: string;
   isReplay?: boolean;
-  onPlaybackError?: () => void;
+  muxWaitingForBroadcast?: boolean;
+  onPlaybackError?: (error: any) => void;
+  onPlaybackResumed?: () => void;
 }) {
   const muxPlaybackId = getMuxPlaybackIdFromUrl(playbackUrl);
   const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
@@ -3231,6 +3322,9 @@ function PlayerScreen({
           autoPlay={autoplay}
           streamType={isReplay ? 'on-demand' : 'live'}
           onError={onPlaybackError}
+          onPlay={onPlaybackResumed}
+          onPlaying={onPlaybackResumed}
+          onCanPlay={onPlaybackResumed}
           className="h-full w-full"
           style={{
             width: '100%',
@@ -3249,6 +3343,10 @@ function PlayerScreen({
       )}
 
       {!isReplay && <StreamGiftButton streamId={streamId} currency={currency} />}
+
+      {muxWaitingForBroadcast && !isReplay && (
+        <BroadcastWaitingOverlay event={event} viewerCount={viewerCount} />
+      )}
     </main>
   );
 }
@@ -3281,6 +3379,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     useState<LivestreamStatusUpdate | null>(null);
   const [hasEventStarted, setHasEventStarted] = useState(false);
   const [playerRenderKey, setPlayerRenderKey] = useState(0);
+  const [muxWaitingForBroadcast, setMuxWaitingForBroadcast] = useState(false);
   const socketRef = useRef<ReturnType<typeof io> | null>(null);
   const signedPlaybackRefreshTimerRef = useRef<number | null>(null);
   const signedPlaybackRefreshInFlightRef = useRef(false);
@@ -3713,6 +3812,37 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     lastSignedPlaybackRefreshAtRef.current = now;
     void fetchSignedPlaybackUrl('player-error');
   }, [fetchSignedPlaybackUrl, isAuthenticated, isReplayAssetRoute, streamId]);
+
+  const handleMuxPlayerError = useCallback(
+    (error: any) => {
+      if (isMuxBroadcastNotReadyError(error)) {
+        setMuxWaitingForBroadcast(true);
+        return;
+      }
+
+      setMuxWaitingForBroadcast(false);
+      refreshSignedPlaybackAfterPlayerError();
+    },
+    [refreshSignedPlaybackAfterPlayerError]
+  );
+
+  const handleMuxPlaybackResumed = useCallback(() => {
+    setMuxWaitingForBroadcast(false);
+  }, []);
+
+  useEffect(() => {
+    setMuxWaitingForBroadcast(false);
+  }, [playerPlaybackUrl]);
+
+  useEffect(() => {
+    if (!muxWaitingForBroadcast) return;
+
+    const timer = window.setInterval(() => {
+      setPlayerRenderKey(current => current + 1);
+    }, 60_000);
+
+    return () => window.clearInterval(timer);
+  }, [muxWaitingForBroadcast]);
 
   useEffect(() => {
     const initialViewerCount = extractViewerCount(watchData) ?? extractViewerCount(displayEvent);
@@ -4405,7 +4535,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       streamId={effectiveStreamId}
       currency={getCurrency(displayEvent)}
       isReplay={isReplayAssetRoute}
-      onPlaybackError={refreshSignedPlaybackAfterPlayerError}
+      muxWaitingForBroadcast={muxWaitingForBroadcast}
+      onPlaybackError={handleMuxPlayerError}
+      onPlaybackResumed={handleMuxPlaybackResumed}
     />
   );
 }
