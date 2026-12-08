@@ -921,8 +921,8 @@ function RailShadow({ side, show }: { side: 'left' | 'right'; show: boolean }) {
     <div
       className={`pointer-events-none absolute inset-y-0 ${
         side === 'left'
-          ? 'left-0 bg-[linear-gradient(to_right,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]'
-          : 'right-0 bg-[linear-gradient(to_left,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]'
+          ? 'left-0 bg-[linear-gradient(to_right,var(--rail-fade-strong)_0%,var(--rail-fade-soft)_40%,transparent_100%)]'
+          : 'right-0 bg-[linear-gradient(to_left,var(--rail-fade-strong)_0%,var(--rail-fade-soft)_40%,transparent_100%)]'
       } z-20 hidden w-[calc(var(--page-gutter)+4rem)] transition-opacity duration-300 sm:block ${
         show ? 'opacity-100' : 'opacity-0'
       }`}
@@ -1403,7 +1403,7 @@ function VodRailCard({ item, locale }: { item: VodCard; locale: string }) {
             VOD
           </span>
 
-          <span className="absolute bottom-3 left-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-black shadow-lg transition group-hover:scale-110">
+          <span className="landing-solid-white absolute bottom-3 left-3 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-black shadow-lg transition group-hover:scale-110">
             <Play className="h-4 w-4 fill-current" />
           </span>
         </div>
@@ -1812,7 +1812,7 @@ export default function VideosOnDemandSection({
           <button
             type="button"
             onClick={() => refetch()}
-            className="mt-3 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black"
+            className="landing-solid-white mt-3 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black"
           >
             Try again
           </button>
@@ -1830,7 +1830,7 @@ export default function VideosOnDemandSection({
           )}
         </>
       ) : (
-        <div className="relative flex min-h-32 w-[calc(100vw-var(--page-gutter)*2)] max-w-none shrink-0 flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-white/[0.11] bg-[linear-gradient(115deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025)_58%,rgba(247,24,73,0.07))] p-5 sm:flex-row sm:items-center sm:p-7">
+        <div className="landing-panel relative flex min-h-32 w-[calc(100vw-var(--page-gutter)*2)] max-w-none shrink-0 flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-white/[0.11] bg-[linear-gradient(115deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025)_58%,rgba(247,24,73,0.07))] p-5 sm:flex-row sm:items-center sm:p-7">
           <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-primary/[0.08] blur-3xl" />
           <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] text-white/85">
             <Play className="h-6 w-6" />

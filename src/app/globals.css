@@ -1,3 +1,7 @@
+/* Must stay first: @import rules after any style rule are dropped, which silently
+   removes every Tailwind utility on fresh page loads (HMR tabs mask the failure). */
+@import "tailwindcss";
+
 /* Community: Use Glancyr font for all community pages */
 .community-shell, .community-shell * {
   font-family: 'Glancyr', sans-serif !important;
@@ -17,8 +21,6 @@
   font-family: 'Glancyr', sans-serif !important;
   font-size: 14px !important;
 }
-
-@import "tailwindcss";
 
 /* Class-based dark mode (toggled via .dark on <html>) */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -226,7 +228,7 @@ h6 {
 }
 
 .dashboard-panel-fade {
-  animation: dashboardFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dashboardFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes dashboardFadeUp {
@@ -671,6 +673,44 @@ body {
   font-family: Glancyr, Impact, sans-serif;
 }
 
+/* Landing page: the hero video stays dark in both themes, the content below it
+   follows the toggle. The rails are authored on a dark palette, so light mode
+   re-points the white token at ink; dark mode keeps its original look. */
+.landing-content {
+  --rail-fade-strong: rgba(5, 5, 11, 0.95);
+  --rail-fade-soft: rgba(5, 5, 11, 0.6);
+}
+
+html:not(.dark) main.landing-page {
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+html:not(.dark) .landing-content {
+  --color-white: var(--color-text);
+  --rail-fade-strong: rgba(241, 241, 244, 0.95);
+  --rail-fade-soft: rgba(241, 241, 244, 0.6);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+/* Keep white text on solid brand pills and on overlays that sit over dark media */
+html:not(.dark) .landing-content [class~="bg-primary"],
+html:not(.dark) .landing-content [class~="bg-brand-red"],
+html:not(.dark) .landing-content [class~="bg-black"],
+html:not(.dark) .landing-content [class*="bg-black/"],
+html:not(.dark) .landing-content [class~="bg-[#111]"],
+html:not(.dark) .landing-content .landing-solid-white {
+  --color-white: #ffffff;
+}
+
+/* Glass panels authored as white-on-dark gradients become light cards */
+html:not(.dark) .landing-content .landing-panel {
+  border-color: var(--color-border);
+  background: var(--color-background-card);
+  box-shadow: 0 10px 30px -26px rgba(16, 24, 40, 0.35);
+}
+
 /* All headings use Glancyr with Impact fallback */
 h1,
 h2,
@@ -831,23 +871,23 @@ h6 {
 
 /* ─── Community page component classes ─────────────────────────── */
 .anim-1 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s backwards;
 }
 
 .anim-2 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s backwards;
 }
 
 .anim-3 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s backwards;
 }
 
 .anim-4 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s backwards;
 }
 
 .anim-5 {
-  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s both;
+  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s backwards;
 }
 
 .ticker-track {

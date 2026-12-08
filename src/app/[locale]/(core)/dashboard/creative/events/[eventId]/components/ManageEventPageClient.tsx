@@ -107,13 +107,25 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
                   <Settings2 className="h-4 w-4" />
                   Stream credentials
                 </ActionButton>
-                <Link
-                  href={`/${locale}/browse/events/${eventId}/player?autoplay=1`}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Open player
-                </Link>
+                {isStreamLive ? (
+                  <Link
+                    href={`/${locale}/browse/events/${eventId}/player?autoplay=1`}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Open player
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    title="The player is available once the stream is live."
+                    className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-bold text-text-muted opacity-70"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Open player
+                  </button>
+                )}
               </>
             )}
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Facebook, Instagram, Music2, Youtube } from 'lucide-react';
 import { normalizeLoosePost } from '@/lib/social-content';
 import SocialPostRenderer from '@/components/social/SocialPostRenderer';
@@ -59,10 +60,11 @@ export default function SocialProof({
   preview = false,
   manageHref,
 }: SocialProofProps) {
+  const t = useTranslations('profile');
   if (loading) {
     return (
       <section
-        aria-label="Loading social proof"
+        aria-label={t('socialProofLoading')}
         className="mb-[22px] rounded-[22px] border border-[#e8eaf0] bg-white p-5 shadow-[0_10px_32px_rgba(26,10,51,.05)] sm:p-7"
       >
         <div className="h-6 w-40 animate-pulse rounded bg-[#ece9f2]" />
@@ -94,16 +96,16 @@ export default function SocialProof({
     !preview && url ? { href: url, target: '_blank', rel: 'noopener noreferrer' } : {};
   return (
     <section
-      aria-label="Social proof"
+      aria-label={t('socialProof')}
       className="mb-[22px] rounded-[22px] border border-[#e8eaf0] bg-white p-5 shadow-[0_10px_32px_rgba(26,10,51,.05)] sm:p-7"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="!normal-case text-[18px]! font-bold tracking-[-0.03em] text-[#16181d]">
-            Social proof
+            {t('socialProof')}
           </h2>
           <p className="mt-1.5 text-[14px] text-[#667085]">
-            Verified audience and recent work from the platforms this creative already uses.
+            {t('socialProofSubtitle')}
           </p>
         </div>
         {manageHref && (
@@ -111,7 +113,7 @@ export default function SocialProof({
             href={manageHref}
             className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[#ddd2ef] bg-white px-4 text-sm font-semibold text-[#582898] shadow-sm transition hover:border-[#bfa8e5] hover:bg-[#faf7ff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#9867f6]/20"
           >
-            Manage profile
+            {t('manageProfile')}
           </a>
         )}
       </div>
@@ -121,11 +123,11 @@ export default function SocialProof({
             <div className="min-h-[148px] min-w-0 rounded-[18px] border border-[#ccebdc] bg-gradient-to-br from-[#effcf6] to-[#f8fffb] p-4 sm:min-h-[160px] sm:p-[18px]">
               <div className="flex items-center gap-3">
                 <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[12px] bg-[#d8f4e7] text-lg font-black text-[#087449]">✓</span>
-                <h3 className="!normal-case text-[15px] font-bold text-[#101828]">Public social presence</h3>
+                <h3 className="!normal-case text-[15px] font-bold text-[#101828]">{t('publicSocialPresence')}</h3>
               </div>
               <p className="mt-5 text-[25px] font-bold leading-8 tracking-[-.04em] text-[#101828]">{format(totalAudience)}</p>
               <p className="mt-1.5 text-xs leading-5 text-[#667085]">
-                total audience across {audienceAccounts.length} {audienceAccounts.length === 1 ? 'channel' : 'channels'}
+                {t('totalAudienceAcrossChannels', { count: audienceAccounts.length })}
               </p>
             </div>
           )}
@@ -133,6 +135,7 @@ export default function SocialProof({
             const account = visibleAccounts.find(item => item.platform === platform);
             if (!account) return null;
             const { name, icon: Icon, color, metric } = platforms[platform];
+            const metricLabel = metric === 'subscribers' ? t('subscribersLabel') : t('followers');
             return (
               <a
                 key={platform}
@@ -149,7 +152,7 @@ export default function SocialProof({
                     <h3 className="min-w-0 truncate !normal-case text-[15px] font-bold text-[#101828]">{name}</h3>
                   </div>
                   <span className="rounded-full bg-[#eaf9f1] px-2 py-1 text-[10px] font-bold text-[#067647]">
-                    {account.verified ? '✓ Verified' : '✓ Public profile'}
+                    ✓ {account.verified ? t('verifiedLabel') : t('publicProfileLabel')}
                   </span>
                 </div>
                 {account.followers != null && (
@@ -157,8 +160,8 @@ export default function SocialProof({
                     {format(account.followers)}
                   </p>
                 )}
-                <p className="mt-1.5 truncate text-xs leading-5 text-[#667085]" title={`${account.followers != null ? `${metric} · ` : ''}${account.handle}`}>
-                  {account.followers != null ? `${metric} · ` : ''}
+                <p className="mt-1.5 truncate text-xs leading-5 text-[#667085]" title={`${account.followers != null ? `${metricLabel} · ` : ''}${account.handle}`}>
+                  {account.followers != null ? `${metricLabel} · ` : ''}
                   {account.handle}
                 </p>
               </a>
@@ -184,7 +187,7 @@ export default function SocialProof({
           <div key={platform} className="mt-5">
             <div className="mb-2 flex items-center justify-between gap-3 text-xs">
               <h3 className="!normal-case font-bold text-[#101828]">
-                Latest on {platforms[platform].name}
+                {t('latestOn', { platform: platforms[platform].name })}
               </h3>
               {account && (
                 <a {...linkProps(account.url)} className="truncate text-[#475467]">

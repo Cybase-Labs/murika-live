@@ -33,6 +33,12 @@ import PortfolioItemViewModal from '@/components/PortfolioItemViewModal';
 import PortfolioSection from '@/components/PortfolioSection';
 import WorkWithMeModal from '@/components/portfolio/WorkWithMeModal';
 import VerificationBanner from '@/components/VerificationBanner';
+import SocialProof from '@/components/profile/SocialProof';
+import {
+  formatFollowerCount,
+  getVerifiedSocialSummary,
+  toSocialProofAccounts,
+} from '@/utils/social-proof';
 
 const ResumePdfModal = dynamic(() => import('@/components/ResumePdfModal'), { ssr: false });
 const VerificationModal = dynamic(() => import('@/components/VerificationModal'), { ssr: false });
@@ -220,7 +226,7 @@ export default function PublicProfilePage() {
   };
 
   // Fetch social links for the profile
-  const { data: socialLinksData } = useQuery({
+  const { data: socialLinksData, isLoading: isSocialDataLoading } = useQuery({
     queryKey: ['publicProfileSocialLinks', profile?.id],
     queryFn: async () => {
       if (!profile?.id) return [];
@@ -232,6 +238,24 @@ export default function PublicProfilePage() {
   });
 
   const socialLinks = socialLinksData || [];
+  const socialProofAccounts = toSocialProofAccounts(socialLinks);
+  const availabilityStatus =
+    ((profile as any)?.availability_status as
+      | 'OPEN_TO_WORK'
+      | 'BOOKED'
+      | 'NOT_AVAILABLE'
+      | undefined) || 'OPEN_TO_WORK';
+  const availabilityLabel =
+    availabilityStatus === 'BOOKED'
+      ? t('availabilityBooked')
+      : availabilityStatus === 'NOT_AVAILABLE'
+        ? t('availabilityNotAvailable')
+        : t('availabilityOpen');
+  const {
+    totalAudience: totalSocialAudience,
+    channelCount: verifiedSocialChannelCount,
+    hasVerifiedPresence,
+  } = getVerifiedSocialSummary(socialLinks, (profile as any)?.social_trust);
 
   // Fetch services for the profile
   const { data: servicesData, isLoading: isLoadingServices } = useQuery({
@@ -675,6 +699,26 @@ export default function PublicProfilePage() {
 
                   return null;
                 })()}
+                <div
+                  className={`absolute bottom-3 left-3 z-20 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm ${
+                    availabilityStatus === 'OPEN_TO_WORK'
+                      ? 'border-emerald-100 bg-[#effff7] text-emerald-800'
+                      : availabilityStatus === 'BOOKED'
+                        ? 'border-amber-100 bg-amber-50 text-amber-800'
+                        : 'border-gray-200 bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  <span
+                    className={`h-2.5 w-2.5 rounded-full ${
+                      availabilityStatus === 'OPEN_TO_WORK'
+                        ? 'bg-emerald-500 ring-4 ring-emerald-100'
+                        : availabilityStatus === 'BOOKED'
+                          ? 'bg-amber-500 ring-4 ring-amber-100'
+                          : 'bg-gray-400 ring-4 ring-gray-200'
+                    }`}
+                  />
+                  {availabilityLabel}
+                </div>
               </div>
               <div className="p-4 sm:p-6 flex-1 flex flex-col overflow-y-auto">
                 <div className="flex items-center justify-between mb-6">
@@ -690,6 +734,21 @@ export default function PublicProfilePage() {
                     )}
                   </div>
                 </div>
+
+                {userType === 'CREATIVE_ARTIST' && hasVerifiedPresence && (
+                  <div className="mb-6">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#eaf9f1] px-3 py-1.5 text-xs font-bold text-[#067647]">
+                      <span aria-hidden="true">✓</span>
+                      {t('verifiedSocialPresence')}
+                    </span>
+                    <p className="mt-3 text-sm text-[#667085]">
+                      <strong className="font-bold text-[#16181d]">
+                        {formatFollowerCount(locale, totalSocialAudience)}
+                      </strong>{' '}
+                      {t('followersAcrossChannels', { count: verifiedSocialChannelCount })}
+                    </p>
+                  </div>
+                )}
 
                 {/* Profile Rating Section */}
                 {profile?.id && (
@@ -1122,6 +1181,16 @@ export default function PublicProfilePage() {
                 </div>
               </div>
             </div>
+
+            {userType === 'CREATIVE_ARTIST' && (
+              <SocialProof
+                accounts={socialProofAccounts}
+                posts={[]}
+                loading={isSocialDataLoading}
+                locale={locale}
+                manageHref={isOwner ? `/${locale}/profile?tab=social-media` : undefined}
+              />
+            )}
 
             <div className="bg-white rounded-xs p-4 md:p-6">
               {/* Tabs */}

@@ -547,7 +547,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const headerClassName = useTransparentHeader
     ? 'absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16'
-    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
+    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background-card p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
 
   const desktopNavLinkClass = useTransparentHeader
     ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none text-white/75 text-[12px] font-black hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors xl:text-[13px] 2xl:text-sm'
