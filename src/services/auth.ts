@@ -515,8 +515,7 @@ export const confirmPasswordReset = async (data: {
 export interface RegisterRequest {
   email: string;
   phone?: string;
-  firstName?: string;
-  lastName?: string;
+  names?: string;
   password: string;
   role: 'ADMIN' | 'USER' | 'MODERATOR';
 }
@@ -531,8 +530,7 @@ export const registerUser = async (
 export interface UpdateAuthUserRequest {
   email: string;
   phone: string;
-  firstName: string;
-  lastName: string;
+  names: string;
   role: 'ADMIN' | 'USER' | 'MODERATOR';
 }
 

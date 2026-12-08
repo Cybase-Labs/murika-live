@@ -24,6 +24,7 @@ import { ProfileSidebarSkeleton, BannerSkeleton } from '@/components/common/skel
 import Loading from '@/components/Loading';
 import ImagePlaceholder from '@/components/ImagePlaceholder';
 import { getAuthToken } from '@/services/auth';
+import { followCreator, getFollowedCreators, unfollowCreator } from '@/services/audience-dashboard';
 import LocalizedNotFoundPage from '@/components/LocalizedNotFoundPage';
 import { ProfileReviewModal } from '@/components/profile/ProfileReviewModal';
 import { ProfileRatingDisplay } from '@/components/profile/ProfileRatingDisplay';
@@ -106,6 +107,8 @@ export default function PublicProfilePage() {
 
   const [showResumeModal, setShowResumeModal] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followLoading, setFollowLoading] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const isLoggedIn = typeof window !== 'undefined' && !!getAuthToken();
 
@@ -173,6 +176,48 @@ export default function PublicProfilePage() {
 
   // Check if the current user is the owner of this profile
   const isOwner = currentUserProfile?.id === profile?.id;
+  const profileUserId = (profile as any)?.user_id as string | undefined;
+  const isCreativeProfile =
+    profile?.user_type === 'CREATIVE_ARTIST' ||
+    profile?.user_type === 'CREATIVE_HUB' ||
+    profile?.user_type === 'CREATIVE_SUPPORTER';
+
+  useEffect(() => {
+    if (!isLoggedIn || !profileUserId || isOwner) return;
+    let cancelled = false;
+    getFollowedCreators()
+      .then((creators) => {
+        if (!cancelled) {
+          setIsFollowing(creators.some((creator) => creator.organiserUserId === profileUserId));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, profileUserId, isOwner]);
+
+  const toggleFollow = async () => {
+    if (!isLoggedIn) {
+      router.push(`/${locale}/signin`);
+      return;
+    }
+    if (!profileUserId || followLoading) return;
+    setFollowLoading(true);
+    try {
+      if (isFollowing) {
+        await unfollowCreator(profileUserId);
+        setIsFollowing(false);
+      } else {
+        await followCreator(profileUserId);
+        setIsFollowing(true);
+      }
+    } catch {
+      // Keep the previous state; the API guard already shows auth errors.
+    } finally {
+      setFollowLoading(false);
+    }
+  };
 
   // Fetch social links for the profile
   const { data: socialLinksData } = useQuery({
@@ -655,6 +700,24 @@ export default function PublicProfilePage() {
                       className="mb-3"
                     />
                   </div>
+                )}
+
+                {isCreativeProfile && profileUserId && !isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleFollow()}
+                    disabled={followLoading}
+                    className={`mb-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      isFollowing
+                        ? 'border border-[#5f2dbd]/30 bg-[#f3e9ff] text-[#5f2dbd] hover:bg-[#e9dcff]'
+                        : 'bg-[#5f2dbd] text-white hover:bg-[#4c239b]'
+                    }`}
+                  >
+                    <svg className="h-4 w-4" fill={isFollowing ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                    </svg>
+                    {followLoading ? 'Updating...' : isFollowing ? 'Following' : 'Follow creator'}
+                  </button>
                 )}
 
                 {/* Personal Information Section */}

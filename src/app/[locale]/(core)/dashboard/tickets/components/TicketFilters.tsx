@@ -33,20 +33,20 @@ export default function TicketFilters({
 
   return (
     <CollapsibleFilters activeCount={Number(Boolean(search.trim())) + Number(activeTab !== "all")}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <SearchInput
-          className="min-w-0 flex-1"
+          className="w-full min-w-0 sm:max-w-xs"
           label="Search stream access"
           placeholder="Event title or organizer"
           value={search}
           onChange={event => onSearchChange(event.target.value)}
         />
-        <label className="block w-full sm:w-52">
-          <span className="mb-2 block text-sm font-semibold text-zinc-300">Status</span>
+        <label className="block w-full sm:w-44">
+          <span className="mb-2 block text-sm font-semibold text-text-secondary">Status</span>
           <select
             value={activeTab}
             onChange={event => onTabChange(event.target.value as TicketTab)}
-            className="h-[46px] w-full rounded-2xl border border-white/10 bg-[#15151d] px-4 text-sm text-white outline-none transition focus:border-primary/60"
+            className="h-[46px] w-full rounded-2xl border border-border bg-background-elevated px-4 text-sm text-text outline-none transition focus:border-primary/60"
           >
             {tabLabels.map(tab => (
               <option key={tab.value} value={tab.value}>
@@ -55,7 +55,7 @@ export default function TicketFilters({
             ))}
           </select>
         </label>
-        <p className="pb-3 text-xs text-zinc-500 sm:whitespace-nowrap">
+        <p className="pb-3 text-xs text-text-muted sm:ml-auto sm:whitespace-nowrap">
           {selectedCount} {selectedCount === 1 ? "event" : "events"}
         </p>
       </div>

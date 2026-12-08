@@ -80,6 +80,19 @@ export function getApiErrorMessage(
   return fallback;
 }
 
+export function isMissingProfileError(error: unknown): boolean {
+  const status = (error as any)?.response?.status;
+  const message = String(
+    (error as any)?.response?.data?.message ?? (error as any)?.message ?? ""
+  );
+  return (
+    status === 404 ||
+    /client profile not found|profile not found|failed to fetch client profile/i.test(
+      message
+    )
+  );
+}
+
 export function normalizeApiError<T>(error: T): T {
   if (error instanceof Error) {
     const serverMessage = getServerApiErrorMessage(error);

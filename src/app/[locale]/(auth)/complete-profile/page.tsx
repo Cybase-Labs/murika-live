@@ -274,6 +274,7 @@ function CompleteProfilePage() {
   const tProfile = useTranslations('profile');
 
   const isClientUser = selectedProfileType === UserType.CLIENT;
+  const isAudienceUser = selectedProfileType === UserType.GUEST_USER;
   const isCreativeHub = selectedProfileType === UserType.CREATIVE_HUB;
   const isCreativeArtist = selectedProfileType === UserType.CREATIVE_ARTIST;
 
@@ -1954,7 +1955,7 @@ function CompleteProfilePage() {
               originalPersonalInfo={originalPersonalInfo as CreativeHubProfileData | null}
             />
           );
-        } else if (selectedProfileType === UserType.CLIENT) {
+        } else if (selectedProfileType === UserType.CLIENT || selectedProfileType === UserType.GUEST_USER) {
           // Map PersonalInfo to ClientProfileData structure
           const clientData: ClientProfileData = {
             email: personalInfo.email,
@@ -2006,6 +2007,7 @@ function CompleteProfilePage() {
               profileCreated={profileCreated}
               userEmail={localStorage.getItem('userEmail') || sessionStorage.getItem('userEmail')}
               originalPersonalInfo={originalPersonalInfo as ClientProfileData | null}
+              isAudience={isAudienceUser}
             />
           );
         } else if (selectedProfileType === UserType.CREATIVE_SUPPORTER) {

@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = "Create Your Creative Profile in Rwanda | Join Murika";
   const description =
     "Join Murika and build your professional creative portfolio. Showcase your work, connect with supporters, and access real opportunities in Rwanda.";
-  const url = `https://murika.rw/${locale}/complete-profile`;
+  const url = `https://murika.live/${locale}/complete-profile`;
 
   return {
     title,
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Murika",
       type: "website",
       images: [{
-        url: "https://murika.rw/images/fc385047272e93c3.png",
+        url: "https://murika.live/images/fc385047272e93c3.png",
         width: 1200,
         height: 630,
         alt: "Create Profile"
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: "summary_large_image",
       title: "Create Your Creative Profile | Murika",
       description: "Showcase your work and access opportunities in Rwanda.",
-      images: ["https://murika.rw/images/fc385047272e93c3.png"],
+      images: ["https://murika.live/images/fc385047272e93c3.png"],
     },
   };
 }

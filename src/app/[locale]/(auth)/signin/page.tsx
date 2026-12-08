@@ -101,6 +101,10 @@ export default function PasswordLogin() {
     return audienceDashboardPath;
   };
 
+  // Signing in mid-stream must land on the dashboard, not resume the player.
+  const isWatchDestination = (path?: string | null) =>
+    Boolean(path && /\/browse\/streams\/|\/player|\/watch/.test(path));
+
   const setProfileSkeletonFlag = (nextPath: string) => {
     if (typeof window === 'undefined') return;
 
@@ -167,7 +171,11 @@ export default function PasswordLogin() {
 
     const safeRedirect = getSafeRedirectPath();
 
-    router.replace(safeRedirect || audienceDashboardPath);
+    router.replace(
+      safeRedirect && !isWatchDestination(safeRedirect)
+        ? safeRedirect
+        : audienceDashboardPath
+    );
   };
 
   const redirectAfterSuccessfulAuth = (userType?: string | null) => {
@@ -175,7 +183,7 @@ export default function PasswordLogin() {
 
     const safeRedirect = getSafeRedirectPath();
 
-    if (safeRedirect) {
+    if (safeRedirect && !isWatchDestination(safeRedirect)) {
       router.replace(safeRedirect);
       return;
     }

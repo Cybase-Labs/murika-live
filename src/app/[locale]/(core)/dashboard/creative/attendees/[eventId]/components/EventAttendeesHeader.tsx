@@ -38,7 +38,7 @@ export default function EventAttendeesHeader({
             </ActionButton>
             <Link
               href={`/${locale}/dashboard/creative/attendees`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle"
             >
               <ArrowLeft className="h-4 w-4" />
               Back to Events
@@ -46,10 +46,10 @@ export default function EventAttendeesHeader({
           </div>
         }
       />
-      <p className="-mt-3 mb-4 text-sm text-zinc-500">
-        <span className="font-medium text-zinc-300">{event.title}</span>
-        <span className="mx-2 text-zinc-700">·</span>Livestream
-        <span className="mx-2 text-zinc-700">·</span>
+      <p className="-mt-3 mb-4 text-sm text-text-muted">
+        <span className="font-medium text-text-secondary">{event.title}</span>
+        <span className="mx-2 text-text-secondary">·</span>Livestream
+        <span className="mx-2 text-text-secondary">·</span>
         {event.date}
       </p>
     </>

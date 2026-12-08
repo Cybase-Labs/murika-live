@@ -98,7 +98,7 @@ export default function ProfileTypeSelectionModal({
         id: UserType.GUEST_USER,
         label: 'Guest User',
         description:
-          'Explore creative content, discover talent, and browse opportunities without creating a full profile.',
+          'Explore livestreams, follow creators, buy tickets, and keep all your events in one place.',
         icon: <Compass className="w-7 h-7" strokeWidth={1.7} />,
       },
     ];
@@ -158,17 +158,17 @@ export default function ProfileTypeSelectionModal({
   const getUnselectedStyle = (type: UserType) => {
     switch (type) {
       case UserType.CLIENT:
-        return 'border-murika-deep-purple bg-white hover:border-murika-deep-purple/70';
+        return 'border-murika-deep-purple bg-background-card';
       case UserType.CREATIVE_ARTIST:
-        return 'border-brand-red bg-white hover:border-brand-red/70';
+        return 'border-brand-red bg-background-card';
       case UserType.CREATIVE_HUB:
-        return 'border-brand-orange bg-white hover:border-brand-orange/70';
+        return 'border-brand-orange bg-background-card';
       case UserType.CREATIVE_SUPPORTER:
-        return 'border-murika-lime bg-white hover:border-murika-lime/70';
+        return 'border-murika-lime bg-background-card';
       case UserType.GUEST_USER:
-        return 'border-murika-purple bg-white hover:border-murika-purple/70';
+        return 'border-murika-purple bg-background-card';
       default:
-        return 'border-gray-100 bg-white hover:border-gray-200';
+        return 'border-border bg-background-card';
     }
   };
 
@@ -192,17 +192,17 @@ export default function ProfileTypeSelectionModal({
   const getSelectedStyle = (type: UserType) => {
     switch (type) {
       case UserType.CLIENT:
-        return 'border-murika-deep-purple bg-murika-deep-purple/10';
+        return 'border-murika-deep-purple bg-background-card ring-2 ring-murika-deep-purple/20 shadow-[0_16px_36px_-26px_rgba(16,24,40,0.5)]';
       case UserType.CREATIVE_ARTIST:
-        return 'border-brand-red bg-brand-red/10';
+        return 'border-brand-red bg-background-card ring-2 ring-brand-red/20 shadow-[0_16px_36px_-26px_rgba(16,24,40,0.5)]';
       case UserType.CREATIVE_HUB:
-        return 'border-brand-orange bg-brand-orange/10';
+        return 'border-brand-orange bg-background-card ring-2 ring-brand-orange/20 shadow-[0_16px_36px_-26px_rgba(16,24,40,0.5)]';
       case UserType.CREATIVE_SUPPORTER:
-        return 'border-murika-lime bg-murika-lime/10';
+        return 'border-murika-lime bg-background-card ring-2 ring-murika-lime/25 shadow-[0_16px_36px_-26px_rgba(16,24,40,0.5)]';
       case UserType.GUEST_USER:
-        return 'border-murika-purple bg-murika-purple/10';
+        return 'border-murika-purple bg-background-card ring-2 ring-murika-purple/20 shadow-[0_16px_36px_-26px_rgba(16,24,40,0.5)]';
       default:
-        return 'border-primary bg-orange-50';
+        return 'border-primary bg-background-card';
     }
   };
 
@@ -230,9 +230,9 @@ export default function ProfileTypeSelectionModal({
       case UserType.CREATIVE_ARTIST:
         return 'bg-brand-red hover:bg-brand-red/90 text-white';
       case UserType.CREATIVE_HUB:
-        return 'bg-brand-orange hover:bg-brand-orange/90 text-black';
+        return 'bg-brand-orange hover:bg-brand-orange/90 text-text';
       case UserType.CREATIVE_SUPPORTER:
-        return 'bg-murika-lime hover:bg-murika-lime/90 text-black';
+        return 'bg-murika-lime hover:bg-murika-lime/90 text-text';
       case UserType.GUEST_USER:
         return 'bg-murika-purple hover:bg-murika-purple/90 text-white';
       default:
@@ -266,7 +266,7 @@ export default function ProfileTypeSelectionModal({
 
   if (showSupporterModal && selectedType === UserType.CREATIVE_SUPPORTER) {
     supporterModal = (
-      <div className="w-full flex rounded-3xl bg-[#FAFAFA] shadow-sm min-h-screen">
+      <div className="w-full flex rounded-3xl bg-background shadow-sm min-h-screen">
         <div className="hidden md:flex md:w-3/5 relative items-center justify-center">
           <div className="w-full h-full overflow-hidden flex items-center justify-center bg-red-50">
             <img
@@ -288,7 +288,7 @@ export default function ProfileTypeSelectionModal({
 
           <div className="relative z-10 w-full max-w-md">
             <div className="mb-8">
-              <p className="text-2xl lg:text-3xl font-bold text-black mb-2">
+              <p className="text-2xl lg:text-3xl font-bold text-text mb-2">
                 {t('supporterChoiceTitle') || 'Creative Support'}
               </p>
               <p className="text-secondary text-sm">
@@ -302,8 +302,8 @@ export default function ProfileTypeSelectionModal({
                 onClick={() => handleSupporterSubTypeSelect('individual')}
                 disabled={isLoading}
                 className={`p-5 rounded-2xl transition-all text-left border-2 relative ${supporterSubType === 'individual'
-                    ? 'border-murika-deep-purple bg-murika-deep-purple/10'
-                    : 'border-murika-deep-purple bg-white hover:border-murika-deep-purple/70 hover:shadow-sm'
+                    ? 'border-murika-deep-purple bg-background-card ring-2 ring-murika-deep-purple/20'
+                    : 'border-murika-deep-purple bg-background-card hover:shadow-[0_18px_38px_-26px_rgba(16,24,40,0.55)]'
                   } ${isLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <div className="flex items-start">
@@ -314,14 +314,14 @@ export default function ProfileTypeSelectionModal({
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="font-semibold text-black text-base">
+                      <p className="font-semibold text-text text-base">
                         {t('supporterIndividual') || 'Individual'}
                       </p>
                     </div>
                   </div>
                 </div>
                 <div className="flex-1 mt-2">
-                  <p className="text-gray-600 text-xs leading-relaxed">
+                  <p className="text-text-secondary text-xs leading-relaxed">
                     {t('supporterIndividualDescription') ||
                       'I provide support as an individual'}
                   </p>
@@ -340,8 +340,8 @@ export default function ProfileTypeSelectionModal({
                 onClick={() => handleSupporterSubTypeSelect('company')}
                 disabled={isLoading}
                 className={`p-5 rounded-2xl transition-all text-left border-2 relative ${supporterSubType === 'company'
-                    ? 'border-brand-red bg-brand-red/10'
-                    : 'border-brand-red bg-white hover:border-brand-red/70 hover:shadow-sm'
+                    ? 'border-brand-red bg-background-card ring-2 ring-brand-red/20'
+                    : 'border-brand-red bg-background-card hover:shadow-[0_18px_38px_-26px_rgba(16,24,40,0.55)]'
                   } ${isLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <div className="flex items-start">
@@ -352,14 +352,14 @@ export default function ProfileTypeSelectionModal({
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="font-semibold text-black text-base">
+                      <p className="font-semibold text-text text-base">
                         {t('supporterCompany') || 'Company'}
                       </p>
                     </div>
                   </div>
                 </div>
                 <div className="flex-1 mt-2">
-                  <p className="text-gray-600 text-xs leading-relaxed">
+                  <p className="text-text-secondary text-xs leading-relaxed">
                     {t('supporterCompanyDescription') ||
                       'I provide support as a company'}
                   </p>
@@ -398,7 +398,7 @@ export default function ProfileTypeSelectionModal({
       {supporterModal ? supporterModal : null}
 
       {!supporterModal && (
-        <div className="w-full flex rounded-3xl bg-[#FAFAFA] shadow-sm">
+        <div className="w-full flex rounded-3xl bg-background shadow-sm">
           <div className="hidden md:flex md:w-3/5 relative items-center justify-center">
             <div className="w-full h-full overflow-hidden flex items-center justify-center bg-red-50">
               <AuthArtworkImage className="w-full h-full object-cover" />
@@ -419,7 +419,7 @@ export default function ProfileTypeSelectionModal({
                   {t('selectProfileType') || 'Choose Your Profile Type'}
                 </h2>
 
-                <p className="text-gray-600 text-base">
+                <p className="text-text-secondary text-base">
                   {t('selectProfileTypeSubtitle') ||
                     'Select the type of profile that best describes you'}
                 </p>
@@ -429,7 +429,7 @@ export default function ProfileTypeSelectionModal({
                 {profileTypes.map((type) => {
                   const isSelected = selectedType === type.id && !showSupporterModal;
                   const baseStyle =
-                    'p-6 rounded-2xl transition-all text-left border-2 relative cursor-pointer hover:shadow-sm min-h-[132px]';
+                    'group p-5 rounded-3xl transition-all duration-300 text-left border-2 relative cursor-pointer min-h-[136px] hover:-translate-y-0.5 hover:shadow-[0_20px_45px_-28px_rgba(16,24,40,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/50';
                   const unselectedStyle = getUnselectedStyle(type.id);
                   const selectedStyle = getSelectedStyle(type.id);
                   const iconStyle = getIconColor(type.id);
@@ -448,10 +448,10 @@ export default function ProfileTypeSelectionModal({
                         >
                           {type.icon}
                         </div>
-                        <p className="font-semibold text-black">{type.label}</p>
+                        <p className="font-semibold text-text">{type.label}</p>
                       </div>
 
-                      <p className="text-gray-600 text-left text-xs leading-relaxed mt-2">
+                      <p className="text-text-secondary text-left text-xs leading-relaxed mt-2">
                         {type.description}
                       </p>
 

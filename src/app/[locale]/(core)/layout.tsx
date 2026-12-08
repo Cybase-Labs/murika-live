@@ -43,8 +43,10 @@ export default async function LocaleLayout({
           toastOptions={{
             duration: 4000,
             style: {
-              background: '#fff',
-              color: '#363636',
+              background: 'var(--color-background-card)',
+              color: 'var(--color-text)',
+              border: '1px solid var(--color-border)',
+              boxShadow: '0 18px 48px -24px rgba(16, 24, 40, 0.35)',
             },
             success: {
               duration: 4000,

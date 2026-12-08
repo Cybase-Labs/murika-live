@@ -43,11 +43,11 @@ export default function PaymentFilters({
           onChange={event => onSearchChange(event.target.value)}
         />
         <label className="block w-full sm:w-52">
-          <span className="mb-2 block text-sm font-semibold text-zinc-300">Filter</span>
+          <span className="mb-2 block text-sm font-semibold text-text-secondary">Filter</span>
           <select
             value={activeTab}
             onChange={event => onTabChange(event.target.value as PaymentTab)}
-            className="h-[46px] w-full rounded-2xl border border-white/10 bg-[#15151d] px-4 text-sm text-white outline-none transition focus:border-primary/60"
+            className="h-[46px] w-full rounded-2xl border border-border bg-background-elevated px-4 text-sm text-text outline-none transition focus:border-primary/60"
           >
             {tabLabels.map(tab => (
               <option key={tab.value} value={tab.value}>
@@ -56,7 +56,7 @@ export default function PaymentFilters({
             ))}
           </select>
         </label>
-        <p className="pb-3 text-xs text-zinc-500 sm:whitespace-nowrap">
+        <p className="pb-3 text-xs text-text-muted sm:whitespace-nowrap">
           {selectedCount} {selectedCount === 1 ? "payment" : "payments"}
         </p>
       </div>

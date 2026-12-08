@@ -14,12 +14,43 @@ export default function PaymentSummaryCards({ payments }: { payments: AudiencePa
       payment.refund.status !== "none"
   ).length;
 
+  const sparkline = successfulPayments
+    .slice()
+    .sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime())
+    .slice(-10)
+    .map((payment) => payment.amount);
+
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <MetricCard label="Total Spent" value={formatPaymentCurrency(totalSpent, successfulPayments[0]?.currency)} icon={WalletCards} />
-      <MetricCard label="Paid Payments" value={paidPayments.toLocaleString()} icon={Receipt} />
-      <MetricCard label="Pending" value={pendingPayments.toLocaleString()} icon={Clock} />
-      <MetricCard label="Refunds & Issues" value={refundsAndIssues.toLocaleString()} icon={RefreshCcw} />
+      <MetricCard
+        label="Total Spent"
+        value={formatPaymentCurrency(totalSpent, successfulPayments[0]?.currency)}
+        detail="Successful payments only"
+        icon={WalletCards}
+        tone="primary"
+        sparkline={sparkline}
+      />
+      <MetricCard
+        label="Paid Payments"
+        value={paidPayments.toLocaleString()}
+        detail="Completed transactions"
+        icon={Receipt}
+        tone="purple"
+      />
+      <MetricCard
+        label="Pending"
+        value={pendingPayments.toLocaleString()}
+        detail="Awaiting confirmation"
+        icon={Clock}
+        tone="orange"
+      />
+      <MetricCard
+        label="Refunds & Issues"
+        value={refundsAndIssues.toLocaleString()}
+        detail="Failed or refunded payments"
+        icon={RefreshCcw}
+        tone="neutral"
+      />
     </div>
   );
 }
