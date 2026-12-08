@@ -20,7 +20,7 @@ export default function DashboardPlaceholder({
   icon,
 }: DashboardPlaceholderProps) {
   return (
-    <section>
+    <section className="space-y-6">
       <PageHeader eyebrow={eyebrow} title={title} description={description} />
       <EmptyState title={emptyTitle} description={emptyDescription} icon={icon} />
     </section>

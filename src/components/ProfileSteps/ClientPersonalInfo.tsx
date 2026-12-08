@@ -33,6 +33,7 @@ interface ClientPersonalInfoProps {
   profileCreated: boolean;
   userEmail: string | null;
   originalPersonalInfo?: ClientProfileData | null;
+  isAudience?: boolean;
 }
 
 const ClientPersonalInfo = forwardRef((
@@ -46,6 +47,7 @@ const ClientPersonalInfo = forwardRef((
     profileCreated,
     userEmail,
     originalPersonalInfo,
+    isAudience = false,
   }: ClientPersonalInfoProps,
   ref
 ) => {
@@ -78,16 +80,18 @@ const ClientPersonalInfo = forwardRef((
     isSubmitting: localIsSubmitting
   }));
 
-  const requiredFields: (keyof ClientProfileData)[] = [
-    'username',
-    'name',
-    'bio',
-    'company_name',
-    'company_website',
-    'phoneNumber',
-    'profileImageFileId',
-    'bannerImageFileId',
-  ];
+  const requiredFields: (keyof ClientProfileData)[] = isAudience
+    ? ['username', 'name', 'bio', 'phoneNumber']
+    : [
+        'username',
+        'name',
+        'bio',
+        'company_name',
+        'company_website',
+        'phoneNumber',
+        'profileImageFileId',
+        'bannerImageFileId',
+      ];
 
   const validateFieldSync = (field: string, value: string): string | undefined => {
     switch (field) {
@@ -241,9 +245,12 @@ const ClientPersonalInfo = forwardRef((
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
           isPhonePublic: data.isPhonePublic ?? false,
-          company_name: data.company_name?.trim(),
-          company_website: data.company_website?.trim(),
         };
+
+        if (!isAudience) {
+          updateData.company_name = data.company_name?.trim();
+          updateData.company_website = data.company_website?.trim();
+        }
 
         // Only include image file IDs if they have values
         if (data.profileImageFileId) {
@@ -262,16 +269,19 @@ const ClientPersonalInfo = forwardRef((
       } else {
         // Creation logic
         const profilePayload: any = {
-          user_type: UserType.CLIENT,
+          user_type: isAudience ? UserType.GUEST_USER : UserType.CLIENT,
           username: data.username.trim().toLowerCase(),
           email: userEmail!,
           official_name: data.name.trim(),
           short_bio: data.bio.trim(),
           phone: normalizePhone(data.phoneNumber || ''),
           isPhonePublic: data.isPhonePublic ?? false,
-          company_name: data.company_name?.trim(),
-          company_website: data.company_website?.trim(),
         };
+
+        if (!isAudience) {
+          profilePayload.company_name = data.company_name?.trim();
+          profilePayload.company_website = data.company_website?.trim();
+        }
 
         // Only include image file IDs if they have values
         if (data.profileImageFileId) {
@@ -650,31 +660,35 @@ const ClientPersonalInfo = forwardRef((
           isValidating={validatingFields.phoneNumber}
         />
 
-        <BaseInput
-          value={data.company_name || ''}
-          onChange={(e) => handleFieldChange('company_name', (e.target as HTMLInputElement).value)}
-          onBlur={() => setTouched({ ...touched, company_name: true })}
-          placeholder="Enter your company name"
-          error={errors.company_name}
-          touched={touched.company_name}
-        />
+        {!isAudience && (
+          <BaseInput
+            value={data.company_name || ''}
+            onChange={(e) => handleFieldChange('company_name', (e.target as HTMLInputElement).value)}
+            onBlur={() => setTouched({ ...touched, company_name: true })}
+            placeholder="Enter your company name"
+            error={errors.company_name}
+            touched={touched.company_name}
+          />
+        )}
 
-        <BaseInput
-          type="url"
-          value={data.company_website || ''}
-          onChange={(e) => handleFieldChange('company_website', (e.target as HTMLInputElement).value)}
-          onBlur={() => setTouched({ ...touched, company_website: true })}
-          placeholder="https://example.com/company-website"
-          error={errors.company_website}
-          touched={touched.company_website}
-        />
+        {!isAudience && (
+          <BaseInput
+            type="url"
+            value={data.company_website || ''}
+            onChange={(e) => handleFieldChange('company_website', (e.target as HTMLInputElement).value)}
+            onBlur={() => setTouched({ ...touched, company_website: true })}
+            placeholder="https://example.com/company-website"
+            error={errors.company_website}
+            touched={touched.company_website}
+          />
+        )}
       </div>
 
       <BaseTextArea
         value={data.bio || ''}
         onChange={(e) => handleFieldChange('bio', (e.target as HTMLTextAreaElement).value)}
         onBlur={() => setTouched({ ...touched, bio: true })}
-        placeholder="Tell us about your company and hiring needs"
+        placeholder={isAudience ? 'Tell us a little about yourself' : 'Tell us about your company and hiring needs'}
         error={errors.bio}
         touched={touched.bio}
         maxLength={500}

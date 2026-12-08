@@ -32,9 +32,9 @@ export default function RevenueSnapshotSection({ revenue }: { revenue: RevenueSn
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-white/[0.035] p-4">
-      <p className="text-xs font-semibold text-zinc-500">{label}</p>
-      <p className="mt-2 text-lg font-bold text-white">{value}</p>
+    <div className="rounded-2xl bg-background-elevated p-4">
+      <p className="text-xs font-semibold text-text-muted">{label}</p>
+      <p className="mt-2 text-lg font-semibold text-text">{value}</p>
     </div>
   );
 }

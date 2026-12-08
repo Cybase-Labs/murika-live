@@ -31,6 +31,7 @@ export interface Event {
   format: 'IN_PERSON' | 'VIRTUAL' | 'HYBRID'
   typeId?: string
   typeIds?: string[]
+  location?: string
   city?: string
   district?: string
   address?: string
@@ -1146,6 +1147,7 @@ export type CreateEventPayload = {
 
   isLivestream: boolean;
   livestreamPlaybackPolicy?: "public" | "signed";
+  replayEnabled?: boolean;
   needsTechnicalSupport?: boolean;
 
   coverImageUrl?: string;

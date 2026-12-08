@@ -176,7 +176,7 @@ export function requireAuth(user: DashboardUser | null) {
 }
 
 export function canAccessCreativeDashboard(user: DashboardUser | null) {
-  return Boolean(user?.isAuthenticated);
+  return Boolean(user?.isAuthenticated) && (user?.role === "creative" || user?.role === "admin");
 }
 
 export function requireCreatorAccess(user: DashboardUser | null) {
@@ -198,4 +198,12 @@ export function isCreativeDashboardPath(pathname: string) {
   const path = stripLocaleFromPathname(pathname);
 
   return path === "/dashboard/creative" || path.startsWith("/dashboard/creative/");
+}
+
+export function isAudienceHomePath(pathname: string) {
+  return stripLocaleFromPathname(pathname) === "/dashboard";
+}
+
+export function isCreativeProfileType(value?: string | null) {
+  return normalizeRole(value) === "creative";
 }

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { locales } from "@/i18n/config";
 
-const SITE_URL = "https://murika.rw";
+const SITE_URL = "https://murika.live";
 
 const publicPaths = [
   "",

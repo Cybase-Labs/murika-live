@@ -15,7 +15,14 @@ import {
   RotateCcw,
   ExternalLink,
   Grid,
+  CreditCard,
+  HelpCircle,
+  Moon,
+  Sun,
+  Shield,
+  Globe,
 } from 'lucide-react';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { usePathname } from 'next/navigation';
@@ -451,6 +458,28 @@ export default function Header({ forceShow = false }: HeaderProps) {
     return items;
   }, [accountDashboardPath, publicProfilePath, userRole, isNormalUserAccount]);
 
+  const additionalMenuItems = useMemo<AccountMenuItem[]>(() => {
+    const items: AccountMenuItem[] = [];
+
+    // Payments link for all authenticated users
+    items.push({
+      path: '/dashboard/payments',
+      key: 'payments',
+      label: 'Payments',
+      icon: CreditCard,
+    });
+
+    // Help link
+    items.push({
+      href: 'https://murika.rw/support',
+      key: 'help',
+      label: 'Help',
+      icon: HelpCircle,
+    });
+
+    return items;
+  }, []);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -518,7 +547,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const headerClassName = useTransparentHeader
     ? 'absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16'
-    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16';
+    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
 
   const desktopNavLinkClass = useTransparentHeader
     ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none text-white/75 text-[12px] font-black hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors xl:text-[13px] 2xl:text-sm'
@@ -534,7 +563,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const mobileButtonClass = useTransparentHeader
     ? 'flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur'
-    : 'flex h-11 w-11 items-center justify-center rounded-full border border-[#EAECF0] bg-white text-[#3B424E] shadow-sm';
+    : 'flex h-11 w-11 items-center justify-center rounded-full border border-subtle bg-background text-text shadow-sm';
 
   const mainSiteButtonClass = useTransparentHeader
     ? 'hidden items-center gap-2 uppercase font-medium rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex'
@@ -568,6 +597,8 @@ export default function Header({ forceShow = false }: HeaderProps) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-3">
+            <ThemeToggle />
+
             <a
               href={MURIKA_MAIN_URL}
               target="_blank"
@@ -629,7 +660,36 @@ export default function Header({ forceShow = false }: HeaderProps) {
               )}
 
               {showDropdown && isAuthenticated && (
-                <div className="absolute right-0 z-50 mt-3 w-60 overflow-hidden rounded-2xl border border-gray-200 bg-white py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
+                <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl border border bg-background-card py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
+                  {/* Profile header */}
+                  <div className="px-4 py-3 border-b border-border-subtle">
+                    <div className="flex items-center gap-3">
+                      {avatarSrc ? (
+                        <AdaptiveImage
+                          src={avatarSrc}
+                          alt="Profile"
+                          width={40}
+                          height={40}
+                          className="h-10 w-10 rounded-full object-cover"
+                          unoptimized
+                        />
+                      ) : (
+                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          <User className="h-5 w-5 text-primary" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-text truncate">
+                          {profile?.official_name || profile?.stage_name || 'Murika User'}
+                        </p>
+                        <p className="text-xs text-text-secondary truncate">
+                          {profile?.email || 'user@murika.rw'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Main menu items */}
                   {accountMenuItems.map(item => {
                     const Icon = item.icon;
                     const itemHref = item.href || buildPath(item.path || '');
@@ -639,22 +699,53 @@ export default function Header({ forceShow = false }: HeaderProps) {
                       <a
                         key={item.key}
                         href={itemHref}
-                        className="flex items-center gap-3 px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849]"
+                        className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-text transition hover:bg-background-elevated hover:text-primary"
                         onClick={closeDropdown}
                       >
-                        <Icon className="h-4 w-4 text-gray-400" />
+                        <Icon className="h-4 w-4 text-text-secondary" />
                         {item.label}
                       </a>
                     ) : (
                       <Link
                         key={item.key}
                         href={itemHref}
-                        className={`flex items-center gap-3 px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849] ${
-                          itemIsActive ? 'bg-gray-50 text-[#f71849]' : ''
+                        className={`flex items-center gap-3 px-4 py-3 text-sm font-semibold text-text transition hover:bg-background-elevated hover:text-primary ${
+                          itemIsActive ? 'bg-background-elevated text-primary' : ''
                         }`}
                         onClick={closeDropdown}
                       >
-                        <Icon className="h-4 w-4 text-gray-400" />
+                        <Icon className="h-4 w-4 text-text-secondary" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+
+                  {/* Additional items */}
+                  {additionalMenuItems.map(item => {
+                    const Icon = item.icon;
+                    const itemHref = item.href || buildPath(item.path || '');
+
+                    return item.href ? (
+                      <a
+                        key={item.key}
+                        href={itemHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-text transition hover:bg-background-elevated hover:text-primary"
+                        onClick={closeDropdown}
+                      >
+                        <Icon className="h-4 w-4 text-text-secondary" />
+                        {item.label}
+                        <ExternalLink className="h-3 w-3 ml-auto text-text-muted" />
+                      </a>
+                    ) : (
+                      <Link
+                        key={item.key}
+                        href={itemHref}
+                        className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-text transition hover:bg-background-elevated hover:text-primary"
+                        onClick={closeDropdown}
+                      >
+                        <Icon className="h-4 w-4 text-text-secondary" />
                         {item.label}
                       </Link>
                     );
@@ -663,18 +754,42 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <a
                     href={accountsProfileHref}
                     onClick={closeDropdown}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-[#f71849]"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-text transition hover:bg-background-elevated hover:text-primary"
                   >
-                    <Settings className="h-4 w-4 text-gray-400" />
+                    <Settings className="h-4 w-4 text-text-secondary" />
                     Account
                   </a>
 
-                  <div className="my-1 border-t border-gray-200" />
+                  <div className="my-1 border-t border-border-subtle" />
+
+                  {/* Theme toggle in dropdown */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Toggle theme
+                      const isDark = document.documentElement.classList.contains('dark');
+                      if (isDark) {
+                        document.documentElement.classList.remove('dark');
+                        localStorage.setItem('murika-theme', 'light');
+                      } else {
+                        document.documentElement.classList.add('dark');
+                        localStorage.setItem('murika-theme', 'dark');
+                      }
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-text transition hover:bg-background-elevated"
+                  >
+                    <Sun className="h-4 w-4 text-text-secondary dark:hidden" />
+                    <Moon className="h-4 w-4 text-text-secondary hidden dark:block" />
+                    <span className="dark:hidden">Dark mode</span>
+                    <span className="hidden dark:inline">Light mode</span>
+                  </button>
+
+                  <div className="my-1 border-t border-border-subtle" />
 
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left font-semibold text-red-600 transition hover:bg-red-50"
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-red-500 dark:text-red-400 transition hover:bg-red-500/10"
                   >
                     <LogOut className="h-4 w-4" />
                     Logout
@@ -710,15 +825,15 @@ export default function Header({ forceShow = false }: HeaderProps) {
         >
           <div
             ref={mobileMenuRef}
-            className="absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col border-l border-white/10 bg-[#08080f]/95 text-white shadow-2xl"
+            className="absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col border-l border-border bg-background-card text-text shadow-2xl dark:border-white/10 dark:bg-[#08080f]/95 dark:text-white"
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+            <div className="flex items-center justify-between border-b border-subtle px-5 py-5">
               <Logo width={118} height={78} />
 
               <button
                 type="button"
                 onClick={closeMobileMenu}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/15"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-border-subtle text-text transition hover:bg-border dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
                 aria-label="Close menu"
               >
                 <X className="h-6 w-6" />
@@ -746,10 +861,10 @@ export default function Header({ forceShow = false }: HeaderProps) {
                       key={item.key}
                       href={buildPath(item.path)}
                       onClick={closeMobileMenu}
-                      className={`flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-black text-white/78 transition ${
+                      className={`flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-black text-text-secondary transition dark:text-white/78 ${
                         isActive(item.path)
                           ? 'text-[#f71849]'
-                          : 'hover:bg-white/[0.06] hover:text-white'
+                          : 'hover:bg-background-elevated hover:text-text dark:hover:bg-white/[0.06] dark:hover:text-white'
                       }`}
                     >
                       <Icon className="h-5 w-5" />
@@ -759,12 +874,40 @@ export default function Header({ forceShow = false }: HeaderProps) {
                 })}
               </div>
 
-              <div className="my-6 border-t border-white/10" />
+              <div className="my-6 border-t border-subtle" />
 
               {isAuthChecking ? (
-                <div className="h-14 animate-pulse rounded-2xl bg-white/10" />
+                <div className="h-14 animate-pulse rounded-2xl bg-border dark:bg-white/10" />
               ) : isAuthenticated ? (
                 <div className="space-y-1">
+                  {/* Profile header */}
+                  <div className="px-4 py-3 border-b border-subtle">
+                    <div className="flex items-center gap-3">
+                      {avatarSrc ? (
+                        <AdaptiveImage
+                          src={avatarSrc}
+                          alt="Profile"
+                          width={40}
+                          height={40}
+                          className="h-10 w-10 rounded-full object-cover"
+                          unoptimized
+                        />
+                      ) : (
+                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          <User className="h-5 w-5 text-primary" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-text dark:text-white truncate">
+                          {profile?.official_name || profile?.stage_name || 'Murika User'}
+                        </p>
+                        <p className="text-xs text-text-muted dark:text-white/60 truncate">
+                          {profile?.email || 'user@murika.rw'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
                   {accountMenuItems.map(item => {
                     const Icon = item.icon;
                     const itemHref = item.href || buildPath(item.path || '');
@@ -774,7 +917,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                         key={item.key}
                         href={itemHref}
                         onClick={closeMobileMenu}
-                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-white/72 transition hover:bg-white/[0.06] hover:text-white"
+                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-text-secondary transition hover:bg-background-elevated hover:text-text dark:text-white/72 dark:hover:bg-white/[0.06] dark:hover:text-white"
                       >
                         <Icon className="h-5 w-5" />
                         {item.label}
@@ -784,7 +927,38 @@ export default function Header({ forceShow = false }: HeaderProps) {
                         key={item.key}
                         href={itemHref}
                         onClick={closeMobileMenu}
-                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-white/72 transition hover:bg-white/[0.06] hover:text-white"
+                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-text-secondary transition hover:bg-background-elevated hover:text-text dark:text-white/72 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <Icon className="h-5 w-5" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+
+                  {/* Additional items */}
+                  {additionalMenuItems.map(item => {
+                    const Icon = item.icon;
+                    const itemHref = item.href || buildPath(item.path || '');
+
+                    return item.href ? (
+                      <a
+                        key={item.key}
+                        href={itemHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={closeMobileMenu}
+                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-text-secondary transition hover:bg-background-elevated hover:text-text dark:text-white/72 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <Icon className="h-5 w-5" />
+                        {item.label}
+                        <ExternalLink className="h-4 w-4 ml-auto text-text-muted dark:text-white/40" />
+                      </a>
+                    ) : (
+                      <Link
+                        key={item.key}
+                        href={itemHref}
+                        onClick={closeMobileMenu}
+                        className="flex items-center gap-4 rounded-2xl px-4 py-4 text-base font-bold text-text-secondary transition hover:bg-background-elevated hover:text-text dark:text-white/72 dark:hover:bg-white/[0.06] dark:hover:text-white"
                       >
                         <Icon className="h-5 w-5" />
                         {item.label}
@@ -795,16 +969,41 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <a
                     href={accountsProfileHref}
                     onClick={closeMobileMenu}
-                    className="flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left text-base font-bold text-white/72 transition hover:bg-white/[0.06] hover:text-white"
+                    className="flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left text-base font-bold text-text-secondary transition hover:bg-background-elevated hover:text-text dark:text-white/72 dark:hover:bg-white/[0.06] dark:hover:text-white"
                   >
                     <Settings className="h-5 w-5" />
                     Account
                   </a>
 
+                  <div className="my-1 border-t border-subtle" />
+
+                  {/* Theme toggle in mobile menu */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isDark = document.documentElement.classList.contains('dark');
+                      if (isDark) {
+                        document.documentElement.classList.remove('dark');
+                        localStorage.setItem('murika-theme', 'light');
+                      } else {
+                        document.documentElement.classList.add('dark');
+                        localStorage.setItem('murika-theme', 'dark');
+                      }
+                    }}
+                    className="flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left text-base font-bold text-text-secondary transition hover:bg-background-elevated hover:text-text dark:text-white/72 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  >
+                    <Sun className="h-5 w-5 text-text-muted dark:text-white/60 dark:hidden" />
+                    <Moon className="h-5 w-5 text-text-muted dark:text-white/60 hidden dark:block" />
+                    <span className="dark:hidden">Dark mode</span>
+                    <span className="hidden dark:inline">Light mode</span>
+                  </button>
+
+                  <div className="my-1 border-t border-subtle" />
+
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left text-base font-bold text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+                    className="flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left text-base font-bold text-red-600 transition hover:bg-red-500/10 hover:text-red-500 dark:text-red-300 dark:hover:text-red-200"
                   >
                     <LogOut className="h-5 w-5" />
                     Logout
@@ -815,7 +1014,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <a
                     href={accountsSigninHref}
                     onClick={closeMobileMenu}
-                    className="flex h-13 items-center justify-center rounded-full border border-white/15 px-5 py-4 text-base font-black text-white"
+                    className="flex h-13 items-center justify-center rounded-full border border-border px-5 py-4 text-base font-black text-text dark:border-white/15 dark:text-white"
                   >
                     Login
                   </a>

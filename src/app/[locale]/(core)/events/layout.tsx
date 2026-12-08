@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = "Events & Workshops in Rwanda | Creative Industry Events | Murika";
   const description =
     "Discover and attend creative events, workshops, and networking opportunities in Rwanda. Connect with the creative community through Murika.";
-  const url = `https://murika.rw/${locale}/events`;
+  const url = `https://murika.live/${locale}/events`;
 
   return {
     title,
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Murika",
       type: "website",
       images: [{ 
-        url: "https://murika.rw/images/fc385047272e93c3.png", 
+        url: "https://murika.live/images/fc385047272e93c3.png", 
         width: 1200, 
         height: 630, 
         alt: "Events & Workshops" 
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: "summary_large_image",
       title: "Events & Workshops in Rwanda | Murika",
       description: "Discover creative events and networking opportunities in Rwanda.",
-      images: ["https://murika.rw/images/fc385047272e93c3.png"],
+      images: ["https://murika.live/images/fc385047272e93c3.png"],
     },
   };
 }

@@ -122,26 +122,26 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
 
       <div className="mt-5">
         {isLoading ? (
-          <p className="flex items-center gap-2 text-sm text-zinc-400">
+          <p className="flex items-center gap-2 text-sm text-text-muted">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading event and stream status…
           </p>
         ) : error ? (
-          <div role="alert" className="rounded-3xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">
+          <div role="alert" className="rounded-[20px] border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-600 dark:text-red-300">
             Could not load this event.{" "}
             <button type="button" className="font-bold underline" onClick={() => refetch()}>
               Try again
             </button>
           </div>
         ) : (
-          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
+          <div className="dashboard-card p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="flex items-center gap-2 text-sm text-zinc-400">
+                <p className="flex items-center gap-2 text-sm text-text-muted">
                   <CalendarDays className="h-4 w-4 text-primary" />
                   {eventTime}
                 </p>
-                <p className="mt-2 flex items-center gap-2 text-sm text-zinc-400">
+                <p className="mt-2 flex items-center gap-2 text-sm text-text-muted">
                   <Radio className="h-4 w-4 text-primary" />
                   {event?.format?.replace("_", " ") || "Event"}
                 </p>
@@ -185,15 +185,15 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
               </div>
             </div>
             {!event?.isLivestream && (
-              <p className="mt-4 text-sm text-zinc-400">This event was not created as a livestream.</p>
+              <p className="mt-4 text-sm text-text-muted">This event was not created as a livestream.</p>
             )}
             {stream && (
-              <p className="mt-4 text-sm text-zinc-400">
+              <p className="mt-4 text-sm text-text-muted">
                 Copy the server-generated RTMP credentials into your encoder. Once the scheduled stream is live, open the player to view it.
               </p>
             )}
             {stream && !isStreamLive && (
-              <p className="mt-2 text-xs text-zinc-500">
+              <p className="mt-2 text-xs text-text-muted">
                 Broadcasting but status looks stale? Status syncs from Mux automatically — use "Sync status" to pull the latest.
               </p>
             )}

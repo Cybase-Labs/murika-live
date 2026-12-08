@@ -6,7 +6,7 @@ type Props = {
   params: Promise<{ locale: string }>;
 };
 
-const SITE_URL = "https://murika.rw";
+const SITE_URL = "https://murika.live";
 const SOCIAL_IMAGE = `${SITE_URL}/images/fc385047272e93c3.png`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

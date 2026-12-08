@@ -29,13 +29,13 @@ export function ApiErrorState({ error, resource, onRetry, retrying = false, comp
   const failure = getApiFailure(error, resource);
   const { Icon } = failure;
   return (
-    <div role="alert" className={`flex ${compact ? "gap-3 p-4" : "flex-col items-center gap-4 px-6 py-10 text-center sm:py-14"} rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.055] to-white/[0.02]`}>
+    <div role="alert" className={`flex ${compact ? "gap-3 p-4" : "flex-col items-center gap-4 px-6 py-10 text-center sm:py-14"} rounded-[24px] border border-border bg-background-card shadow-[0_1px_2px_rgba(16,24,40,0.03)]`}>
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden="true" /></span>
       <div className={compact ? "min-w-0 flex-1" : "max-w-lg"}>
-        <h2 className="font-semibold text-white">{failure.title}</h2>
-        <p className="mt-1 text-sm leading-6 text-zinc-400">{failure.message}</p>
+        <h2 className="font-semibold text-text">{failure.title}</h2>
+        <p className="mt-1 text-sm leading-6 text-text-secondary">{failure.message}</p>
       </div>
-      <button type="button" onClick={onRetry} disabled={retrying} className={`${compact ? "mt-3" : ""} inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-60`}>
+      <button type="button" onClick={onRetry} disabled={retrying} className={`${compact ? "mt-3" : ""} inline-flex items-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle disabled:cursor-wait disabled:opacity-60`}>
         <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} />{retrying ? "Retrying…" : "Try again"}
       </button>
     </div>

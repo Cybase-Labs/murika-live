@@ -27,7 +27,7 @@ export default function CreativeQuickActions({ credentialsEvent, onCredentials }
         {actions.map((action) => {
           const Icon = action.icon;
           return (
-            <Link key={action.label} href={`/${locale}${action.href}`} className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-white transition hover:border-primary/40 hover:bg-primary/10">
+            <Link key={action.label} href={`/${locale}${action.href}`} className="dashboard-card dashboard-card-hover flex min-h-[92px] items-center gap-3 p-4 text-text">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
                 <Icon className="h-5 w-5" />
               </span>
@@ -35,7 +35,7 @@ export default function CreativeQuickActions({ credentialsEvent, onCredentials }
             </Link>
           );
         })}
-        <button type="button" disabled={!credentialsEvent} onClick={() => credentialsEvent && onCredentials(credentialsEvent)} className="flex min-h-[92px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-left text-white transition hover:border-primary/40 hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={!credentialsEvent} onClick={() => credentialsEvent && onCredentials(credentialsEvent)} className="dashboard-card dashboard-card-hover flex min-h-[92px] items-center gap-3 p-4 text-left text-text disabled:cursor-not-allowed disabled:opacity-50">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
             <KeyRound className="h-5 w-5" />
           </span>

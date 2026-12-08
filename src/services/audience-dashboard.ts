@@ -80,7 +80,47 @@ export type FollowedCreatorRecord = {
   organiserUserId: string;
   creativeProfileId?: string | null;
   name: string;
+  username?: string | null;
+  stageName?: string | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  isVerified?: boolean;
   followedAt: string;
+};
+
+export type CreatorSuggestionRecord = {
+  userId: string;
+  profileId: string;
+  username: string;
+  name: string;
+  stageName?: string | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  isVerified?: boolean;
+  rating?: number | null;
+  isFollowing: boolean;
+};
+
+export type AudienceReminderRecord = {
+  id: string;
+  streamId: string;
+  eventId: string;
+  title: string;
+  description?: string | null;
+  coverImageUrl?: string | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  location?: string | null;
+  format?: string | null;
+  isLivestream: boolean;
+  isLive: boolean;
+  isEnded: boolean;
+  startsInMs?: number | null;
+  saveReplay: boolean;
+  notifyMeCount: number;
+  savedAt: string;
 };
 
 export type RecommendedBackendEvent = {
@@ -110,6 +150,23 @@ export async function followCreator(creatorUserId: string) {
 
 export async function unfollowCreator(creatorUserId: string) {
   const response = await apiClient.delete<{ data: { organiserUserId: string; following: false } }>(`/events/audience/creators/${creatorUserId}/follow`);
+  return response.data.data;
+}
+
+export async function getCreatorSuggestions(limit = 6): Promise<CreatorSuggestionRecord[]> {
+  const response = await apiClient.get<{ data: CreatorSuggestionRecord[] }>("/events/audience/creator-suggestions", { params: { limit } });
+  return Array.isArray(response.data.data) ? response.data.data : [];
+}
+
+export async function getAudienceReminders(): Promise<AudienceReminderRecord[]> {
+  const response = await apiClient.get<{ data: AudienceReminderRecord[] }>("/events/audience/reminders");
+  return Array.isArray(response.data.data) ? response.data.data : [];
+}
+
+export async function removeAudienceReminder(streamId: string) {
+  const response = await apiClient.delete<{ data: { streamId: string; isNotifyMeEnabled: boolean } }>(
+    `/events/audience/reminders/${streamId}`,
+  );
   return response.data.data;
 }
 

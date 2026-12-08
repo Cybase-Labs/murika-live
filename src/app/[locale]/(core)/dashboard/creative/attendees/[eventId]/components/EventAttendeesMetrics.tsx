@@ -11,19 +11,19 @@ export default function EventAttendeesMetrics({ event }: { event: EventAttendeeS
   ] as const;
 
   return (
-    <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.025] sm:grid-cols-3 xl:grid-cols-5">
+    <div className="dashboard-card-flat grid grid-cols-2 overflow-hidden sm:grid-cols-3 xl:grid-cols-5">
       {metrics.map(([label, value, Icon]) => (
         <div
           key={label}
-          className="flex min-h-[76px] items-center justify-between gap-3 border-b border-r border-white/[0.06] px-4 py-3 last:border-r-0 sm:px-5 xl:border-b-0"
+          className="flex min-h-[76px] items-center justify-between gap-3 border-b border-r border-border-subtle px-4 py-3 last:border-r-0 sm:px-5 xl:border-b-0"
         >
           <div>
-            <p className="text-xs font-medium text-zinc-400">{label}</p>
-            <p className="mt-1 text-xl font-semibold leading-none text-white">
+            <p className="text-xs font-medium text-text-muted">{label}</p>
+            <p className="mt-1 text-xl font-semibold leading-none text-text">
               {value.toLocaleString()}
             </p>
           </div>
-          <Icon className="h-[18px] w-[18px] shrink-0 text-zinc-500" />
+          <Icon className="h-[18px] w-[18px] shrink-0 text-text-muted" />
         </div>
       ))}
     </div>

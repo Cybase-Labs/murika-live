@@ -49,20 +49,20 @@ function CredentialRow({
   onCopy: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+    <div className="rounded-2xl border border-border bg-background-elevated p-4">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-500">{label}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">{label}</p>
         <button
           type="button"
           disabled={!value || loading}
           onClick={onCopy}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-bold text-white transition hover:bg-white/[0.09] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex items-center gap-2 rounded-xl border border-border bg-background-card px-3 py-2 text-xs font-bold text-text transition hover:bg-border-subtle disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Copy className="h-3.5 w-3.5" />
           Copy
         </button>
       </div>
-      <p className="break-all rounded-xl bg-black/30 px-3 py-3 font-mono text-sm text-zinc-200">
+      <p className="break-all rounded-xl border border-border-subtle bg-background-card px-3 py-3 font-mono text-sm text-text">
         {loading ? "Loading…" : value || "Not provided by the backend"}
       </p>
     </div>
@@ -174,24 +174,24 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
         role="dialog"
         aria-modal="true"
         aria-labelledby="stream-credentials-title"
-        className="relative w-full max-w-2xl rounded-[28px] border border-white/10 bg-[#12121b] p-5 shadow-2xl shadow-black/40 md:p-6"
+        className="relative w-full max-w-2xl rounded-[24px] border border-border bg-background-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] md:p-6"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
               Stream credentials
             </p>
-            <h2 id="stream-credentials-title" className="mt-2 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+            <h2 id="stream-credentials-title" className="mt-2 text-2xl font-semibold text-text">
               {event.title}
             </h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="mt-2 text-sm text-text-muted">
               Copy the server URL and backend-generated key into OBS or another RTMP encoder.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.05] text-zinc-300 transition hover:text-white"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border bg-background-elevated text-text-secondary transition hover:bg-border-subtle hover:text-text"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -203,13 +203,13 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
                 isLiveStatus
-                  ? "bg-emerald-400/15 text-emerald-300"
-                  : "bg-white/[0.06] text-zinc-300"
+                  ? "bg-emerald-400/15 text-emerald-600 dark:text-emerald-300"
+                  : "border border-border bg-background-elevated text-text-secondary"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isLiveStatus ? "animate-pulse bg-emerald-400" : "bg-zinc-500"
+                  isLiveStatus ? "animate-pulse bg-emerald-400" : "bg-text-muted"
                 }`}
               />
               {isLiveStatus ? "Live" : String(credentials.appStatus || "scheduled").replace("_", " ")}
@@ -218,7 +218,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
               type="button"
               onClick={handleSyncStatus}
               disabled={syncing || loading}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-xs font-bold text-zinc-300 transition hover:bg-white/[0.09] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background-elevated px-3 py-1 text-xs font-bold text-text-secondary transition hover:bg-border-subtle hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               {syncing ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -231,13 +231,13 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
         )}
 
         {loading && (
-          <p className="mb-4 flex items-center gap-2 text-sm text-zinc-400">
+          <p className="mb-4 flex items-center gap-2 text-sm text-text-muted">
             <Loader2 className="h-4 w-4 animate-spin" />
             Fetching credentials securely…
           </p>
         )}
         {error && (
-          <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-100">
+          <p role="alert" className="mb-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-600 dark:text-red-300">
             {error}
           </p>
         )}
@@ -257,15 +257,15 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           />
         </div>
         {credentials && (!credentials.rtmpUrl || !credentials.streamKey) && (
-          <p role="alert" className="mt-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-100">
+          <p role="alert" className="mt-4 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-600 dark:text-red-300">
             The backend has not returned a complete ingest URL and key. Check the Mux stream configuration before broadcasting.
           </p>
         )}
 
         <div className="mt-5 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-4">
           <div className="flex gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-yellow-200" />
-            <p className="text-sm leading-6 text-yellow-100">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-300" />
+            <p className="text-sm leading-6 text-yellow-700 dark:text-yellow-200">
               Keep this key private. Regenerating it invalidates the current key and disconnects an active broadcast.
             </p>
           </div>
@@ -275,7 +275,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           <button
             type="button"
             onClick={onClose}
-            className="rounded-2xl border border-white/10 px-4 py-3 text-sm font-bold text-zinc-200 transition hover:bg-white/[0.05] hover:text-white"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle"
           >
             Close
           </button>
@@ -284,7 +284,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
               type="button"
               onClick={handleRegenerate}
               disabled={regenerating || loading}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Regenerate stream key
@@ -294,7 +294,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
             <Link
               href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
               onClick={onClose}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle"
             >
               <ExternalLink className="h-4 w-4" />
               View live stream

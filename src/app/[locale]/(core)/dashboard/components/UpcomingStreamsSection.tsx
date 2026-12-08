@@ -17,23 +17,23 @@ export default function UpcomingStreamsSection({ streams }: { streams: AudienceT
       ) : (
         <div className="grid gap-4 xl:grid-cols-3">
           {streams.map((stream) => (
-            <article key={stream.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035]">
+            <article key={stream.id} className="dashboard-card dashboard-card-hover group overflow-hidden">
               <img src={stream.coverImage} alt="" className="h-40 w-full object-cover" />
               <div className="p-4">
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge label="Livestream" tone="blue" />
                   <StatusBadge label={streamStatusLabel(stream.ticketStatus)} tone={streamStatusTone(stream.ticketStatus)} />
                 </div>
-                <h3 className="mt-3 text-lg font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+                <h3 className="mt-3 text-lg font-semibold text-text">
                   {stream.eventTitle}
                 </h3>
-                <p className="mt-1 text-sm text-zinc-500">{stream.organizerName}</p>
-                <p className="mt-3 text-sm font-semibold text-zinc-300">{formatStreamDate(stream.eventDate, stream.eventTime)}</p>
+                <p className="mt-1 text-sm text-text-muted">{stream.organizerName}</p>
+                <p className="mt-3 text-sm font-semibold text-text-secondary">{formatStreamDate(stream.eventDate, stream.eventTime)}</p>
                 <div className="mt-4 flex flex-col gap-2">
-                  <Link href={`/${locale}/events/${stream.eventSlug}`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
+                  <Link href={`/${locale}/events/${stream.eventSlug}`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary/90">
                     <ExternalLink className="h-4 w-4" />Open Event Page
                   </Link>
-                  <Link href={`/${locale}/dashboard/tickets`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+                  <Link href={`/${locale}/dashboard/tickets`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-background-elevated px-4 py-3 text-sm font-semibold text-text transition hover:bg-border-subtle">
                     <Radio className="h-4 w-4" />View Stream Access
                   </Link>
                 </div>

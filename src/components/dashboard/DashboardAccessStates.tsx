@@ -23,14 +23,14 @@ function AccessStateCard({
 }) {
   return (
     <section className="grid min-h-[60vh] place-items-center">
-      <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-white/[0.045] p-8 text-center">
+      <div className="w-full max-w-2xl rounded-[24px] bg-background-card shadow-sm p-8 text-center">
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-xl bg-primary/15 text-primary">
           <Icon className="h-7 w-7" />
         </div>
-        <h1 className="mt-6 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+        <h1 className="mt-6 text-2xl font-bold text-text">
           {title}
         </h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-300">{description}</p>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-text-secondary">{description}</p>
         {children ? <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">{children}</div> : null}
       </div>
     </section>
@@ -68,7 +68,7 @@ export function CreatorAccessRequiredState() {
       <Link href={`/${locale}/signup?role=creative`} className="inline-flex items-center justify-center rounded-2xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
         Sign up as Creative
       </Link>
-      <Link href={`/${locale}/dashboard`} className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] px-5 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+      <Link href={`/${locale}/dashboard`} className="inline-flex items-center justify-center rounded-2xl border border-border bg-background-elevated px-5 py-3 text-sm font-bold text-text transition hover:bg-border-subtle">
         Back to Dashboard
       </Link>
     </AccessStateCard>
@@ -105,7 +105,7 @@ export function CreatorRejectedState() {
       <Link href={`/${locale}/signup?role=creative`} className="inline-flex items-center justify-center rounded-2xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
         Sign up as Creative
       </Link>
-      <Link href={`/${locale}/dashboard`} className="inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] px-5 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+      <Link href={`/${locale}/dashboard`} className="inline-flex items-center justify-center rounded-2xl border border-border bg-background-elevated px-5 py-3 text-sm font-bold text-text transition hover:bg-border-subtle">
         Back to Dashboard
       </Link>
     </AccessStateCard>

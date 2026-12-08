@@ -107,7 +107,7 @@ export default function EventAttendeesPageClient({ eventId }: Props) {
     }).sort((a, b) => filters.sort === "name_az" ? a.name.localeCompare(b.name) : filters.sort === "paid_first" ? Number(b.paymentStatus === "paid") - Number(a.paymentStatus === "paid") : filters.sort === "watching_first" ? Number(b.watchStatus === "watching") - Number(a.watchStatus === "watching") : new Date(b.purchasedAt).getTime() - new Date(a.purchasedAt).getTime());
   }, [activeTab, rows, filters]);
 
-  if (query.isPending) return <p className="text-sm text-zinc-400">Loading event audience…</p>;
+  if (query.isPending) return <p className="text-sm text-text-muted">Loading event audience…</p>;
   if (query.error) return <ApiErrorState error={query.error} resource="this event’s audience" onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   if (!query.data) return <EmptyState title="Audience unavailable" description="No attendee response was returned." />;
   const totalPages = Math.max(Math.ceil(filtered.length / pageSize), 1);

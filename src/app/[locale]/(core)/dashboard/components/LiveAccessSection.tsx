@@ -18,15 +18,15 @@ export default function LiveAccessSection({ streams }: { streams: AudienceTicket
       ) : (
         <div className="space-y-3">
           {activeStreams.map((stream) => (
-            <div key={stream.id} className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 md:flex-row md:items-center md:justify-between">
+            <div key={stream.id} className="dashboard-card dashboard-card-hover flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <StatusBadge label={streamStatusLabel(stream.ticketStatus)} tone={streamStatusTone(stream.ticketStatus)} />
-                <h3 className="mt-3 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+                <h3 className="mt-3 text-base font-semibold text-text">
                   {stream.eventTitle}
                 </h3>
-                <p className="mt-1 text-sm text-zinc-500">{stream.organizerName}</p>
+                <p className="mt-1 text-sm text-text-muted">{stream.organizerName}</p>
               </div>
-              <Link href={`/${locale}/events/${stream.eventSlug}`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
+              <Link href={`/${locale}/events/${stream.eventSlug}`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary/90">
                 <ExternalLink className="h-4 w-4" />Open Event Page
               </Link>
             </div>

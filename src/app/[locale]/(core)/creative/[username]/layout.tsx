@@ -33,14 +33,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     bio.slice(0, 155) ||
     `Hire ${name}, a ${role} in ${location}. View portfolio and connect on Murika.`;
 
-  const url = `https://murika.rw/${locale}/creative/${username}`;
+  const url = `https://murika.live/${locale}/creative/${username}`;
   
   // Use profile image if available, otherwise fallback to default
   const image = creative?.profile_image_url 
     ? creative.profile_image_url.startsWith('http') 
       ? creative.profile_image_url 
-      : `https://murika.rw${creative.profile_image_url}`
-    : "https://murika.rw/images/fc385047272e93c3.png";
+      : `https://murika.live${creative.profile_image_url}`
+    : "https://murika.live/images/fc385047272e93c3.png";
 
   return {
     title,

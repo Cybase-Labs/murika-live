@@ -13,21 +13,36 @@ import {
     loginWithGoogle,
 } from '@/services/auth';
 import Link from 'next/link';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Pencil, UserRound } from 'lucide-react';
 import ProfileTypeSelectionModal from '@/components/ProfileTypeSelectionModal';
 import { UserType } from '@/services/profile';
 import AuthArtworkImage from '@/components/auth/AuthArtworkImage';
 import Loading from '@/components/Loading';
 import Logo from '@/components/common/logo';
 
+const PROFILE_TYPE_LABELS: Partial<Record<UserType, string>> = {
+    [UserType.CLIENT]: 'Client User',
+    [UserType.CREATIVE_ARTIST]: 'Creative Artist',
+    [UserType.CREATIVE_HUB]: 'Creative Hub',
+    [UserType.CREATIVE_SUPPORTER]: 'Creative Supporter',
+    [UserType.CREATIVE_SUPPORTER_COMPANY]: 'Creative Supporter Company',
+    [UserType.GUEST_USER]: 'Guest User',
+};
+
+const PROFILE_TYPE_HINTS: Partial<Record<UserType, string>> = {
+    [UserType.CLIENT]: 'Discover and book creative experiences',
+    [UserType.CREATIVE_ARTIST]: 'Stream, sell access and get paid',
+    [UserType.CREATIVE_HUB]: 'Run your venue, events and team',
+    [UserType.CREATIVE_SUPPORTER]: 'Offer your services to creatives',
+    [UserType.CREATIVE_SUPPORTER_COMPANY]: 'Set up your company support profile',
+    [UserType.GUEST_USER]: 'Explore streams and follow creators',
+};
+
 export default function SignupPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const locale = useLocale();
     const t = useTranslations('auth');
-    const signupRole = searchParams.get('role')?.toLowerCase();
-    const isCreativeSignup = signupRole === 'creative';
-    const defaultProfileType = isCreativeSignup ? UserType.CREATIVE_HUB : UserType.GUEST_USER;
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -35,13 +50,12 @@ export default function SignupPage() {
 
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
-    const [selectedProfileType, setSelectedProfileType] = useState<UserType | null>(defaultProfileType);
-    const [showProfileTypeModal, setShowProfileTypeModal] = useState(false);
+    const [selectedProfileType, setSelectedProfileType] = useState<UserType | null>(null);
+    const [showProfileTypeModal, setShowProfileTypeModal] = useState(true);
     const [isRedirecting, setIsRedirecting] = useState(false);
     const [isMounted, setIsMounted] = useState(false);
 
     const isGuestUser = selectedProfileType === UserType.GUEST_USER;
-    const accountTypeLabel = isCreativeSignup ? 'Creative account' : 'Audience account';
 
     useEffect(() => {
         setIsMounted(true);
@@ -132,9 +146,10 @@ export default function SignupPage() {
 
             if (finalProfileType === UserType.GUEST_USER) {
                 const redirectUrl = getPostSignupRedirect();
+                const isWatchPage = /\/browse\/streams\/|\/player|\/watch/.test(redirectUrl);
 
                 clearPostAuthRedirects();
-                router.replace(redirectUrl);
+                router.replace(isWatchPage ? `/${locale}/dashboard` : redirectUrl);
                 return;
             }
 
@@ -156,35 +171,17 @@ export default function SignupPage() {
             const storedProfileType = sessionStorage.getItem('selectedProfileType') as UserType | null;
             const token = localStorage.getItem('authToken');
 
-            if (isCreativeSignup) {
-                if (token) {
-                    router.replace(`/${locale}/dashboard/creative`);
-                    return;
-                }
-
-                sessionStorage.setItem('selectedProfileType', UserType.CREATIVE_HUB);
-                setSelectedProfileType(UserType.CREATIVE_HUB);
-                setShowProfileTypeModal(false);
-
-                return;
-            }
-
-            if (token && storedProfileType && storedProfileType !== UserType.CREATIVE_HUB) {
+            if (token && storedProfileType) {
                 redirectAfterSignup(storedProfileType);
                 return;
             }
 
-            if (storedProfileType && storedProfileType !== UserType.CREATIVE_HUB) {
+            if (storedProfileType) {
                 setSelectedProfileType(storedProfileType);
                 setShowProfileTypeModal(false);
-                return;
             }
-
-            sessionStorage.setItem('selectedProfileType', UserType.GUEST_USER);
-            setSelectedProfileType(UserType.GUEST_USER);
-            setShowProfileTypeModal(false);
         }
-    }, [isCreativeSignup, isMounted, redirectAfterSignup]);
+    }, [isMounted, redirectAfterSignup]);
 
     const storeSignupContext = useCallback(
         (signupEmail?: string) => {
@@ -194,6 +191,7 @@ export default function SignupPage() {
 
             if (selectedProfileType) {
                 sessionStorage.setItem('selectedProfileType', selectedProfileType);
+                localStorage.setItem('selectedProfileType', selectedProfileType);
             }
 
             if (finalEmail) {
@@ -363,7 +361,7 @@ export default function SignupPage() {
         mutationFn: () => {
             const payload: {
                 email: string;
-                firstName?: string;
+                names?: string;
                 password: string;
                 role: 'USER';
             } = {
@@ -372,8 +370,8 @@ export default function SignupPage() {
                 role: 'USER',
             };
 
-            if (isGuestUser) {
-                payload.firstName = names.trim();
+            if (isGuestUser && names.trim()) {
+                payload.names = names.trim();
             }
 
             return registerUser(payload);
@@ -483,7 +481,12 @@ export default function SignupPage() {
 
             setError(message);
 
-            if (err?.response?.status === 400 && /exist/i.test(message)) {
+            const isDuplicateAccount =
+                err?.response?.status === 409 ||
+                (err?.response?.status === 400 &&
+                    /(account already exists|already registered|already in use)/i.test(message));
+
+            if (isDuplicateAccount) {
                 if (typeof window !== 'undefined') {
                     sessionStorage.setItem('signupEmail', email.trim());
                     sessionStorage.setItem('userEmail', email.trim());
@@ -530,6 +533,7 @@ export default function SignupPage() {
 
         if (typeof window !== 'undefined') {
             sessionStorage.setItem('selectedProfileType', type);
+            localStorage.setItem('selectedProfileType', type);
 
             const token = localStorage.getItem('authToken');
 
@@ -542,6 +546,26 @@ export default function SignupPage() {
         setShowProfileTypeModal(false);
         setError('');
     };
+
+    const handleChangeProfileType = () => {
+        setSelectedProfileType(null);
+
+        if (typeof window !== 'undefined') {
+            sessionStorage.removeItem('selectedProfileType');
+            localStorage.removeItem('selectedProfileType');
+        }
+
+        setError('');
+        setShowProfileTypeModal(true);
+    };
+
+    const profileTypeLabel = selectedProfileType
+        ? PROFILE_TYPE_LABELS[selectedProfileType] ?? ''
+        : '';
+
+    const profileTypeHint = selectedProfileType
+        ? PROFILE_TYPE_HINTS[selectedProfileType] ?? ''
+        : '';
 
     if (showProfileTypeModal) {
         return (
@@ -571,7 +595,7 @@ export default function SignupPage() {
                     </div>
                 </div>
 
-                <div className="w-full md:w-2/5 flex items-center justify-center px-4 py-6 sm:py-8 md:py-0 lg:px-8">
+                <div className="w-full md:w-2/5 flex items-center justify-center px-4 py-6 sm:py-8 md:py-0 lg:px-8 bg-white">
                     <div className="w-full max-w-md space-y-8 px-4">
                         <div>
                             <Link
@@ -582,46 +606,41 @@ export default function SignupPage() {
                             </Link>
 
                             <h2 className="text-3xl md:text-4xl tracking-wider font-semibold mb-2 uppercase">
-                                {isCreativeSignup ? 'Create a creative account' : t('createAccount')}
+                                {t('createAccount')}
                             </h2>
 
                             <p className="text-secondary text-xs sm:text-sm">
-                                {isCreativeSignup
-                                    ? 'Create your Murika creative account to set up livestreams, sell access, track analytics, and receive payouts.'
-                                    : 'Create an audience account to access livestreams, tickets, payments, and your Murika dashboard.'}
+                                {isGuestUser
+                                    ? 'Create your guest account to explore livestreams, follow creators, and manage your events.'
+                                    : 'Create your Murika account, then complete your profile for your chosen type.'}
                             </p>
 
-                            {selectedProfileType && (
-                                <div className="mt-4 flex items-center gap-2 p-3 bg-[#F71749]/10 rounded-lg">
-                                    <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-white flex-shrink-0">
-                                        <svg
-                                            className="w-6 h-6"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                            strokeWidth={2}
-                                        >
-                                            <path
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                                            />
-                                        </svg>
+                            <div className="mt-6">
+                                <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[0.5px] border-border bg-background-card p-3.5 shadow-[0_6px_16px_-14px_rgba(16,24,40,0.35)] transition-shadow hover:shadow-[0_10px_22px_-16px_rgba(16,24,40,0.35)]">
+                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                        <UserRound className="h-5 w-5" />
+                                    </span>
+
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-semibold text-text">
+                                            {profileTypeLabel}
+                                        </p>
+                                        <p className="truncate text-xs text-secondary">
+                                            {profileTypeHint}
+                                        </p>
                                     </div>
 
-                                    <div className="flex-1">
-                                        <p className="text-xs text-gray-600">Account type:</p>
-                                        <p className="text-gray-900">{accountTypeLabel}</p>
-                                    </div>
-
-                                    <Link
-                                        href={isCreativeSignup ? buildPath('/signup') : buildPath('/signup?role=creative')}
-                                        className="text-sm text-primary hover:text-primary/90 font-medium underline"
+                                    <button
+                                        type="button"
+                                        onClick={handleChangeProfileType}
+                                        aria-label="Change profile type"
+                                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-white! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                     >
-                                        {isCreativeSignup ? 'Use audience signup' : 'Sign up as creative'}
-                                    </Link>
+                                        <Pencil className="h-3.5 w-3.5" />
+                                        Change
+                                    </button>
                                 </div>
-                            )}
+                            </div>
                         </div>
 
                         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">

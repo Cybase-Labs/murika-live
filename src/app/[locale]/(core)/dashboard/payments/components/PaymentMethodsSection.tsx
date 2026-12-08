@@ -30,18 +30,18 @@ function PaymentMethodCard({ method }: { method: AudiencePaymentMethodRecord }) 
   const Icon = methodIcons[method.type] ?? Building2;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+    <div className="rounded-2xl border border-border bg-background-elevated p-4">
       <div className="flex items-start justify-between gap-3">
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/15 text-primary">
           <Icon className="h-5 w-5" />
         </span>
         {method.isDefault && <StatusBadge label="Default" tone="green" />}
       </div>
-      <h3 className="mt-4 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+      <h3 className="mt-4 text-base font-semibold text-text">
         {method.label}
       </h3>
-      <p className="mt-1 text-sm text-zinc-400">{method.maskedIdentifier}</p>
-      <p className="mt-3 text-xs text-zinc-500">Last used {formatPaymentDate(method.lastUsedAt)}</p>
+      <p className="mt-1 text-sm text-text-muted">{method.maskedIdentifier}</p>
+      <p className="mt-3 text-xs text-text-muted">Last used {formatPaymentDate(method.lastUsedAt)}</p>
       <ActionButton type="button" variant="secondary" className="mt-4 w-full">
         {method.isDefault ? "Manage" : "Use"}
       </ActionButton>

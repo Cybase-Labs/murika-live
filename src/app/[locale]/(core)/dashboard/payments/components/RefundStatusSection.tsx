@@ -25,20 +25,20 @@ function RefundStatusCard({ payment }: { payment: AudiencePayment }) {
   const expectedDate = payment.refund.completedAt ?? payment.refund.requestedAt;
 
   return (
-    <div className="grid gap-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid gap-4 rounded-2xl border border-border bg-background-elevated p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={refundStatusLabel(payment.refund.status)} tone={refundStatusTone(payment.refund.status)} />
           <StatusBadge label={formatPaymentCurrency(payment.amount, payment.currency)} tone="gray" />
         </div>
-        <h3 className="mt-3 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+        <h3 className="mt-3 text-base font-semibold text-text">
           {payment.eventTitle}
         </h3>
-        <p className="mt-2 text-sm text-zinc-400">
+        <p className="mt-2 text-sm text-text-muted">
           Requested {payment.refund.requestedAt ? formatPaymentDate(payment.refund.requestedAt) : "not requested"}
           {expectedDate ? ` · expected/completed ${formatPaymentDate(expectedDate)}` : ""}
         </p>
-        {payment.refund.reason && <p className="mt-1 text-sm text-zinc-500">{payment.refund.reason}</p>}
+        {payment.refund.reason && <p className="mt-1 text-sm text-text-muted">{payment.refund.reason}</p>}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
         <ActionButton type="button" variant="secondary">

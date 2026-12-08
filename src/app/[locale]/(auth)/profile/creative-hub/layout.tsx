@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = "Creative Hubs & Communities in Rwanda | Murika";
   const description =
     "Explore creative hubs, associations and collaborative spaces empowering Rwanda's creative industry.";
-  const url = `https://murika.rw/${locale}/profile/creative-hub`;
+  const url = `https://murika.live/${locale}/profile/creative-hub`;
 
   return {
     title,
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Murika",
       type: "website",
       images: [{ 
-        url: "https://murika.rw/images/fc385047272e93c3.png", 
+        url: "https://murika.live/images/fc385047272e93c3.png", 
         width: 1200, 
         height: 630, 
         alt: "Creative Hubs" 
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: "summary_large_image",
       title: "Creative Hubs in Rwanda | Murika",
       description: "Discover hubs and communities supporting Rwanda's creative scene.",
-      images: ["https://murika.rw/images/fc385047272e93c3.png"],
+      images: ["https://murika.live/images/fc385047272e93c3.png"],
     },
   };
 }

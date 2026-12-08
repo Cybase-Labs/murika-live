@@ -30,6 +30,8 @@ export function getPersonalInfoComponent(userType: UserType | string | null): Pe
       return CreativeHubPersonalInfo;
     case UserType.CLIENT:
       return ClientPersonalInfo;
+    case UserType.GUEST_USER:
+      return ClientPersonalInfo;
     case UserType.CREATIVE_SUPPORTER:
       return CreativeSupporterPersonalInfo;
     case UserType.CREATIVE_SUPPORTER_COMPANY:
@@ -56,6 +58,8 @@ export function getStepsForUserType(userType: UserType | string | null): Complet
     case UserType.CREATIVE_HUB:
       return ['personal-info', 'social-links'];
     case UserType.CLIENT:
+      return ['personal-info'];
+    case UserType.GUEST_USER:
       return ['personal-info'];
     case UserType.CREATIVE_SUPPORTER:
       return ['personal-info'];

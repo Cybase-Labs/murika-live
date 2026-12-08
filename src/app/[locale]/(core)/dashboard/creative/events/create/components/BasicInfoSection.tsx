@@ -1,4 +1,8 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
 import { AmountInput, FormSection, RadioCardGroup, SelectInput, TextArea, TextInput } from "@/components/dashboard";
+import { getAllEventTypes } from "@/services/events";
 import type { CreateEventErrors, CreateEventFormState, StreamAccessType } from "./create-event-types";
 
 type BasicInfoSectionProps = {
@@ -29,6 +33,18 @@ export default function BasicInfoSection({
   update,
   updateLivestream,
 }: BasicInfoSectionProps) {
+  const { data: eventTypes = [], isPending: typesPending } = useQuery({
+    queryKey: ["event-types"],
+    queryFn: getAllEventTypes,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+
+  const eventTypeOptions = [
+    { label: typesPending ? "Loading event types..." : "Select event type", value: "" },
+    ...eventTypes.map((type) => ({ label: type.name, value: type.id })),
+  ];
+
   return (
     <FormSection
       title="Basic Information"
@@ -47,6 +63,12 @@ export default function BasicInfoSection({
           value={form.category}
           onChange={(event) => update({ category: event.target.value })}
           options={categoryOptions}
+        />
+        <SelectInput
+          label="Event type"
+          value={form.eventTypeId}
+          onChange={(event) => update({ eventTypeId: event.target.value })}
+          options={eventTypeOptions}
         />
         <TextInput
           label="Livestream date"
@@ -78,12 +100,12 @@ export default function BasicInfoSection({
           onChange={(event) => update({ description: event.target.value })}
           placeholder="Tell attendees what to expect."
         />
-        <div className="space-y-5 rounded-[24px] border border-white/10 bg-white/[0.035] p-4 md:col-span-2">
+        <div className="space-y-5 rounded-2xl border border-border bg-background-elevated p-4 md:col-span-2">
           <div>
-            <h3 className="text-lg font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+            <h3 className="text-lg font-semibold text-text">
               Livestream Options
             </h3>
-            <p className="mt-2 text-sm leading-6 text-zinc-400">
+            <p className="mt-2 text-sm leading-6 text-text-muted">
               Configure RTMP livestreaming and decide how viewers can access the broadcast.
             </p>
           </div>

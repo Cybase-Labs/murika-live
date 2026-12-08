@@ -38,7 +38,10 @@ export function toDashboardEvent(event: Event): DashboardEvent {
     date,
     time,
     venue:
-      event.city || event.address || (event.format === "VIRTUAL" ? "Online" : "Location not set"),
+      event.location ||
+      event.city ||
+      event.address ||
+      (event.format === "VIRTUAL" ? "Online" : "Location not set"),
     totalAttendees: 0,
     physicalTicketsSold: 0,
     streamAccessSold: 0,

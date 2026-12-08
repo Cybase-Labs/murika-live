@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Plus } from "lucide-react";
-import { EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
+import { DashboardSkeleton, EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
 import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getAllMyEvents, type Event as CreativeEvent } from "@/services/events";
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
@@ -19,7 +19,7 @@ export default function CreativeEventsPageClient() {
   const locale = useLocale();
   const [activeFilter, setActiveFilter] = useState<EventFilter>("all");
   const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     // Overview caches a different response shape under its own key.
     queryKey: ["creative-event-list"],
     queryFn: getAllMyEvents,
@@ -68,10 +68,12 @@ export default function CreativeEventsPageClient() {
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {isLoading ? (
-          <p className="py-5 text-sm text-zinc-400 sm:col-span-2 xl:col-span-3">Loading your events…</p>
+          <div className="sm:col-span-2 xl:col-span-3">
+            <DashboardSkeleton variant="cards" count={3} />
+          </div>
         ) : error ? (
           <div className="sm:col-span-2 xl:col-span-3">
-            <ApiErrorState error={error} resource="your events" onRetry={() => void refetch()} retrying={isLoading} />
+            <ApiErrorState error={error} resource="your events" onRetry={() => void refetch()} retrying={isFetching} />
           </div>
         ) : filteredEvents.length > 0 ? (
           filteredEvents.map((event) => (

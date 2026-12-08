@@ -2,16 +2,41 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
+import { useLocale } from "next-intl";
+
+import { Bell, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
+
+import Logo from "@/components/common/logo";
+import ThemeToggle from "@/components/theme/ThemeToggle";
+import type { DashboardUser } from "@/lib/dashboard/auth";
 
 type DashboardTopbarProps = {
   onMenuClick: () => void;
   onLogout?: () => void;
   settingsHref: string;
+  currentUser?: DashboardUser | null;
 };
 
-export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }: DashboardTopbarProps) {
+function getInitials(name?: string) {
+  if (!name) return "ML";
+
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+export default function DashboardTopbar({
+  onMenuClick,
+  onLogout,
+  settingsHref,
+  currentUser,
+}: DashboardTopbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const locale = useLocale();
+
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -25,67 +50,118 @@ export default function DashboardTopbar({ onMenuClick, onLogout, settingsHref }:
 
     document.addEventListener("mousedown", handlePointerDown);
 
-    return () => document.removeEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
   }, [menuOpen]);
 
   return (
-    <header className="flex items-center gap-3 px-4 py-4 md:px-8 lg:px-10 lg:py-7">
+    <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-2 bg-dashboard-canvas/85 px-4 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
       <button
         type="button"
         onClick={onMenuClick}
-        className="grid h-11 w-11 place-items-center border border-white/10 bg-white/10 text-white lg:hidden"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-background-card text-text-secondary transition hover:text-text lg:hidden"
         aria-label="Open dashboard navigation"
       >
-        <Menu className="h-5 w-5" />
+        <Menu className="h-[18px] w-[18px]" />
       </button>
 
-      <div className="min-w-0 lg:hidden">
-        <p className="truncate text-lg font-bold text-white">Dashboard</p>
-      </div>
+      {/* Brand before the search */}
+      <Link
+        href={`/${locale}`}
+        className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl py-1"
+        aria-label="Murika Live home"
+      >
+        <Logo width={26} height={26} />
+        <span className="truncate text-[15px] font-semibold tracking-tight text-text">
+          Murika Live
+        </span>
+      </Link>
 
-      <label className="ml-auto hidden min-w-0 max-w-md flex-1 items-center gap-3 border border-white/10 bg-white/10 px-4 py-3 text-stone-300 lg:flex rounded-xl">
+      {/* Search */}
+      <label className="ml-auto hidden w-full max-w-[380px] items-center gap-2.5 rounded-full bg-background-card px-4 py-2 text-text-muted transition focus-within:ring-4 focus-within:ring-primary/10 sm:flex">
         <Search className="h-4 w-4 shrink-0" />
+
         <input
           type="search"
-          placeholder="Search events, tickets, attendees"
-          className="w-full bg-transparent text-sm text-white outline-none placeholder:text-stone-400"
+          placeholder="Search events, tickets, attendees..."
+          className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-text-muted"
         />
+
+        <kbd className="hidden shrink-0 rounded-md bg-background-elevated px-1.5 py-0.5 text-[10px] font-semibold text-text-muted md:block">
+          ⌘F
+        </kbd>
       </label>
 
-      <div ref={menuRef} className="relative">
+      <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
         <button
           type="button"
-          onClick={() => setMenuOpen((current) => !current)}
-          className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/10 text-stone-300 transition hover:text-white"
-          aria-label="Open account menu"
-          aria-expanded={menuOpen}
+          className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
+          aria-label="Notifications"
         >
-          <UserCircle className="h-5 w-5" />
+          <Bell className="h-[18px] w-[18px]" />
         </button>
 
-        {menuOpen ? (
-          <div className="absolute right-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#12121a] py-2 shadow-xl shadow-black/50">
-            <Link
-              href={settingsHref}
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-3 px-4 py-3 text-sm font-semibold text-stone-300 transition hover:bg-white/10"
-            >
-              <Settings className="h-4 w-4 text-stone-500" />
-              Settings
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onLogout?.();
-              }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-red-400 transition hover:bg-red-500/10"
-            >
-              <LogOut className="h-4 w-4" />
-              Logout
-            </button>
-          </div>
-        ) : null}
+        <Link
+          href={settingsHref}
+          className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
+          aria-label="Settings"
+        >
+          <Settings className="h-[18px] w-[18px]" />
+        </Link>
+
+        <ThemeToggle className="h-9 w-9 rounded-full border-transparent bg-transparent hover:border-border hover:bg-background-card" />
+
+        {/* Account Menu */}
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((current) => !current)}
+            className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-murika-orange text-[11px] font-bold text-white ring-2 ring-background-card transition hover:opacity-90"
+            aria-label="Open account menu"
+            aria-expanded={menuOpen}
+          >
+            {currentUser?.name ? (
+              getInitials(currentUser.name)
+            ) : (
+              <UserCircle className="h-[18px] w-[18px]" />
+            )}
+          </button>
+
+          {menuOpen && (
+            <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-border bg-background-card py-1.5 shadow-[0_18px_50px_-18px_rgba(16,24,40,0.35)]">
+              <div className="border-b border-border-subtle px-4 py-3">
+                <p className="truncate text-sm font-semibold text-text">
+                  {currentUser?.name || "Murika member"}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-text-muted">
+                  {currentUser?.role === "creative" ? "Creator studio" : "Audience"}
+                </p>
+              </div>
+
+              <Link
+                href={settingsHref}
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-text-secondary transition hover:bg-background-elevated hover:text-text"
+              >
+                <Settings className="h-4 w-4 text-text-muted" />
+                Settings
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onLogout?.();
+                }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-red-500 transition hover:bg-red-500/10"
+              >
+                <LogOut className="h-4 w-4" />
+                Logout
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

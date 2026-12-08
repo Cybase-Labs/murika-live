@@ -26,11 +26,11 @@ export default function PaymentHistoryList({
         }
         action={
           hasFilters ? (
-            <button type="button" onClick={onClearFilters} className="rounded-xl bg-white/[0.08] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.12]">
+            <button type="button" onClick={onClearFilters} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle">
               Clear filters
             </button>
           ) : (
-            <Link href={`/${locale}/browse`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90">
+            <Link href={`/${locale}/browse`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90">
               Explore events
             </Link>
           )

@@ -11,7 +11,7 @@ import { createEvent, type CreateEventPayload } from "@/services/events";
 import { getCurrentUserProfile } from "@/services/profile";
 import Loading from "@/components/Loading";
 import { API_BASE_URL } from "@/config/api";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage, isMissingProfileError } from "@/lib/api-error";
 import BasicInfoSection from "./BasicInfoSection";
 import EventMediaSection from "./EventMediaSection";
 import StreamCredentialsModal from "../../components/StreamCredentialsModal";
@@ -38,19 +38,6 @@ function readStoredEventDraft(): CreateEventFormState | null {
     // ignore malformed drafts
   }
   return null;
-}
-
-function isMissingProfileError(error: any): boolean {
-  const status = error?.response?.status;
-  const message = String(
-    error?.response?.data?.message ?? error?.message ?? ""
-  );
-  return (
-    status === 404 ||
-    /client profile not found|profile not found|failed to fetch client profile/i.test(
-      message
-    )
-  );
 }
 
 function extractCoverFileId(coverImage?: string) {
@@ -222,7 +209,7 @@ export default function CreateEventPageClient() {
             : nextPayload.format === "hybrid"
               ? "HYBRID"
               : "VIRTUAL",
-        typeIds: [],
+        typeIds: nextPayload.typeIds ?? [],
         location:
           nextPayload.format === "virtual"
             ? undefined
@@ -340,9 +327,9 @@ export default function CreateEventPageClient() {
           />
         </div>
 
-        <div className="sticky bottom-4 z-10 rounded-[24px] border border-white/10 bg-[#12121b]/95 p-3 shadow-2xl shadow-black/30 backdrop-blur-xl">
+        <div className="dashboard-card sticky bottom-4 z-10 p-3 backdrop-blur-xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-text-muted">
               {payload.title || "Untitled event"} · {statusLabel}
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">

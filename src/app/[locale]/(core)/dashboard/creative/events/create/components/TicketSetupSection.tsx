@@ -47,8 +47,8 @@ export default function TicketSetupSection({ form, errors, updateTicketing }: Ti
         )}
 
         {form.ticketing.isPaid && showPhysical && (
-          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
-            <h3 className="mb-4 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+          <div className="rounded-2xl border border-border bg-background-elevated p-4">
+            <h3 className="mb-4 text-base font-semibold text-text">
               Physical attendance
             </h3>
             <div className="grid gap-4 md:grid-cols-2">
@@ -99,8 +99,8 @@ export default function TicketSetupSection({ form, errors, updateTicketing }: Ti
         )}
 
         {form.ticketing.isPaid && showStream && (
-          <div className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
-            <h3 className="mb-4 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+          <div className="rounded-2xl border border-border bg-background-elevated p-4">
+            <h3 className="mb-4 text-base font-semibold text-text">
               Stream access
             </h3>
             <div className="grid gap-4 md:grid-cols-2">

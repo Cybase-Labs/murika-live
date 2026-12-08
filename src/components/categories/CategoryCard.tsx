@@ -55,7 +55,7 @@ const CategoryCard: React.FC<CategoryCardProps> = ({ category }) => {
                     />
                 ) : (
                     <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-12 h-12 flex items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-colors duration-300">
+                        <div className="w-12 h-12 flex items-center justify-center rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white! transition-colors duration-300">
                             {initials ? (
                                 <span className="text-sm font-semibold">{initials}</span>
                             ) : (

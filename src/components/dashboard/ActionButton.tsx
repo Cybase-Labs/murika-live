@@ -13,13 +13,13 @@ export default function ActionButton({
 }: ActionButtonProps) {
   const classes =
     variant === "primary"
-      ? "bg-primary text-white hover:bg-primary/90"
-      : "border border-white/10 bg-white/10 text-white hover:bg-white/20";
+      ? "bg-primary text-white shadow-[0_6px_18px_-8px_rgba(247,24,73,0.55)] hover:bg-primary/90"
+      : "border border-border bg-background-elevated text-text hover:bg-border-subtle";
 
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${classes} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${classes} ${className}`}
     >
       {children}
     </button>

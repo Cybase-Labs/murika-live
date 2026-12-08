@@ -22,7 +22,7 @@ export default function Loading({
   };
 
   const containerClasses = fullScreen 
-    ? 'flex items-center justify-center min-h-screen bg-white'
+    ? 'flex items-center justify-center min-h-screen bg-background'
     : 'flex items-center justify-center py-12';
 
   return (
@@ -42,7 +42,7 @@ export default function Loading({
           />
         </svg>
         {message && (
-          <p className="text-gray-500">{message}</p>
+          <p className="text-text-secondary">{message}</p>
         )}
       </div>
     </div>

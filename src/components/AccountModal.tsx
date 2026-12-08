@@ -445,11 +445,11 @@ const AccountModal: React.FC<AccountModalProps> = ({
         setNormalErrors({});
 
         try {
+            const fullName = `${normalForm.firstName.trim()} ${normalForm.lastName.trim()}`.trim();
             const payload = {
                 email: normalForm.email.trim(),
                 phone: normalizePhoneForApi(normalForm.phone),
-                firstName: normalForm.firstName.trim(),
-                lastName: normalForm.lastName.trim(),
+                names: fullName,
                 role: normalForm.role || 'USER',
             };
 
@@ -457,20 +457,20 @@ const AccountModal: React.FC<AccountModalProps> = ({
 
             localStorage.setItem('userEmail', payload.email);
             sessionStorage.setItem('userEmail', payload.email);
-            localStorage.setItem('signupFirstName', payload.firstName);
-            sessionStorage.setItem('signupFirstName', payload.firstName);
-            localStorage.setItem('signupLastName', payload.lastName);
-            sessionStorage.setItem('signupLastName', payload.lastName);
-            localStorage.setItem('signupName', `${payload.firstName} ${payload.lastName}`.trim());
-            sessionStorage.setItem('signupName', `${payload.firstName} ${payload.lastName}`.trim());
+            localStorage.setItem('signupFirstName', normalForm.firstName.trim());
+            sessionStorage.setItem('signupFirstName', normalForm.firstName.trim());
+            localStorage.setItem('signupLastName', normalForm.lastName.trim());
+            sessionStorage.setItem('signupLastName', normalForm.lastName.trim());
+            localStorage.setItem('signupName', fullName);
+            sessionStorage.setItem('signupName', fullName);
             localStorage.setItem('signupPhone', payload.phone);
             sessionStorage.setItem('signupPhone', payload.phone);
 
             await queryClient.invalidateQueries({ queryKey: ['authUser', userId] });
 
-            if (onProfileUpdate) onProfileUpdate(response?.data || payload);
+            if (onProfileUpdate) onProfileUpdate(response?.data || { ...payload, firstName: normalForm.firstName.trim(), lastName: normalForm.lastName.trim() });
 
-            setNormalForm(payload);
+            setNormalForm((previous) => ({ ...previous, ...payload, firstName: normalForm.firstName.trim(), lastName: normalForm.lastName.trim() } as any));
             setNormalSuccess('Account updated successfully.');
             await refetchNormalUser();
         } catch (err: any) {

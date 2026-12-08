@@ -24,9 +24,9 @@ export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
     : statusTone(ticket.ticketStatus);
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.045] shadow-xl shadow-black/15">
+    <article className="overflow-hidden rounded-[24px] bg-background-card shadow-[0_14px_34px_-30px_rgba(16,24,40,0.35)]">
       <div className="grid gap-0 lg:grid-cols-[230px_minmax(0,1fr)]">
-        <div className="relative min-h-[156px] bg-zinc-900 sm:min-h-[190px] lg:min-h-full">
+        <div className="relative min-h-[156px] bg-background-elevated sm:min-h-[190px] lg:min-h-full">
           {!coverUnavailable && ticket.coverImage ? (
             <img
               src={ticket.coverImage}
@@ -47,27 +47,27 @@ export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important] md:text-2xl">
+                <h2 className="text-xl font-semibold text-text md:text-2xl">
                   {ticket.eventTitle}
                 </h2>
                 {ticket.organizerName && (
-                  <p className="mt-1.5 flex items-center gap-2 text-sm text-zinc-400">
+                  <p className="mt-1.5 flex items-center gap-2 text-sm text-text-muted">
                     <UserRound className="h-4 w-4 shrink-0 text-primary" />
                     {ticket.organizerName}
                   </p>
                 )}
               </div>
               <div className="shrink-0 sm:text-right">
-                <p className="text-lg font-bold text-white">
+                <p className="text-lg font-semibold text-text">
                   {formatAudienceCurrency(ticket.amountPaid, ticket.currency)}
                 </p>
-                <p className={`mt-1 text-xs font-semibold ${paymentNeedsAttention ? "text-zinc-400" : "text-emerald-300"}`}>
+                <p className={`mt-1 text-xs font-semibold ${paymentNeedsAttention ? "text-text-muted" : "text-emerald-600 dark:text-emerald-400"}`}>
                   {paymentNeedsAttention ? ticket.paymentMethod : `Paid · ${ticket.paymentMethod}`}
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-4">
+            <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3 border-t border-border-subtle pt-4">
               <Info
                 icon={CalendarClock}
                 label="Event date"
@@ -76,7 +76,7 @@ export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
             </div>
           </div>
 
-          <div className="mt-4 border-t border-white/10 pt-4">
+          <div className="mt-4 border-t border-border-subtle pt-4">
             <TicketActions ticket={ticket} />
           </div>
         </div>
@@ -98,8 +98,8 @@ function Info({
     <div className="flex items-start gap-2.5">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{label}</p>
-        <p className="mt-1 text-sm font-medium text-zinc-200">{value}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">{label}</p>
+        <p className="mt-1 text-sm font-medium text-text">{value}</p>
       </div>
     </div>
   );
