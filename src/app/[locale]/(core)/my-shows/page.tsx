@@ -1,10 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { CalendarDays, Check } from 'lucide-react';
 import { useLocale } from 'next-intl';
+import { useQuery } from '@tanstack/react-query';
+import { CalendarDays, Check, Loader2 } from 'lucide-react';
+
+import { getLivestreams, getRecordedAssets } from '@/services/events';
+import { getVodThumbnail, listVodVideos } from '@/services/vod';
+import { getStreamUrl } from '@/utils/fileStreaming';
 
 type MyShowItem = {
   id: string;
@@ -12,117 +16,89 @@ type MyShowItem = {
   artist: string;
   image: string;
   date?: string;
-  access?: string;
-  badge?: string;
+  badge: string;
+  href: string;
 };
 
-const MY_SHOWS_CATALOG: Record<string, MyShowItem> = {
-  '1': {
-    id: '1',
-    title: 'Design Systems Live Critique',
-    artist: 'Murika Studio',
-    image: '/images/hero-image.png',
-    badge: 'Live on Murika',
-    access: 'All Access',
-    date: 'Apr 18',
-  },
-  '2': {
-    id: '2',
-    title: 'Creative Leadership AMA',
-    artist: 'Aline Nshimiyimana',
-    image: '/images/events-knowledgehub.jpeg',
-    badge: 'Live on Murika',
-    access: 'All Access',
-    date: 'Apr 21',
-  },
-  '3': {
-    id: '3',
-    title: 'Build Better Portfolio Stories',
-    artist: 'Kigali Makers Guild',
-    image: '/images/landing1.png',
-    badge: 'New',
-    access: 'All Access',
-    date: 'May 7',
-  },
-  '4': {
-    id: '4',
-    title: 'From Idea to Impact Workshop',
-    artist: 'Murika Academy',
-    image: '/images/landing2.png',
-    badge: 'Premiere',
-    access: 'All Access',
-    date: 'Apr 24',
-  },
-  '5': {
-    id: '5',
-    title: 'Funding Your Creative Career',
-    artist: 'Nadia U.',
-    image: '/images/art-image-1.png',
-    badge: 'Replay',
-    access: 'All Access',
-    date: 'Apr 25',
-  },
-  '6': {
-    id: '6',
-    title: 'Brand Voice Sprint Session',
-    artist: 'Creative Circle',
-    image: '/images/for_clients.jpeg',
-    badge: 'Replay',
-    access: 'All Access',
-    date: 'Apr 27',
-  },
-  '7': {
-    id: '7',
-    title: 'Motion Graphics Office Hours',
-    artist: 'Pixel Craft Team',
-    image: '/images/art-image-2.png',
-    badge: 'Live on Murika',
-    access: 'All Access',
-    date: 'Apr 29',
-  },
-  '8': {
-    id: '8',
-    title: 'Community Storytelling Night',
-    artist: 'Murika Community',
-    image: '/images/art-image-3.png',
-    badge: 'Premiere',
-    access: 'All Access',
-    date: 'Apr 30',
-  },
-  '9': {
-    id: '9',
-    title: 'Photography for Product Launches',
-    artist: 'Lens Collective',
-    image: '/images/for_creatives.jpeg',
-    badge: 'Replay',
-    access: 'All Access',
-    date: 'May 2',
-  },
-  '10': {
-    id: '10',
-    title: 'AI Tools for Creative Workflow',
-    artist: 'Future Makers Hub',
-    image: '/images/general/portfolio.jpeg',
-    badge: 'Live on Murika',
-    access: 'All Access',
-    date: 'May 4',
-  },
-};
+const FALLBACK_IMAGE = '/images/hero-image.png';
 
-function normalizeShowId(id: string) {
-  return id.startsWith('ls') ? `${Math.min(10, Number(id.slice(2)) + 1)}` : id;
+function readSavedIds() {
+  try {
+    const raw = localStorage.getItem('murikaMyShows');
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function getEventFromSource(source: any) {
+  return source?.event || source?.owner || {};
+}
+
+function getSourceImage(source: any) {
+  const event = getEventFromSource(source);
+
+  return (
+    (event.coverImageFileId ? getStreamUrl(event.coverImageFileId) : null) ||
+    event.coverImageUrl ||
+    source?.owner?.coverImageUrl ||
+    (source?.playbackId
+      ? `https://image.mux.com/${source.playbackId}/thumbnail.jpg?time=2`
+      : '') ||
+    FALLBACK_IMAGE
+  );
+}
+
+function getSourceTitle(source: any, fallback: string) {
+  const event = getEventFromSource(source);
+
+  return event.title || source?.owner?.eventTitle || source?.owner?.title || fallback;
+}
+
+function getSourceArtist(source: any) {
+  const event = getEventFromSource(source);
+  const names = event.creative_names ?? source?.owner?.creative_names;
+
+  if (Array.isArray(names)) return names.filter(Boolean).join(', ') || 'Murika creator';
+
+  return names || 'Murika creator';
+}
+
+function formatDate(value?: string) {
+  if (!value) return '';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date);
+}
+
+function buildPlayerHref(
+  locale: string,
+  routeId: string,
+  options: { source?: 'asset'; eventId?: string; title?: string; artist?: string; image?: string }
+) {
+  const params = new URLSearchParams({ autoplay: '1' });
+
+  if (options.source) params.set('source', options.source);
+  if (options.eventId) params.set('eventId', options.eventId);
+  if (options.title) params.set('title', options.title);
+  if (options.artist) params.set('artist', options.artist);
+  if (options.image) params.set('image', options.image);
+
+  return `/${locale}/browse/streams/${routeId}/player?${params.toString()}`;
 }
 
 function getBadgeClass(status: string) {
   switch (status) {
-    case 'Live on Murika':
+    case 'Live':
       return 'bg-brand-red text-white';
-    case 'Premiere':
+    case 'Upcoming':
       return 'bg-murika-yellow text-black';
-    case 'Replay':
+    case 'Video':
       return 'bg-murika-purple text-white';
-    case 'New':
-      return 'bg-white text-black';
     default:
       return 'bg-white/15 text-white';
   }
@@ -134,14 +110,7 @@ export default function MyShowsPage() {
 
   useEffect(() => {
     const syncMyShows = () => {
-      try {
-        const raw = localStorage.getItem('murikaMyShows');
-        const parsed = raw ? JSON.parse(raw) : [];
-        const ids = Array.isArray(parsed) ? parsed.map(id => normalizeShowId(String(id))) : [];
-        setSavedShowIds(Array.from(new Set(ids)));
-      } catch {
-        setSavedShowIds([]);
-      }
+      setSavedShowIds(Array.from(new Set(readSavedIds())));
     };
 
     syncMyShows();
@@ -154,10 +123,117 @@ export default function MyShowsPage() {
     };
   }, []);
 
-  const items = useMemo(
-    () => savedShowIds.map(id => MY_SHOWS_CATALOG[id]).filter(Boolean),
-    [savedShowIds]
-  );
+  const hasSaved = savedShowIds.length > 0;
+  const savedSet = useMemo(() => new Set(savedShowIds), [savedShowIds]);
+
+  const livestreamsQuery = useQuery({
+    queryKey: ['my-shows-livestreams'],
+    queryFn: () => getLivestreams({ limit: 100 }),
+    enabled: hasSaved,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const replaysQuery = useQuery({
+    queryKey: ['my-shows-replays'],
+    queryFn: () => getRecordedAssets({ limit: 100 }),
+    enabled: hasSaved,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const vodQuery = useQuery({
+    queryKey: ['my-shows-vod'],
+    queryFn: () => listVodVideos(),
+    enabled: hasSaved,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const items = useMemo<MyShowItem[]>(() => {
+    const collected = new Map<string, MyShowItem>();
+
+    const livestreams = livestreamsQuery.data?.data ?? [];
+
+    for (const stream of livestreams) {
+      const streamId = String(stream?.id || stream?.streamId || '');
+
+      if (!streamId || !savedSet.has(streamId)) continue;
+
+      const event = getEventFromSource(stream);
+      const title = getSourceTitle(stream, 'Live on Murika');
+      const artist = getSourceArtist(stream);
+      const image = getSourceImage(stream);
+      const isLive = stream?.status === 'active';
+
+      collected.set(streamId, {
+        id: streamId,
+        title,
+        artist,
+        image,
+        date: formatDate(event.startAt),
+        badge: isLive ? 'Live' : 'Upcoming',
+        href: buildPlayerHref(locale, streamId, {
+          eventId: event.id,
+          title,
+          artist,
+          image,
+        }),
+      });
+    }
+
+    const replays = replaysQuery.data?.data ?? [];
+
+    for (const asset of replays) {
+      const ids = [asset?.id, asset?.muxAssetId, asset?.mux_asset_id]
+        .filter(Boolean)
+        .map(String);
+      const matchedId = ids.find(id => savedSet.has(id));
+
+      if (!matchedId) continue;
+
+      const event = getEventFromSource(asset);
+      const title = getSourceTitle(asset, 'Recorded replay');
+      const artist = getSourceArtist(asset);
+      const image = getSourceImage(asset);
+
+      collected.set(matchedId, {
+        id: matchedId,
+        title,
+        artist,
+        image,
+        date: formatDate(event.startAt),
+        badge: 'Replay',
+        href: buildPlayerHref(locale, String(asset?.id || matchedId), {
+          source: 'asset',
+          eventId: event.id,
+          title,
+          artist,
+          image,
+        }),
+      });
+    }
+
+    for (const video of vodQuery.data ?? []) {
+      if (!savedSet.has(video.id)) continue;
+
+      collected.set(video.id, {
+        id: video.id,
+        title: video.title || 'Untitled video',
+        artist: 'Murika creator',
+        image: getVodThumbnail(video),
+        date: formatDate(video.createdAt),
+        badge: video.isPaidContent ? 'Premium' : 'Video',
+        href: `/${locale}/browse/videos/${video.id}`,
+      });
+    }
+
+    return Array.from(collected.values());
+  }, [livestreamsQuery.data, replaysQuery.data, vodQuery.data, savedSet, locale]);
+
+  const isFetching =
+    hasSaved && (livestreamsQuery.isFetching || replaysQuery.isFetching || vodQuery.isFetching);
+  const needsSignIn = Boolean(livestreamsQuery.error || replaysQuery.error);
 
   const removeFromMyShows = (id: string) => {
     setSavedShowIds(prev => {
@@ -175,6 +251,9 @@ export default function MyShowsPage() {
           <h1 className="font-heading text-4xl font-black uppercase tracking-tight md:text-6xl">
             My Shows
           </h1>
+          <p className="mt-3 max-w-xl text-sm text-white/50">
+            Everything you saved — live broadcasts, upcoming shows, replays and videos.
+          </p>
         </header>
 
         <section>
@@ -182,16 +261,16 @@ export default function MyShowsPage() {
             <h2 className="font-body text-xl font-semibold text-white md:text-2xl">
               Live & Upcoming
             </h2>
-            <button
-              type="button"
+            <Link
+              href={`/${locale}/browse`}
               className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/25"
             >
               <CalendarDays className="h-4 w-4" />
-              Schedule
-            </button>
+              Browse schedule
+            </Link>
           </div>
 
-          {items.length === 0 ? (
+          {!hasSaved ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
               <p className="text-base text-white/80">No shows saved yet.</p>
               <Link
@@ -201,75 +280,84 @@ export default function MyShowsPage() {
                 Browse Shows
               </Link>
             </div>
+          ) : isFetching && items.length === 0 ? (
+            <div className="flex items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-sm text-white/60">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              Loading your saved shows…
+            </div>
+          ) : items.length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center">
+              <p className="text-base text-white/80">
+                {needsSignIn
+                  ? 'Sign in to see your saved livestreams and replays.'
+                  : 'Your saved shows are no longer available.'}
+              </p>
+              <Link
+                href={
+                  needsSignIn
+                    ? `/${locale}/signin?redirect=${encodeURIComponent('/my-shows')}`
+                    : `/${locale}/browse`
+                }
+                className="mt-4 inline-flex rounded-lg bg-brand-red px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-red/80"
+              >
+                {needsSignIn ? 'Sign in' : 'Browse Shows'}
+              </Link>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {items.map(item => {
-                const detailSuffix = item.badge === 'Replay' ? '?source=asset' : '';
-                return (
-                  <article
-                    key={item.id}
-                    className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-[0_14px_30px_rgba(0,0,0,0.45)]"
-                  >
-                    <Link
-                      href={`/${locale}/browse/events/${item.id}${detailSuffix}`}
-                      className="block"
-                    >
-                      <div className="relative h-[420px] overflow-hidden">
-                        <Image
-                          src={item.image}
-                          alt={item.title}
-                          fill
-                          className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                          sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+              {items.map(item => (
+                <article
+                  key={item.id}
+                  className="group relative overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-[0_14px_30px_rgba(0,0,0,0.45)]"
+                >
+                  <Link href={item.href} className="block">
+                    <div className="relative h-[420px] overflow-hidden">
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                        loading="lazy"
+                        onError={event => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = FALLBACK_IMAGE;
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
-                        <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2 text-[10px] font-bold md:text-[11px]">
-                          {item.badge && (
-                            <span
-                              className={`rounded-md border border-white/20 px-2.5 py-1 uppercase tracking-wide shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm ${getBadgeClass(item.badge)}`}
-                            >
-                              {item.badge}
-                            </span>
-                          )}
-                          {item.date && (
-                            <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">
-                              {item.date}
-                            </span>
-                          )}
-                          {item.access && (
-                            <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">
-                              {item.access}
-                            </span>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={event => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            removeFromMyShows(item.id);
-                          }}
-                          aria-label="Remove from My Shows"
-                          className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/50 text-white backdrop-blur-sm transition hover:bg-white/65"
+                      <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2 text-[10px] font-bold md:text-[11px]">
+                        <span
+                          className={`rounded-md border border-white/20 px-2.5 py-1 uppercase tracking-wide shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm ${getBadgeClass(item.badge)}`}
                         >
-                          <Check className="h-5 w-5" />
-                        </button>
-
-                        <div className="absolute bottom-0 left-0 right-0 z-20 p-5 md:p-4">
-                          <h3 className="font-heading text-3xl font-black uppercase leading-none text-white md:text-4xl">
-                            {item.artist}
-                          </h3>
-                          <p className="mt-2 line-clamp-2 font-body text-2xl font-bold uppercase leading-tight text-white/95 md:text-3xl">
-                            {item.title}
-                          </p>
-                        </div>
+                          {item.badge}
+                        </span>
+                        {item.date && (
+                          <span className="rounded-md border border-white/15 bg-black/65 px-2.5 py-1 text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-sm">
+                            {item.date}
+                          </span>
+                        )}
                       </div>
-                    </Link>
-                  </article>
-                );
-              })}
+
+                      <div className="absolute bottom-0 left-0 right-0 z-20 p-5 md:p-4">
+                        <h3 className="font-heading text-3xl font-black uppercase leading-none text-white md:text-4xl">
+                          {item.artist}
+                        </h3>
+                        <p className="mt-2 line-clamp-2 font-body text-2xl font-bold uppercase leading-tight text-white/95 md:text-3xl">
+                          {item.title}
+                        </p>
+                      </div>
+                    </div>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => removeFromMyShows(item.id)}
+                    aria-label="Remove from My Shows"
+                    className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-md bg-white/50 text-white backdrop-blur-sm transition hover:bg-white/65"
+                  >
+                    <Check className="h-5 w-5" />
+                  </button>
+                </article>
+              ))}
             </div>
           )}
         </section>

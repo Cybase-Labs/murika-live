@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Grid,
   CreditCard,
+  Bookmark,
   HelpCircle,
   Moon,
   Sun,
@@ -185,6 +186,11 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const useTransparentHeader = isHomePage || isBrowseExperienceRoute || isWatchHistoryRoute;
   const shouldHideSiteChrome = isPlayerRoute;
+
+  // Theme toggle only affects pages that follow the theme (home + dashboards).
+  // Other route families pin their own palette via .shell-light/.shell-dark.
+  const routeFamily = (pathname || '').split('/').filter(Boolean)[1] || '';
+  const themeApplies = isHomePage || ['dashboard', 'm'].includes(routeFamily);
 
   const checkAuth = useCallback(async () => {
     let token = getAuthToken();
@@ -418,7 +424,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
     if (userRole === 'ADMIN') {
       return [
         {
-          path: '/admin/dashboard',
+          path: '/dashboard/creative',
           key: 'adminDashboard',
           label: 'Admin Dashboard',
           icon: LayoutGrid,
@@ -460,6 +466,13 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const additionalMenuItems = useMemo<AccountMenuItem[]>(() => {
     const items: AccountMenuItem[] = [];
+
+    items.push({
+      path: '/my-shows',
+      key: 'myShows',
+      label: 'My Shows',
+      icon: Bookmark,
+    });
 
     // Payments link for all authenticated users
     items.push({
@@ -551,7 +564,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const desktopNavLinkClass = useTransparentHeader
     ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none text-white/75 text-[12px] font-black hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors xl:text-[13px] 2xl:text-sm'
-    : 'inline-flex shrink-0 items-center whitespace-nowrap leading-none text-[12px] font-black tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849] xl:text-[13px] 2xl:text-sm';
+    : 'inline-flex shrink-0 items-center whitespace-nowrap leading-none text-[12px] font-black tracking-wide text-text-secondary transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849] xl:text-[13px] 2xl:text-sm';
 
   const activeDesktopNavLinkClass = useTransparentHeader
     ? 'text-white underline underline-offset-4 decoration-[#f71849]'
@@ -597,7 +610,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-3">
-            <ThemeToggle />
+            {themeApplies && <ThemeToggle />}
 
             <a
               href={MURIKA_MAIN_URL}
@@ -763,6 +776,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <div className="my-1 border-t border-border-subtle" />
 
                   {/* Theme toggle in dropdown */}
+                  {themeApplies && (
                   <button
                     type="button"
                     onClick={() => {
@@ -783,6 +797,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                     <span className="dark:hidden">Dark mode</span>
                     <span className="hidden dark:inline">Light mode</span>
                   </button>
+                  )}
 
                   <div className="my-1 border-t border-border-subtle" />
 
@@ -978,6 +993,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <div className="my-1 border-t border-subtle" />
 
                   {/* Theme toggle in mobile menu */}
+                  {themeApplies && (
                   <button
                     type="button"
                     onClick={() => {
@@ -997,6 +1013,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                     <span className="dark:hidden">Dark mode</span>
                     <span className="hidden dark:inline">Light mode</span>
                   </button>
+                  )}
 
                   <div className="my-1 border-t border-subtle" />
 

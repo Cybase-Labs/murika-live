@@ -2,14 +2,27 @@
 
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2, Lock } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  ChevronDown,
+  Link2,
+  ListVideo,
+  Loader2,
+  Lock,
+  Play,
+  Share2,
+  ThumbsUp,
+  Video,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import MuxPlayer from '@mux/mux-player-react';
 import LoginModal from '@/components/auth/LoginModal';
-import Header from '@/components/common/navbar';
 import { getAuthToken } from '@/services/auth';
 import {
   formatVodMoney,
@@ -18,6 +31,8 @@ import {
   getVodThumbnail,
   getVodPlayerData,
   isPaidVodVideo,
+  listVodVideos,
+  type VodVideo,
 } from '@/services/vod';
 
 type Props = {
@@ -26,6 +41,10 @@ type Props = {
     videoId: string;
   }>;
 };
+
+const WATCH_HISTORY_STORAGE_KEY = 'murikaPaidWatchedStreams';
+const LIKED_STORAGE_KEY = 'murikaLikedVideos';
+const WATCH_LATER_STORAGE_KEY = 'murikaWatchLater-vod';
 
 const PAID_STATUSES = new Set([
   'PAID',
@@ -145,6 +164,89 @@ function getMuxPlaybackTokenFromUrl(playbackUrl?: string) {
   }
 }
 
+function formatPublishedDate(value?: string) {
+  if (!value) return '';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+}
+
+function readIdList(storageKey: string) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeIdList(storageKey: string, ids: string[]) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(Array.from(new Set(ids))));
+  } catch {
+    // Local preference only.
+  }
+}
+
+type HistoryEntry = {
+  id: string;
+  videoId: string;
+  type: 'vod';
+  title: string;
+  artist: string;
+  image: string;
+  watchedAt: string;
+  progress?: number;
+  position?: number;
+};
+
+function readHistory(): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(WATCH_HISTORY_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function getStoredPosition(videoId: string) {
+  const entry = readHistory().find(item => item.id === videoId && item.type === 'vod');
+
+  if (!entry || !Number.isFinite(Number(entry.position))) return 0;
+
+  const position = Number(entry.position);
+  const progress = Number(entry.progress ?? 0);
+
+  if (position < 5 || progress >= 95) return 0;
+
+  return position;
+}
+
+function upsertHistory(entry: Omit<HistoryEntry, 'watchedAt'> & { watchedAt?: string }) {
+  try {
+    const list = readHistory();
+    const nextEntry: HistoryEntry = {
+      ...entry,
+      watchedAt: entry.watchedAt || new Date().toISOString(),
+    };
+    const next = [nextEntry, ...list.filter(item => item.id !== entry.id)].slice(0, 40);
+
+    localStorage.setItem(WATCH_HISTORY_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event('murika:paid-watched-streams-updated'));
+  } catch {
+    // History is best-effort.
+  }
+}
+
 export default function VodPlayerPage({ params }: Props) {
   const { locale, videoId } = use(params);
   const router = useRouter();
@@ -157,6 +259,17 @@ export default function VodPlayerPage({ params }: Props) {
   const [loadingPlayback, setLoadingPlayback] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
 
+  const [isLiked, setIsLiked] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [autoplayNext, setAutoplayNext] = useState(false);
+  const [startPosition, setStartPosition] = useState(0);
+
+  const playerRef = useRef<any>(null);
+  const lastSaveRef = useRef(0);
+  const autoplayNextRef = useRef(false);
+
   const payHref = `/${locale}/browse/videos/${videoId}/pay`;
 
   useEffect(() => {
@@ -165,6 +278,19 @@ export default function VodPlayerPage({ params }: Props) {
     setIsLoggedIn(Boolean(token));
     setAuthChecked(true);
   }, []);
+
+  useEffect(() => {
+    const liked = readIdList(LIKED_STORAGE_KEY);
+    const saved = readIdList(WATCH_LATER_STORAGE_KEY);
+
+    setIsLiked(liked.includes(videoId));
+    setIsSaved(saved.includes(videoId));
+    setStartPosition(getStoredPosition(videoId));
+  }, [videoId]);
+
+  useEffect(() => {
+    autoplayNextRef.current = autoplayNext;
+  }, [autoplayNext]);
 
   const playerQuery = useQuery({
     queryKey: ['vod-player', videoId],
@@ -179,6 +305,14 @@ export default function VodPlayerPage({ params }: Props) {
     queryKey: ['vod-video-open', videoId],
     queryFn: () => getOpenVodVideo(videoId),
     enabled: authChecked && !isLoggedIn,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const allVideosQuery = useQuery({
+    queryKey: ['vod-videos-for-watch-page'],
+    queryFn: () => listVodVideos(),
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
@@ -241,6 +375,129 @@ export default function VodPlayerPage({ params }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video?.id, authChecked, shouldLoginFirst, shouldGoToPay]);
 
+  const upNext = useMemo(() => {
+    const all = allVideosQuery.data ?? [];
+
+    return [...all]
+      .filter(candidate => candidate.id !== videoId)
+      .sort(
+        (left, right) =>
+          Date.parse(String(right.createdAt)) - Date.parse(String(left.createdAt))
+      )
+      .slice(0, 8);
+  }, [allVideosQuery.data, videoId]);
+
+  const poster = useMemo(() => (video ? getMuxPosterUrl(video) : ''), [video]);
+
+  useEffect(() => {
+    if (!video || !authChecked || shouldLoginFirst || shouldGoToPay) return;
+
+    upsertHistory({
+      id: videoId,
+      videoId,
+      type: 'vod',
+      title: String(video?.title || 'Video on demand'),
+      artist: 'Murika creator',
+      image: poster || '',
+      progress: startPosition > 0 ? undefined : 0,
+      position: startPosition || 0,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video?.id, authChecked, shouldLoginFirst, shouldGoToPay, poster]);
+
+  const persistPlaybackPosition = (position: number, progress: number) => {
+    upsertHistory({
+      id: videoId,
+      videoId,
+      type: 'vod',
+      title: String(video?.title || 'Video on demand'),
+      artist: 'Murika creator',
+      image: poster || '',
+      progress: Math.max(0, Math.min(100, progress)),
+      position: Math.max(0, position),
+    });
+  };
+
+  useEffect(() => {
+    const element = playerRef.current;
+    if (!element || !playbackUrl) return;
+
+    const handleTimeUpdate = () => {
+      const currentTime = Number(element.currentTime || 0);
+      const duration = Number(element.duration || 0);
+
+      if (!Number.isFinite(currentTime) || !Number.isFinite(duration) || duration <= 0) return;
+
+      const progress = (currentTime / duration) * 100;
+
+      if (Date.now() - lastSaveRef.current < 8000) return;
+
+      lastSaveRef.current = Date.now();
+      persistPlaybackPosition(currentTime, progress);
+    };
+
+    const handleEnded = () => {
+      const duration = Number(element.duration || 0);
+
+      if (Number.isFinite(duration) && duration > 0) {
+        persistPlaybackPosition(duration, 100);
+      }
+
+      if (autoplayNextRef.current && upNext[0]) {
+        router.push(`/${locale}/browse/videos/${upNext[0].id}`);
+      }
+    };
+
+    element.addEventListener('timeupdate', handleTimeUpdate);
+    element.addEventListener('ended', handleEnded);
+
+    return () => {
+      element.removeEventListener('timeupdate', handleTimeUpdate);
+      element.removeEventListener('ended', handleEnded);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playbackUrl, upNext, locale, router, videoId, poster]);
+
+  const toggleLiked = () => {
+    const liked = readIdList(LIKED_STORAGE_KEY);
+    const nextLiked = liked.includes(videoId)
+      ? liked.filter(id => id !== videoId)
+      : [...liked, videoId];
+
+    writeIdList(LIKED_STORAGE_KEY, nextLiked);
+    setIsLiked(nextLiked.includes(videoId));
+  };
+
+  const toggleSaved = () => {
+    const saved = readIdList(WATCH_LATER_STORAGE_KEY);
+    const nextSaved = saved.includes(videoId)
+      ? saved.filter(id => id !== videoId)
+      : [...saved, videoId];
+
+    writeIdList(WATCH_LATER_STORAGE_KEY, nextSaved);
+    setIsSaved(nextSaved.includes(videoId));
+  };
+
+  const shareVideo = async () => {
+    const url = typeof window === 'undefined' ? '' : window.location.href;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: String(video?.title || 'Murika video'),
+          url,
+        });
+        return;
+      }
+
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 1800);
+    } catch {
+      // Sharing is best-effort.
+    }
+  };
+
   const isInitialLoading =
     !authChecked ||
     (isLoggedIn && playerQuery.isFetching && !playerQuery.data) ||
@@ -271,11 +528,9 @@ export default function VodPlayerPage({ params }: Props) {
     const priceLabel = formatVodMoney(video?.amount, video?.currency === 'USD' ? 'USD' : 'RWF');
 
     return (
-      <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,43,99,0.14),transparent_30%),linear-gradient(180deg,#070610_0%,#090913_50%,#06050c_100%)] px-4 py-8 text-white md:px-8 lg:px-16">
-        <Header forceShow />
-
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(255,43,99,0.14),transparent_30%),linear-gradient(180deg,#070610_0%,#090913_50%,#06050c_100%)] px-4 pb-8 pt-28 text-white md:px-8 lg:px-16">
         <section className="mx-auto max-w-7xl">
-          <div className="mt-36 grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-[#0d0b16] shadow-2xl">
               <div className="relative aspect-video overflow-hidden">
                 <VodPosterPreview video={video} className="h-full w-full object-cover opacity-80" />
@@ -447,77 +702,269 @@ export default function VodPlayerPage({ params }: Props) {
   const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
   const shouldUsePlaybackId = Boolean(muxPlaybackId && !muxPlaybackToken);
 
+  const publishedLabel = formatPublishedDate(video?.createdAt);
+  const tags = Array.isArray((video as VodVideo)?.tags)
+    ? (video as VodVideo).tags.filter(Boolean)
+    : [];
+
   return (
-    <main className="fixed inset-0 h-[100dvh] w-screen overflow-hidden bg-[#111116] text-white">
-      <section className="relative h-full w-full overflow-hidden bg-[#111116]">
-        {playbackUrl && !hasPlaybackError && (
-          <MuxPlayer
-            key={`${videoId}-${muxPlaybackId || 'mux-src'}-${muxPlaybackToken ? 'signed' : 'public'}`}
-            src={playbackUrl}
-            playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
-            poster={getMuxPosterUrl(video)}
-            streamType="on-demand"
-            autoPlay
-            className="absolute inset-0 h-full w-full bg-[#111116]"
-            style={{
-              width: '100%',
-              height: '100%',
-              backgroundColor: '#111116',
-              ['--media-object-fit' as any]: 'cover',
-            }}
-            metadata={{
-              video_id: String(videoId),
-              video_title: video?.title || 'Video on demand',
-            }}
-            onError={() => setHasPlaybackError(true)}
-          />
-        )}
+    <main className="min-h-screen bg-[#05050b] pb-16 pt-24 text-white md:pt-28">
+      <div className="mx-auto w-full max-w-[1600px] px-4 md:px-8">
+        <Link
+          href={`/${locale}/browse/videos`}
+          className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-white/55 transition hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to videos
+        </Link>
 
-        {loadingPlayback && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/70">
-            <div className="flex flex-col items-center gap-4">
-              <Loader2 className="h-10 w-10 animate-spin text-[#ff2b63]" />
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0">
+            <section className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-[0_30px_80px_rgba(0,0,0,0.45)]">
+              {playbackUrl && !hasPlaybackError && (
+                <MuxPlayer
+                  ref={playerRef}
+                  key={`${videoId}-${muxPlaybackId || 'mux-src'}-${muxPlaybackToken ? 'signed' : 'public'}`}
+                  src={playbackUrl}
+                  playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
+                  poster={getMuxPosterUrl(video)}
+                  streamType="on-demand"
+                  startTime={startPosition > 0 ? startPosition : undefined}
+                  accentColor="#f71749"
+                  className="h-full w-full bg-black"
+                  metadata={{
+                    video_id: String(videoId),
+                    video_title: video?.title || 'Video on demand',
+                  }}
+                  onError={() => setHasPlaybackError(true)}
+                />
+              )}
 
-              <p className="text-sm font-black uppercase tracking-[0.2em] text-white/50">
-                Preparing playback
-              </p>
+              {loadingPlayback && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/70">
+                  <div className="flex flex-col items-center gap-4">
+                    <Loader2 className="h-10 w-10 animate-spin text-[#ff2b63]" />
+
+                    <p className="text-sm font-black uppercase tracking-[0.2em] text-white/50">
+                      Preparing playback
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {hasPlaybackError && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/90 p-6 text-center">
+                  <div className="max-w-md">
+                    <h2
+                      className="text-2xl font-black uppercase md:text-4xl"
+                      style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                    >
+                      Playback unavailable
+                    </h2>
+
+                    <p className="mt-3 text-sm font-medium leading-6 text-white/60">
+                      We could not start playback for this video. Please try again.
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={loadPlayback}
+                      className="mt-6 inline-flex rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white"
+                    >
+                      Retry playback
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <h1 className="mt-5 text-2xl font-black uppercase leading-tight md:text-3xl">
+              {video?.title || 'Video on demand'}
+            </h1>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-murika-orange text-[11px] font-black text-white">
+                  ML
+                </span>
+
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-white">Murika creator</p>
+                  <p className="text-xs text-white/50">
+                    {publishedLabel ? `Published ${publishedLabel}` : 'On Murika'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleLiked}
+                  aria-pressed={isLiked}
+                  className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+                    isLiked
+                      ? 'bg-white text-black'
+                      : 'bg-white/10 text-white hover:bg-white/15'
+                  }`}
+                >
+                  <ThumbsUp className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+                  {isLiked ? 'Liked' : 'Like'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleSaved}
+                  className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold transition ${
+                    isSaved
+                      ? 'bg-white text-black'
+                      : 'bg-white/10 text-white hover:bg-white/15'
+                  }`}
+                >
+                  {isSaved ? (
+                    <BookmarkCheck className="h-4 w-4" />
+                  ) : (
+                    <Bookmark className="h-4 w-4" />
+                  )}
+                  {isSaved ? 'Saved' : 'Save'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void shareVideo()}
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15"
+                >
+                  {shareCopied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+                  {shareCopied ? 'Copied' : 'Share'}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
 
-        {hasPlaybackError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/90 p-6 text-center">
-            <div className="max-w-md">
-              <h2
-                className="text-2xl font-black uppercase md:text-4xl"
-                style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+            <div className="mt-5 rounded-2xl bg-white/[0.06] p-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-white/60">
+                <span className="rounded-full bg-white/10 px-2.5 py-1">
+                  {video?.isPaidContent ? 'Premium video' : 'Free video'}
+                </span>
+                {publishedLabel && (
+                  <span className="rounded-full bg-white/10 px-2.5 py-1">{publishedLabel}</span>
+                )}
+                {tags.map(tag => (
+                  <span
+                    key={String(tag)}
+                    className="rounded-full bg-white/10 px-2.5 py-1 text-primary"
+                  >
+                    #{String(tag)}
+                  </span>
+                ))}
+              </div>
+
+              <p
+                className={`mt-3 whitespace-pre-line text-sm leading-7 text-white/75 ${
+                  descriptionExpanded ? '' : 'line-clamp-2'
+                }`}
               >
-                Playback unavailable
-              </h2>
-
-              <p className="mt-3 text-sm font-medium leading-6 text-white/60">
-                We could not start playback for this video. Please try again.
+                {video?.description || 'Watch this video on demand on Murika.'}
               </p>
 
               <button
                 type="button"
-                onClick={loadPlayback}
-                className="mt-6 inline-flex rounded-full bg-[#ff2b63] px-6 py-3 text-sm font-black text-white"
+                onClick={() => setDescriptionExpanded(current => !current)}
+                className="mt-2 inline-flex items-center gap-1 text-xs font-black uppercase tracking-wide text-white/60 transition hover:text-white"
               >
-                Retry playback
+                {descriptionExpanded ? 'Show less' : 'Show more'}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition ${descriptionExpanded ? 'rotate-180' : ''}`}
+                />
               </button>
             </div>
           </div>
-        )}
 
-        <Link
-          href={`/${locale}/browse/videos`}
-          className="absolute left-4 top-4 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full text-white/85 drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition hover:scale-105 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70 md:left-6 md:top-6"
-          aria-label="Back to videos"
-        >
-          <ArrowLeft className="h-9 w-9" strokeWidth={2.3} />
-        </Link>
-      </section>
+          <aside className="min-w-0">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.16em] text-white/60">
+                <ListVideo className="h-4 w-4 text-primary" />
+                Up next
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setAutoplayNext(current => !current)}
+                aria-pressed={autoplayNext}
+                className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-[11px] font-black uppercase tracking-wide transition ${
+                  autoplayNext ? 'bg-white text-black' : 'bg-white/10 text-white/70'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    autoplayNext ? 'animate-pulse bg-primary' : 'bg-white/40'
+                  }`}
+                />
+                Autoplay {autoplayNext ? 'on' : 'off'}
+              </button>
+            </div>
+
+            {allVideosQuery.isFetching && upNext.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/50">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading more videos…
+              </div>
+            ) : upNext.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/50">
+                No other videos available yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {upNext.map(candidate => {
+                  const thumb = getVodThumbnail(candidate);
+
+                  return (
+                    <Link
+                      key={candidate.id}
+                      href={`/${locale}/browse/videos/${candidate.id}`}
+                      className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/[0.05]"
+                    >
+                      <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-black">
+                        <img
+                          src={thumb}
+                          alt={candidate.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition group-hover:scale-105"
+                        />
+
+                        <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                          {candidate.isPaidContent ? 'Premium' : 'Free'}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1 py-0.5">
+                        <p className="line-clamp-2 text-sm font-bold leading-snug text-white group-hover:text-primary">
+                          {candidate.title || 'Untitled video'}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-white/50">
+                          <Video className="h-3 w-3" />
+                          Murika creator
+                        </p>
+                        {candidate.createdAt && (
+                          <p className="mt-0.5 text-xs text-white/40">
+                            {formatPublishedDate(candidate.createdAt)}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+
+            <Link
+              href={`/${locale}/browse/videos`}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10"
+            >
+              <Play className="h-4 w-4" />
+              Browse all videos
+            </Link>
+          </aside>
+        </div>
+      </div>
     </main>
   );
 }

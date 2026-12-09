@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
+import { useRouter } from "next/navigation";
 
 import { Bell, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
 
@@ -35,9 +36,32 @@ export default function DashboardTopbar({
   currentUser,
 }: DashboardTopbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const locale = useLocale();
+  const router = useRouter();
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleShortcut);
+
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  const submitSearch = () => {
+    const value = query.trim();
+    if (!value) return;
+
+    router.push(`/${locale}/browse/search?q=${encodeURIComponent(value)}`);
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -79,28 +103,38 @@ export default function DashboardTopbar({
       </Link>
 
       {/* Search */}
-      <label className="ml-auto hidden w-full max-w-[380px] items-center gap-2.5 rounded-full bg-background-card px-4 py-2 text-text-muted transition focus-within:ring-4 focus-within:ring-primary/10 sm:flex">
+      <form
+        className="ml-auto hidden w-full max-w-[380px] items-center gap-2.5 rounded-full bg-background-card px-4 py-2 text-text-muted transition focus-within:ring-4 focus-within:ring-primary/10 sm:flex"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitSearch();
+        }}
+      >
         <Search className="h-4 w-4 shrink-0" />
 
         <input
+          ref={searchRef}
           type="search"
-          placeholder="Search events, tickets, attendees..."
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search events, videos, creators..."
           className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-text-muted"
         />
 
         <kbd className="hidden shrink-0 rounded-md bg-background-elevated px-1.5 py-0.5 text-[10px] font-semibold text-text-muted md:block">
-          ⌘F
+          ⌘K
         </kbd>
-      </label>
+      </form>
 
       <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
-        <button
-          type="button"
+        <Link
+          href={`/${locale}/dashboard/reminders`}
           className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
-          aria-label="Notifications"
+          aria-label="Notifications and reminders"
         >
           <Bell className="h-[18px] w-[18px]" />
-        </button>
+        </Link>
 
         <Link
           href={settingsHref}

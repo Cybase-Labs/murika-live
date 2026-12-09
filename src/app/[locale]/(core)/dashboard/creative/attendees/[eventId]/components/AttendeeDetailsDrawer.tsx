@@ -14,7 +14,7 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
   if (!attendee) return null;
 
   return (
-    <div className="fixed inset-0 z-[90] flex justify-end bg-black/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[90] flex justify-end bg-black/50">
       <button type="button" className="absolute inset-0 cursor-default" aria-label="Close details" onClick={onClose} />
       <aside className="relative h-full w-full max-w-xl overflow-y-auto border-l border-border bg-background-card p-5 shadow-xl">
         <button

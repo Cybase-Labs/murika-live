@@ -485,10 +485,56 @@ h6 {
   color-scheme: dark;
 }
 
+/* Page-family theme locks.
+   The theme toggle (html.dark) only drives the home page and dashboards.
+   Every other route family keeps its designed palette, so text can never
+   end up light-on-white or dark-on-dark when the toggled theme differs.
+   `.shell-light` and `.shell-dark` rebind the tokens for their subtree. */
+.shell-light {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #F9FAFB;
+  --color-border-gray: #EAECF0;
+  --color-text-black: #3B424E;
+  --color-background: #F1F1F4;
+  --color-background-card: #ffffff;
+  --color-background-elevated: #F6F6F8;
+  --color-dashboard-canvas: #F2F2F4;
+  --color-dashboard-surface: #F7F7F9;
+  --color-border: #E9E9EE;
+  --color-border-subtle: #F2F2F5;
+  --color-text: #16161C;
+  --color-text-secondary: #575762;
+  --color-text-muted: #9494A1;
+  color-scheme: light;
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
+.shell-dark {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #1a1a24;
+  --color-border-gray: #2a2a35;
+  --color-text-black: #e5e7eb;
+  --color-background: #08080B;
+  --color-background-card: #14141B;
+  --color-background-elevated: #1C1C25;
+  --color-dashboard-canvas: #0A0A0F;
+  --color-dashboard-surface: #121218;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-subtle: rgba(255, 255, 255, 0.055);
+  --color-text: #F2F2F5;
+  --color-text-secondary: #A5A5B2;
+  --color-text-muted: #71717E;
+  color-scheme: dark;
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
 /* Fallback utility classes for primary/secondary colors
    These ensure `text-primary` / `bg-primary` work even if
-   Tailwind generation misses them. */
-.text-primary {
+   Tailwind generation misses them. */.text-primary {
   color: var(--color-primary) !important;
 }
 

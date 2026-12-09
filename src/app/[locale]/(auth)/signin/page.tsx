@@ -167,6 +167,9 @@ export default function PasswordLogin() {
       localStorage.removeItem('profileId');
       sessionStorage.removeItem('profileId');
       sessionStorage.removeItem('selectedProfileType');
+      localStorage.removeItem('selectedProfileType');
+      localStorage.removeItem('creativeProfileStatus');
+      localStorage.removeItem('creatorProfileStatus');
     }
 
     const safeRedirect = getSafeRedirectPath();
@@ -363,7 +366,7 @@ export default function PasswordLogin() {
         }
 
         if (finalRole === 'ADMIN') {
-          router.replace(`/${locale}/admin/dashboard`);
+          router.replace(`/${locale}/dashboard/creative`);
           return;
         }
 
@@ -475,7 +478,7 @@ export default function PasswordLogin() {
       const role = (data as any)?.data?.user?.role || (data as any)?.user?.role;
 
       if (role === 'ADMIN') {
-        router.replace(`/${locale}/admin/dashboard`);
+        router.replace(`/${locale}/dashboard/creative`);
         return;
       }
 

@@ -51,7 +51,7 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
   }, []);
 
   // The dashboard role must come from the real profile, not only client storage.
-  const { data: profileResponse, isFetched: profileFetched } = useQuery({
+  const { data: profileResponse, isFetched: profileFetched, error: profileError } = useQuery({
     queryKey: ["dashboard-current-profile"],
     queryFn: getCurrentUserProfile,
     enabled: hasToken,
@@ -73,11 +73,21 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
       if (profile.is_verified) {
         localStorage.setItem("creativeProfileStatus", "approved");
       }
+    } else if (
+      profileFetched &&
+      typeof window !== "undefined" &&
+      (profileError as { response?: { status?: number } } | null)?.response?.status === 404
+    ) {
+      // The account has no profile yet; don't let a previous account's role hints
+      // reroute this user into the creative studio.
+      localStorage.removeItem("selectedProfileType");
+      localStorage.removeItem("creativeProfileStatus");
+      localStorage.removeItem("creatorProfileStatus");
     }
 
     setUser(getCurrentUser());
     setIsResolved(true);
-  }, [hasToken, profileFetched, profileResponse]);
+  }, [hasToken, profileFetched, profileResponse, profileError]);
 
   useEffect(() => {
     const syncUser = () => {

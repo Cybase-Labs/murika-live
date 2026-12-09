@@ -749,7 +749,7 @@ export const getLivestreamPlayback = async (id: string, authToken?: string): Pro
 export const getEventVodAssets = async (id: string, authToken?: string): Promise<any[]> => {
   try {
     const token = authToken || getAuthToken()
-    const response = await axios.get(`${API_BASE_URL}/v1/events/${id}/vod/assets`, {
+    const response = await axios.get(`${API_BASE_URL}/v1/events/${id}/assets`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     return response.data?.data || response.data || []
@@ -765,7 +765,7 @@ export const getEventVodAssets = async (id: string, authToken?: string): Promise
 export const deleteEventVodAsset = async (id: string, muxAssetId: string): Promise<void> => {
   try {
     const token = getAuthToken()
-    await axios.delete(`${API_BASE_URL}/v1/events/${id}/vod/assets/${muxAssetId}`, {
+    await axios.delete(`${API_BASE_URL}/v1/events/${id}/assets/${muxAssetId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
   } catch (error) {
@@ -860,7 +860,7 @@ export const getRecordingAsset = async (id: string, authToken?: string): Promise
 export const getMyStreams = async (params?: { page?: number; limit?: number }): Promise<any> => {
   try {
     const token = getAuthToken()
-    const response = await axios.get(`${API_BASE_URL}/v1/events/streams/my`, {
+    const response = await axios.get(`${API_BASE_URL}/v1/events/streams/myStreams`, {
       params,
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -1322,7 +1322,7 @@ export async function getVideosOnDemand(params?: {
   status?: string;
 }) {
   const token = getAuthToken();
-  const response = await axios.get(`${API_BASE_URL}/v1/events/videos`, {
+  const response = await axios.get(`${API_BASE_URL}/v1/events/videos/all`, {
     params: {
       page: params?.page ?? 1,
       limit: params?.limit ?? 60,
