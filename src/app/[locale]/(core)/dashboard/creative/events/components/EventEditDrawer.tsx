@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CalendarClock,
@@ -67,10 +67,17 @@ const SECTIONS: Array<{ id: SectionId; label: string; hint: string; icon: typeof
   { id: "media", label: "Media", hint: "Cover image and replay", icon: ImageIcon },
 ];
 
+const STEPS: Array<{ label: string; icon: typeof Info; sections: SectionId[] }> = [
+  { label: "Overview", icon: Info, sections: ["overview"] },
+  { label: "Schedule & location", icon: CalendarClock, sections: ["schedule", "location"] },
+  { label: "Access & pricing", icon: CircleDollarSign, sections: ["access"] },
+  { label: "Media", icon: ImageIcon, sections: ["media"] },
+];
+
 const inputClass =
-  "w-full rounded-full border border-border bg-background-card px-4 py-2.5 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20";
+  "w-full rounded-xl border border-border bg-background-card px-4 py-2.5 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20";
 const areaClass =
-  "w-full rounded-2xl border border-border bg-background-card px-4 py-3 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 resize-y";
+  "w-full rounded-xl border border-border bg-background-card px-4 py-3 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 resize-y";
 const labelClass =
   "mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-text-secondary";
 const secondaryBtnClass =
@@ -164,17 +171,9 @@ function toForm(event: any): EventFormState {
 
 export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps) {
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<SectionId>("overview");
+  const [step, setStep] = useState(0);
   const [form, setForm] = useState<EventFormState | null>(() => (event ? emptyForm(event) : null));
   const [initial, setInitial] = useState<string>("");
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const sectionRefs = useRef<Record<SectionId, HTMLDivElement | null>>({
-    overview: null,
-    schedule: null,
-    location: null,
-    access: null,
-    media: null,
-  });
 
   const { data: eventDetail, isLoading, isError, refetch } = useQuery({
     queryKey: ["creative-event-edit", event?.id],
@@ -229,31 +228,6 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
     setForm((current) => (current ? { ...current, [key]: value } : current));
   };
 
-  const jumpTo = (id: SectionId) => {
-    setSection(id);
-    const container = scrollRef.current;
-    const target = sectionRefs.current[id];
-    if (!container || !target) return;
-    const top =
-      target.getBoundingClientRect().top -
-      container.getBoundingClientRect().top +
-      container.scrollTop -
-      12;
-    container.scrollTo({ top, behavior: "smooth" });
-  };
-
-  const handleScroll = () => {
-    const container = scrollRef.current;
-    if (!container) return;
-    const marker = container.getBoundingClientRect().top + 96;
-    let current: SectionId = "overview";
-    for (const item of SECTIONS) {
-      const el = sectionRefs.current[item.id];
-      if (el && el.getBoundingClientRect().top <= marker) current = item.id;
-    }
-    setSection((prev) => (prev === current ? prev : current));
-  };
-
   const handleClose = () => {
     if (isDirty && !window.confirm("Discard your unsaved changes?")) return;
     onClose();
@@ -262,14 +236,14 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
   const handleSave = () => {
     if (!form) return;
     if (!form.title.trim()) {
-      jumpTo("overview");
+      setStep(0);
       toast.error("Event title is required.");
       return;
     }
     const startAt = toIso(form.startAt);
     const endAt = toIso(form.endAt);
     if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
-      jumpTo("schedule");
+      setStep(1);
       toast.error("End time must be after the start time.");
       return;
     }
@@ -306,19 +280,17 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
     updateMutation.mutate(payload);
   };
 
-  const activeIndex = SECTIONS.findIndex((item) => item.id === section);
-  const goPrev = () => jumpTo(SECTIONS[Math.max(0, activeIndex - 1)].id);
-  const goNext = () => jumpTo(SECTIONS[Math.min(SECTIONS.length - 1, activeIndex + 1)].id);
+  const isLastStep = step === STEPS.length - 1;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex justify-end bg-black/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[90] flex justify-end bg-black/60">
       <button type="button" className="absolute inset-0 cursor-default" aria-label="Close drawer" onClick={handleClose} />
 
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Edit event"
-        className="drawer-panel-enter relative flex h-full w-full flex-col border-l border-border bg-background-card shadow-2xl sm:max-w-[560px] lg:max-w-[620px]"
+        className="drawer-panel-enter relative flex h-full w-full flex-col border-l border-border bg-background-card shadow-2xl sm:max-w-[720px] lg:max-w-[880px] xl:max-w-[960px]"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 px-5 pb-4 pt-5 md:px-6">
           <div className="min-w-0">
@@ -340,26 +312,38 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
           </button>
         </header>
 
-        {/* Section shortcuts: jump/scroll within the single form */}
+        {/* Wizard steps */}
         <nav
-          aria-label="Event editor sections"
+          aria-label="Event editor steps"
           className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border-subtle px-3 py-2.5 sm:px-5"
         >
-          {SECTIONS.map((item) => {
+          {STEPS.map((item, index) => {
             const Icon = item.icon;
-            const isActive = item.id === section;
+            const isActive = index === step;
+            const isDone = index < step;
             return (
               <button
-                key={item.id}
+                key={item.label}
                 type="button"
-                onClick={() => jumpTo(item.id)}
+                onClick={() => setStep(index)}
                 aria-current={isActive ? "step" : undefined}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-[12.5px] font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
                   isActive
                     ? "border-primary/35 bg-primary/10 text-primary shadow-[0_4px_12px_-8px_rgba(247,24,73,0.6)]"
                     : "border-transparent text-text-secondary hover:bg-background-elevated hover:text-text"
                 }`}
               >
+                <span
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-black ${
+                    isActive
+                      ? "bg-primary text-white"
+                      : isDone
+                        ? "bg-primary/15 text-primary"
+                        : "bg-background-elevated text-text-muted"
+                  }`}
+                >
+                  {isDone ? <Check className="h-3 w-3" /> : index + 1}
+                </span>
                 <Icon className="h-4 w-4" />
                 {item.label}
               </button>
@@ -367,11 +351,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
           })}
         </nav>
 
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="min-h-0 flex-1 overflow-y-auto bg-dashboard-surface px-4 py-5 sm:px-6"
-        >
+        <div className="min-h-0 flex-1 overflow-y-auto bg-dashboard-surface px-4 py-5 sm:px-6">
           {isLoading && !form ? (
             <div className="flex h-40 items-center justify-center text-sm text-text-muted">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading event details...
@@ -389,13 +369,9 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
               </button>
             </div>
           ) : form ? (
-            <div className="mx-auto max-w-2xl space-y-4">
-              <SectionCard
-                meta={SECTIONS[0]}
-                ref={(node) => {
-                  sectionRefs.current.overview = node;
-                }}
-              >
+            <div className="mx-auto max-w-3xl space-y-4">
+              {step === 0 && (
+              <SectionCard meta={SECTIONS[0]}>
                 <Field label="Event title">
                   <input
                     type="text"
@@ -453,13 +429,11 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                   />
                 </Field>
               </SectionCard>
+              )}
 
-              <SectionCard
-                meta={SECTIONS[1]}
-                ref={(node) => {
-                  sectionRefs.current.schedule = node;
-                }}
-              >
+              {step === 1 && (
+              <>
+              <SectionCard meta={SECTIONS[1]}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Starts">
                     <input
@@ -484,12 +458,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                 </p>
               </SectionCard>
 
-              <SectionCard
-                meta={SECTIONS[2]}
-                ref={(node) => {
-                  sectionRefs.current.location = node;
-                }}
-              >
+              <SectionCard meta={SECTIONS[2]}>
                 <Field label="Format">
                   <div className="grid gap-2 sm:grid-cols-3">
                     {(
@@ -546,13 +515,11 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                   />
                 </Field>
               </SectionCard>
+              </>
+              )}
 
-              <SectionCard
-                meta={SECTIONS[3]}
-                ref={(node) => {
-                  sectionRefs.current.access = node;
-                }}
-              >
+              {step === 2 && (
+              <SectionCard meta={SECTIONS[3]}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Ticket mode">
                     <select
@@ -628,13 +595,10 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                   />
                 </div>
               </SectionCard>
+              )}
 
-              <SectionCard
-                meta={SECTIONS[4]}
-                ref={(node) => {
-                  sectionRefs.current.media = node;
-                }}
-              >
+              {step === 3 && (
+              <SectionCard meta={SECTIONS[4]}>
                 <Field label="Cover image URL">
                   <input
                     type="url"
@@ -667,6 +631,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                   onChange={(value) => set("replayEnabled", value)}
                 />
               </SectionCard>
+              )}
             </div>
           ) : null}
         </div>
@@ -676,17 +641,24 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
             Cancel
           </button>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="mr-1 hidden text-xs font-semibold text-text-muted sm:inline">
+              Step {step + 1} of {STEPS.length}
+            </span>
             <button
               type="button"
-              onClick={goPrev}
-              disabled={activeIndex <= 0}
+              onClick={() => setStep((current) => Math.max(0, current - 1))}
+              disabled={step === 0}
               className={secondaryBtnClass}
             >
               <ChevronLeft className="h-4 w-4" />
               Back
             </button>
-            {activeIndex < SECTIONS.length - 1 ? (
-              <button type="button" onClick={goNext} className={secondaryBtnClass}>
+            {!isLastStep ? (
+              <button
+                type="button"
+                onClick={() => setStep((current) => Math.min(STEPS.length - 1, current + 1))}
+                className={secondaryBtnClass}
+              >
                 Next
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -724,17 +696,14 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
 
 function SectionCard({
   meta,
-  ref,
   children,
 }: {
   meta: { label: string; hint: string; icon: typeof Info };
-  ref: (node: HTMLDivElement | null) => void;
   children: React.ReactNode;
 }) {
   const Icon = meta.icon;
   return (
     <div
-      ref={ref}
       role="group"
       aria-label={meta.label}
       className="rounded-2xl border border-border-subtle bg-background-card p-4 shadow-[0_10px_30px_-26px_rgba(16,24,40,0.45)] sm:p-5"

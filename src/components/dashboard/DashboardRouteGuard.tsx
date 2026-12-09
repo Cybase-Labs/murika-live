@@ -7,10 +7,11 @@ import { useQuery } from "@tanstack/react-query";
 import {
   canAccessCreativeDashboard,
   getCurrentUser,
-  isAudienceHomePath,
   isCreativeDashboardPath,
   isCreativeProfileType,
   requireAuth,
+  resolveDashboardMode,
+  storeDashboardMode,
   type DashboardUser,
 } from "@/lib/dashboard/auth";
 import { getCurrentUserProfile } from "@/services/profile";
@@ -121,11 +122,10 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
       return;
     }
 
-    // Creative accounts skip the audience home, but keep shared pages (tickets, payments).
-    if (!isCreativeRoute && user?.role === "creative" && isAudienceHomePath(pathname)) {
-      router.replace(`/${locale}/dashboard/creative`);
+    if (isCreativeRoute) {
+      storeDashboardMode("creative");
     }
-  }, [isCreativeRoute, isResolved, locale, pathname, router, user]);
+  }, [isCreativeRoute, isResolved, locale, router, user]);
 
   if (!isResolved) {
     return (
@@ -143,8 +143,10 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
     return <div className="min-h-screen bg-background" />;
   }
 
+  const dashboardMode = resolveDashboardMode(user, pathname);
+
   return (
-    <DashboardShell mode={isCreativeRoute ? "creative" : "audience"} currentUser={user}>
+    <DashboardShell mode={dashboardMode} currentUser={user}>
       {children}
     </DashboardShell>
   );

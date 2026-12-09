@@ -207,3 +207,31 @@ export function isAudienceHomePath(pathname: string) {
 export function isCreativeProfileType(value?: string | null) {
   return normalizeRole(value) === "creative";
 }
+
+export type DashboardViewMode = "audience" | "creative";
+
+export const DASHBOARD_MODE_STORAGE_KEY = "murikaDashboardMode";
+
+export function getStoredDashboardMode(): DashboardViewMode | null {
+  if (typeof window === "undefined") return null;
+
+  const value = window.localStorage.getItem(DASHBOARD_MODE_STORAGE_KEY);
+
+  return value === "audience" || value === "creative" ? value : null;
+}
+
+export function storeDashboardMode(mode: DashboardViewMode) {
+  if (typeof window === "undefined") return;
+
+  window.localStorage.setItem(DASHBOARD_MODE_STORAGE_KEY, mode);
+}
+
+export function resolveDashboardMode(
+  user: DashboardUser | null,
+  pathname: string,
+): DashboardViewMode {
+  if (isCreativeDashboardPath(pathname)) return "creative";
+  if (!canAccessCreativeDashboard(user)) return "audience";
+
+  return getStoredDashboardMode() ?? "creative";
+}

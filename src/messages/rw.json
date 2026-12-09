@@ -1640,6 +1640,7 @@
     "eventsRegisterNow": "Iyandikishe ubu",
     "eventsLearnMore": "Menya byinshi kuri iki gikorwa",
     "eventsManageEvent": "Genzura ibyabaye",
+    "eventsOwnerOnly": "Gusa uwateguye igikorwa ni we ushobora kubona iyi paji.",
     "eventsViewRegistrations": "Reba abiyandikishije ({count})",
     "eventsQrCodeAlt": "QR Code",
     "eventsFullName": "Amazina yose *",

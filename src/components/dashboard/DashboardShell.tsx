@@ -85,6 +85,7 @@ export default function DashboardShell({
         <div className="flex min-w-0 flex-col lg:h-screen lg:overflow-hidden">
           <DashboardTopbar
             currentUser={currentUser}
+            mode={mode}
             settingsHref={settingsHref}
             onMenuClick={() => setSidebarOpen(true)}
             onLogout={handleLogout}

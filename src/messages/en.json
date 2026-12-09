@@ -1079,6 +1079,7 @@
     "eventsRegisterNow": "Register Now",
     "eventsLearnMore": "Learn more about this event",
     "eventsManageEvent": "Manage Event",
+    "eventsOwnerOnly": "Only the event organizer can access this page.",
     "eventsViewRegistrations": "View Registrations ({count})",
     "eventsQrCodeAlt": "QR Code",
     "eventsFullName": "Full Name *",

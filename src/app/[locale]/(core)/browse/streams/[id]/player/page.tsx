@@ -36,11 +36,10 @@ import LoginModal from '@/components/auth/LoginModal';
 import LiveStreamCaptureProtection from '@/components/media/LiveStreamCaptureProtection';
 import {
   getIremboInvoiceNumber,
-  getIremboPayCallbackPayload,
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
-import { getAuthToken } from '@/services/auth';
+import { getAuthToken, getProfileData } from '@/services/auth';
 import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
 
 const RAW_API_BASE_URL =
@@ -120,6 +119,32 @@ function getAuthUserHint() {
   } catch {
     return '';
   }
+}
+
+function getViewerIdentityIds() {
+  const ids = new Set<string>();
+  const authHint = getAuthUserHint();
+
+  if (authHint) ids.add(authHint.toLowerCase());
+
+  try {
+    const profile = getProfileData?.();
+
+    for (const candidate of [
+      profile?.user_id,
+      profile?.userId,
+      profile?.id,
+      profile?.creative_profile_id,
+      profile?.creativeProfileId,
+      profile?.profile?.user_id,
+    ]) {
+      if (typeof candidate === 'string' && candidate) ids.add(candidate.toLowerCase());
+    }
+  } catch {
+    // Ignore malformed cached profile data.
+  }
+
+  return Array.from(ids);
 }
 
 function getPlaybackLockKey(streamId: string) {
@@ -652,8 +677,6 @@ function payForLivestream(
   body: {
     phone?: string;
     provider?: StreamPaymentProvider;
-    paymentProvider?: StreamPaymentProvider;
-    payment_provider?: StreamPaymentProvider;
   } = {}
 ) {
   return apiFetch<PaymentResponse>(`/v1/events/streams/${streamId}/pay`, {
@@ -670,12 +693,6 @@ function sendStreamGift(
     message?: string;
     stars: number;
     provider?: StreamPaymentProvider;
-    paymentProvider?: StreamPaymentProvider;
-    payment_provider?: StreamPaymentProvider;
-    callbackUrl?: string;
-    callback_url?: string;
-    webhookUrl?: string;
-    webhook_url?: string;
   }
 ) {
   return apiFetch<GiftResponse>('/v1/gifts', {
@@ -687,12 +704,6 @@ function sendStreamGift(
       message: body.message || undefined,
       stars: body.stars,
       provider: body.provider,
-      paymentProvider: body.paymentProvider,
-      payment_provider: body.payment_provider,
-      callbackUrl: body.callbackUrl,
-      callback_url: body.callback_url,
-      webhookUrl: body.webhookUrl,
-      webhook_url: body.webhook_url,
     }),
   });
 }
@@ -2514,9 +2525,6 @@ function StreamGiftButton({ streamId, currency }: { streamId: string; currency: 
         message: giftMessage.trim() || undefined,
         stars: giftStars,
         provider: STREAM_PAYMENT_PROVIDER,
-        paymentProvider: STREAM_PAYMENT_PROVIDER,
-        payment_provider: STREAM_PAYMENT_PROVIDER,
-        ...(isIremboGift ? getIremboPayCallbackPayload() : {}),
       });
 
       queryClient.invalidateQueries({
@@ -3756,14 +3764,35 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     ? playbackUrl
     : signedPlaybackUrl || activePlaybackUrl || playbackUrl;
 
+  const isStreamOwner = useMemo(() => {
+    if (!isAuthenticated) return false;
+
+    const viewerIds = getViewerIdentityIds();
+
+    if (!viewerIds.length) return false;
+
+    const ownerIds = [
+      displayEvent?.organiserUserId,
+      displayEvent?.creative_profile_id,
+      displayEvent?.creativeProfileId,
+    ]
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+      .map(value => value.toLowerCase());
+
+    return ownerIds.some(ownerId => viewerIds.includes(ownerId));
+  }, [displayEvent, isAuthenticated]);
+
   const userHasPaid = isReplayAssetRoute
     ? accessGranted || Boolean(paidWatchData) || watchPaymentHasAccess
-    : accessGranted || watchPaymentHasAccess || (!watchPaymentPending && Boolean(playbackUrl));
+    : accessGranted ||
+      watchPaymentHasAccess ||
+      isStreamOwner ||
+      (!watchPaymentPending && Boolean(playbackUrl));
 
   const eventNeedsPayment =
     !isReplayAssetRoute && (watchPaymentRequired || requiresStreamPayment(displayEvent || null));
   const shouldShowPaymentGate =
-    watchPaymentRequired || watchPaymentPending || (eventNeedsPayment && !userHasPaid);
+    !isStreamOwner && (watchPaymentRequired || watchPaymentPending || (eventNeedsPayment && !userHasPaid));
 
   const resolvedViewerCount =
     viewerCount ??
@@ -3775,7 +3804,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     clearSignedPlaybackRefreshTimer();
     setSignedPlaybackUrl('');
 
-    if (isReplayAssetRoute || !isAuthenticated || !userHasPaid || !playbackUrl || !isLive) {
+    if (
+      isReplayAssetRoute ||
+      !isAuthenticated ||
+      !userHasPaid ||
+      !isLive ||
+      (!playbackUrl && !isStreamOwner)
+    ) {
       return;
     }
 
@@ -3804,6 +3839,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     isAuthenticated,
     isLive,
     isReplayAssetRoute,
+    isStreamOwner,
     playbackUrl,
     userHasPaid,
   ]);
@@ -4303,9 +4339,6 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
         const paymentBody = {
           provider: STREAM_PAYMENT_PROVIDER,
-          paymentProvider: STREAM_PAYMENT_PROVIDER,
-          payment_provider: STREAM_PAYMENT_PROVIDER,
-          ...(STREAM_PAYMENT_PROVIDER === 'irembo' ? getIremboPayCallbackPayload() : {}),
           ...(paymentPhone ? { phone: paymentPhone } : {}),
         };
 
@@ -4482,7 +4515,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (watchQuery.isError && !paidWatchData) {
+  if (watchQuery.isError && !paidWatchData && !isStreamOwner) {
     return (
       <StreamUnavailableHero
         event={displayEvent}
@@ -4509,7 +4542,11 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (!isReplayAssetRoute && (!isLive || !playbackUrl)) {
+  if (!isReplayAssetRoute && isStreamOwner && isLive && !playerPlaybackUrl) {
+    return <PlaybackStatusScreen event={displayEvent} viewerCount={resolvedViewerCount} />;
+  }
+
+  if (!isReplayAssetRoute && (!isLive || !playerPlaybackUrl)) {
     const liveAtLabel = formatDate(displayEvent?.startAt);
     const waitingForObs =
       hasEventStarted &&

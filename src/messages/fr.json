@@ -1960,6 +1960,7 @@
     "eventsRegisterNow": "S'inscrire maintenant",
     "eventsLearnMore": "En savoir plus sur cet événement",
     "eventsManageEvent": "Gérer l'événement",
+    "eventsOwnerOnly": "Seul l'organisateur de l'événement peut accéder à cette page.",
     "eventsViewRegistrations": "Voir les inscriptions ({count})",
     "eventsQrCodeAlt": "QR Code",
     "eventsFullName": "Nom complet *",
