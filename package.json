@@ -53,5 +53,10 @@
     "prettier": "^3.8.1",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "dompurify": "^3.5.1",
+    "ws": "^8.23.1"
   }
 }
