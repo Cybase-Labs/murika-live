@@ -7,7 +7,6 @@ import toast from 'react-hot-toast';
 import Header from '@/components/common/navbar';
 import {
   getIremboInvoiceNumber,
-  getIremboPayCallbackPayload,
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
@@ -212,9 +211,6 @@ export default function PaymentGate({
 
       const payment = await payForStream(streamId, {
         provider: STREAM_PAYMENT_PROVIDER,
-        paymentProvider: STREAM_PAYMENT_PROVIDER,
-        payment_provider: STREAM_PAYMENT_PROVIDER,
-        ...(isIrembo ? getIremboPayCallbackPayload() : {}),
         ...(paymentPhone ? { phone: paymentPhone } : {}),
       });
       const createdPaymentId = getPaymentId(payment);

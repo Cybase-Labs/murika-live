@@ -6,7 +6,6 @@ import { Gift, Heart, Loader2, MessageCircle, Phone, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   getIremboInvoiceNumber,
-  getIremboPayCallbackPayload,
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
@@ -184,9 +183,6 @@ export default function StreamGiftButton({
         phoneNumber: normalizedPhone,
         message: giftMessage.trim() || undefined,
         provider: STREAM_PAYMENT_PROVIDER,
-        paymentProvider: STREAM_PAYMENT_PROVIDER,
-        payment_provider: STREAM_PAYMENT_PROVIDER,
-        ...(isIremboGift ? getIremboPayCallbackPayload() : {}),
       });
 
       queryClient.invalidateQueries({

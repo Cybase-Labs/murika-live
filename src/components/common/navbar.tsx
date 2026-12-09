@@ -673,7 +673,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
               )}
 
               {showDropdown && isAuthenticated && (
-                <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl border border bg-background-card py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
+                <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl bg-background-card py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
                   {/* Profile header */}
                   <div className="px-4 py-3 border-b border-border-subtle">
                     <div className="flex items-center gap-3">

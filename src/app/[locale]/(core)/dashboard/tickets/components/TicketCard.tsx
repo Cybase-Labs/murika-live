@@ -25,8 +25,8 @@ export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
 
   return (
     <article className="overflow-hidden rounded-[24px] bg-background-card shadow-[0_14px_34px_-30px_rgba(16,24,40,0.35)]">
-      <div className="grid gap-0 lg:grid-cols-[230px_minmax(0,1fr)]">
-        <div className="relative min-h-[156px] bg-background-elevated sm:min-h-[190px] lg:min-h-full">
+      <div className="grid gap-0 sm:grid-cols-[190px_minmax(0,1fr)]">
+        <div className="relative min-h-[156px] bg-background-elevated sm:min-h-full">
           {!coverUnavailable && ticket.coverImage ? (
             <img
               src={ticket.coverImage}
@@ -47,7 +47,7 @@ export default function TicketCard({ ticket }: { ticket: AudienceTicket }) {
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-xl font-semibold text-text md:text-2xl">
+                <h2 className="text-lg font-semibold text-text md:text-xl">
                   {ticket.eventTitle}
                 </h2>
                 {ticket.organizerName && (

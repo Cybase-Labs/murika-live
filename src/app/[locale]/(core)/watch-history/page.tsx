@@ -185,7 +185,7 @@ export default function WatchHistoryPage() {
 
   return (
     <main className="min-h-screen bg-[#05050b] text-white">
-      <section className="relative min-h-[52vh] overflow-hidden px-[var(--page-gutter)] pb-12 pt-36">
+      <section className="relative min-h-[52vh] overflow-hidden px-4 pb-12 pt-32 md:px-8 md:pt-36 lg:px-16">
         {heroPoster ? (
           <img
             src={heroPoster}
@@ -238,7 +238,8 @@ export default function WatchHistoryPage() {
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto max-w-7xl px-[var(--page-gutter)] pb-20">
+      <section className="relative z-10 px-4 pb-20 md:px-8 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
@@ -371,6 +372,7 @@ export default function WatchHistoryPage() {
             })}
           </div>
         )}
+        </div>
       </section>
     </main>
   );

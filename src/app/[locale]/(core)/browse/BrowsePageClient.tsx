@@ -3228,11 +3228,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
     staleTime: 300000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,
-    refetchInterval: false,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3780,10 +3779,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const hasLiveStreams = mappedLivestreamsWithViewerCounts.length > 0;
   const hasUpcomingStreams = mappedUpcomingWithViewerCounts.length > 0;
   const hasVodHeroItems = mappedVodHeroItems.length > 0;
-  const carouselItems = hasVodHeroItems
-    ? mappedVodHeroItems
-    : hasLiveStreams
-      ? mappedLivestreamsWithViewerCounts
+  const carouselItems = hasLiveStreams
+    ? mappedLivestreamsWithViewerCounts
+    : hasVodHeroItems
+      ? mappedVodHeroItems
       : hasUpcomingStreams
         ? mappedUpcomingWithViewerCounts
         : [];

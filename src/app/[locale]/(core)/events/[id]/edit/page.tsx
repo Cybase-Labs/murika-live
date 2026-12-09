@@ -31,6 +31,7 @@ import {
 } from "@/services/events";
 import { uploadFile } from "@/services/resource-categories";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { isViewerEventOwner } from "@/lib/eventOwnership";
 
 type TicketOptionForm = {
   id?: string;
@@ -386,6 +387,17 @@ function EditEventPage() {
     return list.filter((type: any) => formData.typeIds.includes(type.id));
   }, [eventTypes, formData.typeIds]);
 
+  const isOwner = useMemo(
+    () => (event ? isViewerEventOwner(event as any) : false),
+    [event],
+  );
+
+  useEffect(() => {
+    if (!event || isOwner) return;
+    toast.error("Only the event organizer can edit this event.");
+    router.replace(`/${locale}/events/${eventId}`);
+  }, [event, isOwner, eventId, locale, router]);
+
   useEffect(() => {
     if (!event) return;
     const hydrationKey = String(event.id || eventId);
@@ -706,6 +718,21 @@ function EditEventPage() {
             >
               Go back
             </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (!isOwner) {
+    return (
+      <main className="min-h-screen bg-[#F9FAFB] px-4 py-10 text-[#3B424E]">
+        <section className="mx-auto flex min-h-[70vh] max-w-3xl items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 className="h-10 w-10 animate-spin text-[#f71849]" />
+            <p className="text-sm font-black uppercase tracking-[0.22em] text-[#606060]">
+              Redirecting to event
+            </p>
           </div>
         </section>
       </main>

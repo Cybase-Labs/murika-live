@@ -6,12 +6,6 @@ export function payForStream(
     payload: {
         phone?: string;
         provider?: "irembo" | "mobile_money";
-        paymentProvider?: "irembo" | "mobile_money";
-        payment_provider?: "irembo" | "mobile_money";
-        callbackUrl?: string;
-        callback_url?: string;
-        webhookUrl?: string;
-        webhook_url?: string;
     } = {},
 ) {
     return apiFetch<PaymentResponse>(`/api/v1/events/streams/${streamId}/pay`, {

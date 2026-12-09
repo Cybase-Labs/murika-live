@@ -964,10 +964,14 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     },
     getNextPageParam: (lastPage, allPages) =>
       resolveNextPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken || !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
+    enabled:
+      sectionKey === 'live' ||
+      hasAuthToken ||
+      !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: retryBrowseQuery,
+    refetchInterval: sectionKey === 'live' ? 30_000 : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
