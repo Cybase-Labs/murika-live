@@ -16,6 +16,7 @@ const DEFAULT_IMAGES = [
 
 type WatchHistoryItem = {
   id: string;
+  type?: 'vod';
   streamId?: string;
   eventId?: string;
   title: string;
@@ -76,13 +77,17 @@ function formatLastWatched(value?: string) {
 }
 
 function normalizeHistoryItem(entry: any): WatchHistoryItem | null {
-  const streamId = entry?.streamRouteId || entry?.streamId || entry?.stream_id || entry?.id;
+  const isVod = entry?.type === 'vod';
+  const streamId = isVod
+    ? entry?.videoId || entry?.video_id || entry?.id
+    : entry?.streamRouteId || entry?.streamId || entry?.stream_id || entry?.id;
   const title = entry?.title || entry?.event?.title;
 
   if (!streamId || !title) return null;
 
   return {
     id: String(entry?.id || streamId),
+    type: isVod ? 'vod' : undefined,
     streamId: String(streamId),
     eventId: entry?.eventId || entry?.event_id || entry?.event?.id,
     title: String(title),
@@ -109,6 +114,10 @@ function normalizeHistoryItem(entry: any): WatchHistoryItem | null {
 }
 
 function getPlayerHref(locale: string, item: WatchHistoryItem) {
+  if (item.type === 'vod') {
+    return `/${locale}/browse/videos/${item.streamId}`;
+  }
+
   const params = new URLSearchParams({ autoplay: '1' });
 
   if (item.eventId) params.set('eventId', item.eventId);
@@ -297,11 +306,13 @@ export default function WatchHistoryPage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
                     <span className="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.15em] text-white backdrop-blur">
-                      {progress === null
-                        ? item.recordingId
-                          ? 'Replay available'
-                          : 'Watched'
-                        : `${Math.round(progress)}% watched`}
+                      {progress !== null && progress > 0
+                        ? `${Math.round(progress)}% watched`
+                        : item.type === 'vod'
+                          ? 'Video'
+                          : item.recordingId
+                            ? 'Replay available'
+                            : 'Watched'}
                     </span>
                     <div className="absolute inset-x-4 bottom-4">
                       <p className="line-clamp-2 text-lg font-black leading-tight text-white drop-shadow-lg">

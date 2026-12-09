@@ -15,9 +15,9 @@ type EventControlCenterProps = {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl bg-white/[0.035] p-4">
-      <span className="min-w-0 text-sm text-zinc-500">{label}</span>
-      <span className="shrink-0 text-right text-sm font-bold text-white">{children}</span>
+    <div className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-border bg-background-elevated p-4">
+      <span className="min-w-0 text-sm text-text-muted">{label}</span>
+      <span className="shrink-0 text-right text-sm font-semibold text-text">{children}</span>
     </div>
   );
 }
@@ -37,7 +37,7 @@ export default function EventControlCenter({ event, onCredentials }: EventContro
         <div className="grid gap-3 sm:grid-cols-2">
           <ActionButton type="button" variant="secondary"><Pencil className="h-4 w-4" />Edit livestream details</ActionButton>
           <ActionButton type="button" variant="secondary" onClick={onCredentials}><KeyRound className="h-4 w-4" />Open credentials</ActionButton>
-          <Link href={`/${locale}${event.publicUrl}`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09] sm:col-span-2">
+          <Link href={`/${locale}${event.publicUrl}`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle sm:col-span-2">
             <Eye className="h-4 w-4" />View public page
           </Link>
         </div>

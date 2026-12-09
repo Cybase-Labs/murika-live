@@ -51,7 +51,7 @@ export async function getRecordedLivestreamAssets({
 
 export async function getStreamGoLiveConfig(streamId: string) {
     const response = await apiFetch(
-        `/api/v1/events/streams/${streamId}/go-live-config`,
+        `/api/v1/events/streams/${streamId}/go-live`,
     );
     return unwrapData<any>(response);
 }

@@ -10,6 +10,7 @@ export type CreateEventFormState = {
   shortDescription: string;
   description: string;
   category: string;
+  eventTypeId: string;
   coverImage: string[];
   galleryImages: string[];
   date: string;
@@ -67,6 +68,7 @@ export const defaultCreateEventState: CreateEventFormState = {
   shortDescription: "",
   description: "",
   category: "",
+  eventTypeId: "",
   coverImage: [],
   galleryImages: [],
   date: "",
@@ -125,6 +127,7 @@ export function createEventPayload(form: CreateEventFormState) {
     shortDescription: form.shortDescription,
     description: form.description,
     category: form.category,
+    typeIds: form.eventTypeId ? [form.eventTypeId] : [],
     coverImage: form.coverImage[0] ?? "",
     galleryImages: form.galleryImages,
     date: form.date,

@@ -22,20 +22,18 @@ export default function FormSection({
   const contentVisible = !collapsible || !collapsed;
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.045] p-5 md:p-6">
+    <section className="rounded-[24px] border border-border bg-background-card p-5 md:p-6">
       <div className={contentVisible ? "mb-6" : ""}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
-              {title}
-            </h2>
-            {description && <p className="mt-2 text-sm leading-6 text-zinc-300">{description}</p>}
+            <h2 className="text-xl font-bold text-text">{title}</h2>
+            {description && <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>}
           </div>
           {collapsible && (
             <button
               type="button"
               onClick={() => setCollapsed((current) => !current)}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-300 transition hover:bg-white/[0.08] hover:text-white"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-subtle bg-border-subtle text-text-secondary transition hover:bg-background-elevated hover:text-text"
               aria-label={collapsed ? `Expand ${title}` : `Collapse ${title}`}
             >
               <ChevronDown className={`h-5 w-5 transition ${collapsed ? "" : "rotate-180"}`} />

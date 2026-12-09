@@ -14,21 +14,21 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
   if (!attendee) return null;
 
   return (
-    <div className="fixed inset-0 z-[90] flex justify-end bg-black/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[90] flex justify-end bg-black/50">
       <button type="button" className="absolute inset-0 cursor-default" aria-label="Close details" onClick={onClose} />
-      <aside className="relative h-full w-full max-w-xl overflow-y-auto border-l border-white/10 bg-[#12121b] p-5 shadow-2xl shadow-black/40">
+      <aside className="relative h-full w-full max-w-xl overflow-y-auto border-l border-border bg-background-card p-5 shadow-xl">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-white"
+          className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-xl border border-border bg-background-elevated text-text transition hover:bg-border-subtle"
           aria-label="Close"
         >
           <X className="h-5 w-5" />
         </button>
         <div className="pr-12">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Viewer profile</p>
-          <h2 className="mt-2 text-2xl font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">{attendee.name}</h2>
-          <p className="mt-2 text-sm text-zinc-400">{attendee.email} · {attendee.phone}</p>
+          <h2 className="mt-2 text-2xl font-semibold text-text">{attendee.name}</h2>
+          <p className="mt-2 text-sm text-text-muted">{attendee.email} · {attendee.phone}</p>
         </div>
 
         <div className="mt-6 space-y-5">
@@ -53,8 +53,8 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
 
 function Info({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
-      <h3 className="text-sm font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">{title}</h3>
+    <section className="rounded-2xl border border-border bg-background-elevated p-4">
+      <h3 className="text-sm font-semibold text-text">{title}</h3>
       <div className="mt-3 space-y-2">{children}</div>
     </section>
   );
@@ -63,8 +63,8 @@ function Info({ title, children }: { title: string; children: React.ReactNode })
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-zinc-500">{label}</span>
-      <span className="text-right font-semibold text-white">{value}</span>
+      <span className="text-text-muted">{label}</span>
+      <span className="text-right font-semibold text-text">{value}</span>
     </div>
   );
 }

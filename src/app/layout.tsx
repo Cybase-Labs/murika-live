@@ -5,6 +5,9 @@ import localFont from 'next/font/local'
 import { GoogleAnalytics } from '@next/third-parties/google'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || 'https://murika.live'
+  ),
   title: 'Murika Plus',
   description: 'Murika Plus by Cybase Labs',
   manifest: '/manifest.webmanifest',
@@ -78,6 +81,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${vortania.variable} ${glancyr.variable} ${blocklyn.variable}`}
     >
       <head>
+        {/* Apply the stored/system theme before first paint to prevent a flash */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var k='murika-theme';var s=localStorage.getItem(k);var dark=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',dark);r.style.colorScheme=dark?'dark':'light';}catch(e){}})();`,
+          }}
+        />
+
         {process.env.NODE_ENV === 'production' && (
           <script
             dangerouslySetInnerHTML={{

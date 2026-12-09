@@ -3,9 +3,20 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { Check, RotateCcw, UserRound } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  Check,
+  Compass,
+  HeartHandshake,
+  Radio,
+  RotateCcw,
+  Store,
+  UserRound,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import {
   DataCard,
@@ -15,6 +26,7 @@ import {
 import {
   getCurrentUserProfile,
   updateProfile,
+  UserType,
   type UpdateProfileDto,
 } from "@/services/profile";
 import { ApiErrorState, getApiFailure } from "@/components/dashboard/ApiErrorState";
@@ -46,7 +58,7 @@ const emptyForm: SettingsForm = {
 };
 
 const fieldClassName =
-  "w-full rounded-xl border border-white/10 bg-[#111118] px-3.5 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-primary/60";
+  "w-full rounded-xl border border-border bg-background-elevated px-3.5 py-3 text-sm text-text outline-none transition placeholder:text-text-muted focus:border-primary/60";
 
 function getErrorMessage(error: unknown) {
   if (isAxiosError(error)) {
@@ -79,7 +91,7 @@ function Field({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-2 block text-sm font-semibold text-zinc-300">{label}</span>
+      <span className="mb-2 block text-sm font-semibold text-text-secondary">{label}</span>
       <input
         type={type}
         value={value}
@@ -88,9 +100,9 @@ function Field({
         required={required}
         readOnly={readOnly}
         aria-readonly={readOnly || undefined}
-        className={`${fieldClassName} ${readOnly ? "cursor-not-allowed text-zinc-500" : ""}`}
+        className={`${fieldClassName} ${readOnly ? "cursor-not-allowed text-text-muted" : ""}`}
       />
-      {hint ? <span className="mt-1.5 block text-xs leading-5 text-zinc-500">{hint}</span> : null}
+      {hint ? <span className="mt-1.5 block text-xs leading-5 text-text-muted">{hint}</span> : null}
     </label>
   );
 }
@@ -103,6 +115,99 @@ function SettingsError({ message, action }: { message: string; action?: ReactNod
       description={message}
       action={action}
     />
+  );
+}
+
+const PROFILE_SETUP_OPTIONS: Array<{
+  type: UserType;
+  label: string;
+  hint: string;
+  icon: typeof UserRound;
+}> = [
+  {
+    type: UserType.GUEST_USER,
+    label: "Guest User",
+    hint: "Watch livestreams and follow creators",
+    icon: Compass,
+  },
+  {
+    type: UserType.CLIENT,
+    label: "Client User",
+    hint: "Hire creatives for your projects",
+    icon: Store,
+  },
+  {
+    type: UserType.CREATIVE_ARTIST,
+    label: "Creative Artist",
+    hint: "Stream and sell access to your work",
+    icon: Radio,
+  },
+  {
+    type: UserType.CREATIVE_HUB,
+    label: "Creative Hub",
+    hint: "Run your venue, events and team",
+    icon: Building2,
+  },
+  {
+    type: UserType.CREATIVE_SUPPORTER,
+    label: "Creative Supporter",
+    hint: "Offer services to creative professionals",
+    icon: HeartHandshake,
+  },
+  {
+    type: UserType.CREATIVE_SUPPORTER_COMPANY,
+    label: "Support Company",
+    hint: "Set up your company support profile",
+    icon: Briefcase,
+  },
+];
+
+function ProfileSetupChooser({ locale }: { locale: string }) {
+  const router = useRouter();
+
+  const chooseType = (type: UserType) => {
+    try {
+      sessionStorage.setItem("selectedProfileType", type);
+      localStorage.setItem("selectedProfileType", type);
+    } catch {
+      // Storage can be unavailable in private modes; the chooser still routes.
+    }
+
+    router.push(`/${locale}/complete-profile`);
+  };
+
+  return (
+    <div className="dashboard-card-flat p-5 sm:p-6">
+      <div className="max-w-2xl">
+        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+          One step left
+        </p>
+        <h2 className="mt-2 text-xl font-bold text-text">Finish setting up your account</h2>
+        <p className="mt-1.5 text-sm leading-6 text-text-secondary">
+          You’re signed in, but you don’t have a Murika profile yet. Choose how you’ll use
+          Murika to unlock your profile settings — you can edit every detail later.
+        </p>
+      </div>
+
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {PROFILE_SETUP_OPTIONS.map(({ type, label, hint, icon: Icon }) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => chooseType(type)}
+            className="group flex items-start gap-3 rounded-2xl bg-background-elevated/70 p-4 text-left transition hover:bg-background-elevated hover:shadow-[0_16px_32px_-26px_rgba(16,24,40,0.4)]"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white!">
+              <Icon className="h-[18px] w-[18px]" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-text">{label}</span>
+              <span className="mt-0.5 block text-xs leading-5 text-text-muted">{hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -192,7 +297,7 @@ export default function AccountSettingsPageClient() {
         <PageHeader eyebrow="Account" title="Settings" description="Manage your profile and account preferences." />
         <div className="grid gap-5 lg:grid-cols-2">
           {[0, 1, 2, 3].map((item) => (
-            <div key={item} className="h-52 animate-pulse rounded-3xl border border-white/10 bg-white/[0.04]" />
+            <div key={item} className="h-52 animate-pulse rounded-[24px] border border-border bg-background-elevated" />
           ))}
         </div>
       </section>
@@ -202,20 +307,22 @@ export default function AccountSettingsPageClient() {
   if (error || !profile) {
     const status = isAxiosError(error) ? error.response?.status : undefined;
     const isMissingProfile = status === 404 && /profile.*(not found|does not exist)|no profile/i.test(getErrorMessage(error));
+    const primaryLinkClassName =
+      "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90";
     const errorAction =
       status === 401 ? (
-        <Link href={`/${locale}/login`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white">
+        <Link href={`/${locale}/login`} className={primaryLinkClassName}>
           Sign in
         </Link>
       ) : isMissingProfile ? (
-        <Link href={`/${locale}/complete-profile`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white">
+        <Link href={`/${locale}/complete-profile`} className={primaryLinkClassName}>
           Complete profile
         </Link>
       ) : (
         <button
           type="button"
           onClick={() => void refetch()}
-          className="rounded-xl bg-white/[0.08] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
+          className="rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle"
         >
           Try again
         </button>
@@ -224,7 +331,21 @@ export default function AccountSettingsPageClient() {
     return (
       <section className="space-y-5">
         <PageHeader eyebrow="Account" title="Settings" description="Manage your profile and account preferences." />
-        {isMissingProfile ? <SettingsError message="Create your Murika profile first, then you can edit its details here." action={errorAction} /> : status === 401 ? <SettingsError message="Your sign-in has expired. Sign in again to manage your settings." action={errorAction} /> : <ApiErrorState error={error} resource="your account settings" onRetry={() => void refetch()} retrying={isLoading} />}
+        {isMissingProfile ? (
+          <ProfileSetupChooser locale={locale} />
+        ) : status === 401 ? (
+          <SettingsError
+            message="Your sign-in has expired. Sign in again to manage your settings."
+            action={errorAction}
+          />
+        ) : (
+          <ApiErrorState
+            error={error}
+            resource="your account settings"
+            onRetry={() => void refetch()}
+            retrying={isLoading}
+          />
+        )}
       </section>
     );
   }
@@ -259,7 +380,7 @@ export default function AccountSettingsPageClient() {
                 )}
               </div>
               <label className="mt-4 block">
-                <span className="mb-2 block text-sm font-semibold text-zinc-300">Short bio</span>
+                <span className="mb-2 block text-sm font-semibold text-text-secondary">Short bio</span>
                 <textarea
                   rows={4}
                   value={form.shortBio}
@@ -306,9 +427,9 @@ export default function AccountSettingsPageClient() {
             </DataCard>
 
             {isCreativeProfile && (
-              <div className="rounded-3xl border border-primary/20 bg-primary/[0.06] p-4">
-                <p className="text-sm font-semibold text-white">More profile tools</p>
-                <p className="mt-1 text-sm leading-5 text-zinc-400">
+              <div className="rounded-[24px] border border-primary/20 bg-primary/[0.06] p-4">
+                <p className="text-sm font-semibold text-text">More profile tools</p>
+                <p className="mt-1 text-sm leading-5 text-text-secondary">
                   Manage portfolio, skills, and profile images from your full profile.
                 </p>
                 <Link
@@ -324,7 +445,7 @@ export default function AccountSettingsPageClient() {
           <div className="space-y-5">
             <DataCard title="Profile visibility" description="Control how your public profile is shown.">
               <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-zinc-300">Profile visibility</span>
+                <span className="mb-2 block text-sm font-semibold text-text-secondary">Profile visibility</span>
                 <select
                   value={form.visibility}
                   onChange={(event) => updateForm("visibility", event.target.value as SettingsForm["visibility"])}
@@ -335,7 +456,7 @@ export default function AccountSettingsPageClient() {
                 </select>
               </label>
 
-              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-background-elevated p-4">
                 <input
                   type="checkbox"
                   checked={form.isPhonePublic}
@@ -343,8 +464,8 @@ export default function AccountSettingsPageClient() {
                   className="mt-0.5 h-4 w-4 accent-primary"
                 />
                 <span>
-                  <span className="block text-sm font-semibold text-white">Show my phone on my profile</span>
-                  <span className="mt-1 block text-xs leading-5 text-zinc-500">
+                  <span className="block text-sm font-semibold text-text">Show my phone on my profile</span>
+                  <span className="mt-1 block text-xs leading-5 text-text-muted">
                     Your phone stays private unless you enable this.
                   </span>
                 </span>
@@ -352,7 +473,7 @@ export default function AccountSettingsPageClient() {
 
               {isCreativeProfile ? (
                 <label className="mt-4 block">
-                  <span className="mb-2 block text-sm font-semibold text-zinc-300">Availability</span>
+                  <span className="mb-2 block text-sm font-semibold text-text-secondary">Availability</span>
                   <select
                     value={form.availability}
                     onChange={(event) =>
@@ -389,7 +510,7 @@ export default function AccountSettingsPageClient() {
           </div>
         </div>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={() => {
@@ -411,7 +532,7 @@ export default function AccountSettingsPageClient() {
               });
             }}
             disabled={saveProfile.isPending}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.09] disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-3 text-sm font-semibold text-text transition hover:bg-border-subtle disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RotateCcw className="h-4 w-4" />Discard changes
           </button>

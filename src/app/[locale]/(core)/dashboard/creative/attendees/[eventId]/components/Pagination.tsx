@@ -20,8 +20,8 @@ export default function Pagination({
   const end = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex flex-col gap-4 rounded-[24px] border border-white/10 bg-white/[0.035] p-4 md:flex-row md:items-end md:justify-between">
-      <p className="text-sm font-semibold text-zinc-400">
+    <div className="dashboard-card-flat flex flex-col gap-4 p-4 md:flex-row md:items-end md:justify-between">
+      <p className="text-sm font-semibold text-text-muted">
         Showing {start}-{end} of {total} viewers · Page {page} of {totalPages}
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

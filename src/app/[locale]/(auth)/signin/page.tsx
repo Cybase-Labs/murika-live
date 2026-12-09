@@ -101,6 +101,10 @@ export default function PasswordLogin() {
     return audienceDashboardPath;
   };
 
+  // Signing in mid-stream must land on the dashboard, not resume the player.
+  const isWatchDestination = (path?: string | null) =>
+    Boolean(path && /\/browse\/streams\/|\/player|\/watch/.test(path));
+
   const setProfileSkeletonFlag = (nextPath: string) => {
     if (typeof window === 'undefined') return;
 
@@ -163,11 +167,18 @@ export default function PasswordLogin() {
       localStorage.removeItem('profileId');
       sessionStorage.removeItem('profileId');
       sessionStorage.removeItem('selectedProfileType');
+      localStorage.removeItem('selectedProfileType');
+      localStorage.removeItem('creativeProfileStatus');
+      localStorage.removeItem('creatorProfileStatus');
     }
 
     const safeRedirect = getSafeRedirectPath();
 
-    router.replace(safeRedirect || audienceDashboardPath);
+    router.replace(
+      safeRedirect && !isWatchDestination(safeRedirect)
+        ? safeRedirect
+        : audienceDashboardPath
+    );
   };
 
   const redirectAfterSuccessfulAuth = (userType?: string | null) => {
@@ -175,7 +186,7 @@ export default function PasswordLogin() {
 
     const safeRedirect = getSafeRedirectPath();
 
-    if (safeRedirect) {
+    if (safeRedirect && !isWatchDestination(safeRedirect)) {
       router.replace(safeRedirect);
       return;
     }
@@ -355,7 +366,7 @@ export default function PasswordLogin() {
         }
 
         if (finalRole === 'ADMIN') {
-          router.replace(`/${locale}/admin/dashboard`);
+          router.replace(`/${locale}/dashboard/creative`);
           return;
         }
 
@@ -467,7 +478,7 @@ export default function PasswordLogin() {
       const role = (data as any)?.data?.user?.role || (data as any)?.user?.role;
 
       if (role === 'ADMIN') {
-        router.replace(`/${locale}/admin/dashboard`);
+        router.replace(`/${locale}/dashboard/creative`);
         return;
       }
 

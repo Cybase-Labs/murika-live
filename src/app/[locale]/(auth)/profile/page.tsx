@@ -41,6 +41,8 @@ import { getProfileData, storeProfileData } from '@/services/auth';
 import PortfolioSection, { PortfolioSectionRef } from '@/components/PortfolioSection';
 import { getExternalUrlPreview } from '@/components/PortfolioMediaPreview';
 import SocialLinksEditor from '@/components/SocialLinksEditor';
+import SocialProof from '@/components/profile/SocialProof';
+import { toSocialProofAccounts } from '@/utils/social-proof';
 import { getPublicProfileUrl } from '@/utils/profileUrl';
 import Loading from '@/components/Loading';
 import ImagePlaceholder from '@/components/ImagePlaceholder';
@@ -855,7 +857,7 @@ function ProfilePage() {
     enabled: !!profileId,
   });
 
-  const { data: socialLinksData } = useQuery({
+  const { data: socialLinksData, isLoading: isSocialLinksLoading } = useQuery({
     queryKey: ["profileSocialLinks", profileId],
     queryFn: async () => {
       if (!profileId) return [];
@@ -2078,6 +2080,27 @@ function ProfilePage() {
 
     if (tab === "applications" && !canPostJobs) {
       return <ApplicationsTab />;
+    }
+
+    if (tab === "social-media" && profileId) {
+      return (
+        <div className="space-y-4">
+          <SocialProof
+            accounts={toSocialProofAccounts(socialLinksData || [])}
+            posts={[]}
+            loading={isSocialLinksLoading}
+            locale={locale}
+          />
+          <div className="rounded-[18px] border border-[#e8eaf0] bg-white p-5">
+            <SocialLinksEditor
+              profileId={profileId}
+              onAddClick={() => setShowAddSocialLinksModal(true)}
+              isExpanded={expandedSocialLinks}
+              onToggleExpand={() => setExpandedSocialLinks(!expandedSocialLinks)}
+            />
+          </div>
+        </div>
+      );
     }
 
     if (tab === "my-events" && profileId) {

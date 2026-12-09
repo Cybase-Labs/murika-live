@@ -79,10 +79,10 @@ export default function ImageUpload({
 
   if (variant === "dropzone") {
     return (
-      <label className="block cursor-pointer rounded-3xl border border-dashed border-white/15 bg-white/[0.035] p-4 transition hover:bg-white/[0.055]">
-        <span className="relative grid min-h-56 place-items-center overflow-hidden rounded-2xl border border-white/10 bg-black/10 px-4 py-8 text-center">
+      <label className="block cursor-pointer rounded-[24px] border border-dashed border-border bg-background-elevated p-4 transition hover:bg-border-subtle">
+        <span className="relative grid min-h-56 place-items-center overflow-hidden rounded-2xl border border-border bg-background-card px-4 py-8 text-center">
           {uploading ? (
-            <span className="flex flex-col items-center gap-3 text-zinc-300">
+            <span className="flex flex-col items-center gap-3 text-text-secondary">
               <Loader2 className="h-7 w-7 animate-spin text-primary" />
               <span className="text-sm font-semibold">Uploading image…</span>
             </span>
@@ -107,11 +107,11 @@ export default function ImageUpload({
             </span>
           ) : (
             <span>
-              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white/[0.07] text-primary">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-border-subtle text-primary">
                 <ImagePlus className="h-7 w-7" />
               </span>
-              <span className="mt-4 block text-base font-bold text-white">{label}</span>
-              <span className="mt-2 block break-words text-sm leading-5 text-zinc-400">
+              <span className="mt-4 block text-base font-bold text-text">{label}</span>
+              <span className="mt-2 block break-words text-sm leading-5 text-text-muted">
                 {multiple ? "Choose images" : "Choose image"}
               </span>
             </span>
@@ -123,9 +123,9 @@ export default function ImageUpload({
   }
 
   return (
-    <div className="rounded-3xl border border-dashed border-white/15 bg-white/[0.035] p-4">
+    <div className="rounded-[24px] border border-dashed border-border bg-background-elevated p-4">
       {uploading ? (
-        <div className="flex items-center gap-3 text-sm font-semibold text-zinc-300">
+        <div className="flex items-center gap-3 text-sm font-semibold text-text-secondary">
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
           Uploading image…
         </div>
@@ -151,12 +151,12 @@ export default function ImageUpload({
           onClick={() => inputRef.current?.click()}
           className="flex w-full items-center gap-3 text-left"
         >
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.07] text-primary">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-border-subtle text-primary">
             <ImagePlus className="h-5 w-5" />
           </span>
           <span>
-            <span className="block text-sm font-bold text-white">{label}</span>
-            <span className="mt-1 block text-sm text-zinc-400">Choose image files</span>
+            <span className="block text-sm font-bold text-text">{label}</span>
+            <span className="mt-1 block text-sm text-text-muted">Choose image files</span>
           </span>
         </button>
       )}

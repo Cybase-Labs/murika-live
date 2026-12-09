@@ -17,17 +17,17 @@ export default function PayoutSummarySection({ event }: { event: ManagedEvent })
         <Stat label="Net revenue" value={formatCurrency(event.payout.netRevenue)} />
         <Stat label="Available balance" value={formatCurrency(event.payout.availableBalance)} />
         <Stat label="Pending clearance" value={formatCurrency(event.payout.pendingClearance)} />
-        <div className="rounded-2xl bg-white/[0.035] p-4">
-          <p className="text-xs font-semibold text-zinc-500">Payout status</p>
+        <div className="rounded-2xl border border-border bg-background-elevated p-4">
+          <p className="text-xs font-semibold text-text-muted">Payout status</p>
           <div className="mt-2"><StatusBadge label={formatPayoutStatus(event.payout.status)} tone="purple" /></div>
         </div>
       </div>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <Link href={`/${locale}/dashboard/creative/payouts`} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary/90">
+        <Link href={`/${locale}/dashboard/creative/payouts`} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90">
           <WalletCards className="h-4 w-4" />View payouts page
         </Link>
         <ActionButton type="button" variant="secondary"><Download className="h-4 w-4" />Download event statement</ActionButton>
-        <Link href={`/${locale}/dashboard/creative/attendees/${event.id}`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+        <Link href={`/${locale}/dashboard/creative/attendees/${event.id}`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle">
           <Users className="h-4 w-4" />View Audience
         </Link>
         <ActionButton type="button" variant="secondary"><Download className="h-4 w-4" />Export Audience CSV</ActionButton>
@@ -39,9 +39,9 @@ export default function PayoutSummarySection({ event }: { event: ManagedEvent })
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-white/[0.035] p-4">
-      <p className="text-xs font-semibold text-zinc-500">{label}</p>
-      <p className="mt-2 text-lg font-bold text-white">{value}</p>
+    <div className="rounded-2xl border border-border bg-background-elevated p-4">
+      <p className="text-xs font-semibold text-text-muted">{label}</p>
+      <p className="mt-2 text-lg font-semibold text-text">{value}</p>
     </div>
   );
 }

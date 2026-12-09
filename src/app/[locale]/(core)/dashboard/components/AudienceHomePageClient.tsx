@@ -2,8 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { DashboardSkeleton } from "@/components/dashboard";
+import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import {
   followCreator,
+  getCreatorSuggestions,
   getFollowedCreators,
   getAudienceDashboardSummary,
   getRecommendedEvents,
@@ -14,24 +17,27 @@ import {
 import AudienceHeroCard from "./AudienceHeroCard";
 import AudienceHomeHeader from "./AudienceHomeHeader";
 import AudienceSummaryCards from "./AudienceSummaryCards";
+import QuickActions from "./QuickActions";
 import RecentPaymentsSection from "./RecentPaymentsSection";
 import FollowedCreatorsSection from "./FollowedCreatorsSection";
+import SuggestedCreatorsSection from "./SuggestedCreatorsSection";
 import RecommendedEventsSection from "./RecommendedEventsSection";
 
 export default function AudienceHomePageClient() {
   const queryClient = useQueryClient();
-  const { data, isPending, error, refetch } = useQuery({
+  const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ["audience-dashboard"],
     queryFn: async () => {
-      const [summary, tickets, recentPayments, followedCreators, recommendedEvents] = await Promise.all([
+      const [summary, tickets, recentPayments, followedCreators, recommendedEvents, suggestedCreators] = await Promise.all([
         getAudienceDashboardSummary(),
         getAudienceTickets(),
         getAudienceRecentPayments(),
         getFollowedCreators(),
         getRecommendedEvents(),
+        getCreatorSuggestions(6).catch(() => []),
       ]);
 
-      return { summary, tickets, recentPayments, followedCreators, recommendedEvents };
+      return { summary, tickets, recentPayments, followedCreators, recommendedEvents, suggestedCreators };
     },
   });
   const refresh = async () => queryClient.invalidateQueries({ queryKey: ["audience-dashboard"] });
@@ -41,8 +47,25 @@ export default function AudienceHomePageClient() {
     data?.tickets.find((ticket) => ticket.ticketStatus === "live_available") ??
     data?.tickets.find((ticket) => ticket.ticketStatus === "upcoming") ??
     null;
-  const followedCreatorCards = (data?.followedCreators || []).map((creator) => ({ id: creator.organiserUserId, name: creator.name, avatar: "/images/auth/122879.jpg.jpeg", category: "Livestream creator", profileUrl: "/creatives" }));
+  const followedCreatorCards = (data?.followedCreators || []).map((creator) => ({
+    id: creator.organiserUserId,
+    name: creator.name,
+    avatar: creator.avatarUrl || "/images/auth/122879.jpg.jpeg",
+    category: creator.location || "Livestream creator",
+    profileUrl: creator.username ? `/creative/${creator.username}` : "/creatives",
+  }));
   const followedIds = new Set(followedCreatorCards.map((creator) => creator.id));
+  const suggestedCreatorCards = (data?.suggestedCreators || [])
+    .filter((creator) => !followedIds.has(creator.userId))
+    .map((creator) => ({
+      id: creator.userId,
+      name: creator.name,
+      handle: creator.username,
+      avatar: creator.avatarUrl || "/images/auth/122879.jpg.jpeg",
+      detail: creator.location || "Livestream creator",
+      isVerified: creator.isVerified,
+      profileUrl: creator.username ? `/creative/${creator.username}` : "/creatives",
+    }));
   const recommendedEventCards = (data?.recommendedEvents || []).map((event) => ({
     id: event.id,
     title: event.title,
@@ -56,23 +79,37 @@ export default function AudienceHomePageClient() {
   }));
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-6">
       <AudienceHomeHeader />
+
       {isPending ? (
-        <p role="status" className="text-sm text-zinc-300">Loading your audience dashboard…</p>
+        <DashboardSkeleton variant="detailed" />
       ) : error ? (
-        <div role="alert" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-100">
-          Could not load your audience dashboard.{" "}
-          <button type="button" className="font-bold underline" onClick={() => refetch()}>
-            Try again
-          </button>
-        </div>
+        <ApiErrorState
+          error={error}
+          resource="your audience dashboard"
+          onRetry={() => void refetch()}
+          retrying={isFetching}
+        />
       ) : data ? (
         <>
-          <AudienceHeroCard streamAccess={featuredStream} />
           <AudienceSummaryCards summary={data.summary} />
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <AudienceHeroCard streamAccess={featuredStream} />
+            <QuickActions />
+          </div>
+
           <RecentPaymentsSection payments={data.recentPayments} />
           <FollowedCreatorsSection creators={followedCreatorCards} onUnfollow={(id) => unfollowMutation.mutate(id)} />
+          <SuggestedCreatorsSection
+            creators={suggestedCreatorCards}
+            followingIds={followedIds}
+            onFollow={(id) => {
+              if (followedIds.has(id)) toast("You already follow this creator.");
+              else followMutation.mutate(id);
+            }}
+          />
           <RecommendedEventsSection events={recommendedEventCards} onFollow={(id) => {
             if (followedIds.has(id)) toast("You already follow this creator.");
             else followMutation.mutate(id);

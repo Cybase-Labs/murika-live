@@ -37,17 +37,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       })
     : "";
 
-  const url = `https://murika.rw/${locale}/events/${id}`;
+  const url = `https://murika.live/${locale}/events/${id}`;
   
   // Use event image if available, otherwise fallback
-  let image = "https://murika.rw/images/fc385047272e93c3.png";
+  let image = "https://murika.live/images/fc385047272e93c3.png";
   if (event.coverFileUrl) {
     image = event.coverFileUrl.startsWith('http') 
       ? event.coverFileUrl 
-      : `https://murika.rw${event.coverFileUrl}`;
+      : `https://murika.live${event.coverFileUrl}`;
   } else if (event.coverFileId) {
     // Could construct stream URL if needed
-    image = `https://murika.rw/api/v1/files/stream/id/${event.coverFileId}`;
+    image = `https://murika.live/api/v1/files/stream/id/${event.coverFileId}`;
   }
 
   const metaTitle = eventDate 

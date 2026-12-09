@@ -18,15 +18,15 @@ export default function StreamReadinessSection({ readiness, events, onCredential
         {readiness.map((item) => {
           const event = eventById.get(item.eventId);
           return (
-            <div key={item.eventId} className="grid gap-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div key={item.eventId} className="dashboard-card dashboard-card-hover grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
               <div>
                 <div className="flex flex-wrap gap-2">
                   <StatusBadge label={item.streamStatus.replace("_", " ")} tone={item.streamStatus === "ready" || item.streamStatus === "live" ? "green" : "yellow"} />
                   <StatusBadge label={item.credentialsGenerated ? "Credentials generated" : "Needs credentials"} tone={item.credentialsGenerated ? "blue" : "red"} />
                 </div>
-                <h3 className="mt-3 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">{item.eventTitle}</h3>
-                <p className="mt-1 text-sm leading-6 text-zinc-400">{item.obsNote}</p>
-                <p className="mt-1 text-xs text-zinc-500">
+                <h3 className="mt-3 text-base font-semibold text-text">{item.eventTitle}</h3>
+                <p className="mt-1 text-sm leading-6 text-text-muted">{item.obsNote}</p>
+                <p className="mt-1 text-xs text-text-muted">
                   Last signal: {item.lastSignalReceivedAt ? new Date(item.lastSignalReceivedAt).toLocaleString() : "No signal received"}
                 </p>
               </div>

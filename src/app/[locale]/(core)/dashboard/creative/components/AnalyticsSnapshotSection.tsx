@@ -14,7 +14,7 @@ export default function AnalyticsSnapshotSection({ analytics }: { analytics: Ana
       title="Analytics Snapshot"
       description="Quick livestream performance signals."
       action={
-        <Link href={`/${locale}/dashboard/creative/analytics`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
+        <Link href={`/${locale}/dashboard/creative/analytics`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-3 text-sm font-semibold text-text transition hover:bg-border-subtle">
           <BarChart3 className="h-4 w-4" />View Analytics
         </Link>
       }
@@ -32,9 +32,9 @@ export default function AnalyticsSnapshotSection({ analytics }: { analytics: Ana
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-white/[0.035] p-4">
-      <p className="text-xs font-semibold text-zinc-500">{label}</p>
-      <p className="mt-2 text-sm font-bold leading-5 text-white">{value}</p>
+    <div className="rounded-2xl bg-background-elevated p-4">
+      <p className="text-xs font-semibold text-text-muted">{label}</p>
+      <p className="mt-2 text-sm font-bold leading-5 text-text">{value}</p>
     </div>
   );
 }

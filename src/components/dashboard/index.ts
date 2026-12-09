@@ -2,7 +2,6 @@ export { default as DashboardShell } from "./DashboardShell";
 export { default as DashboardRouteGuard, CreatorRouteGuard } from "./DashboardRouteGuard";
 export { default as DashboardSidebar } from "./DashboardSidebar";
 export { default as DashboardTopbar } from "./DashboardTopbar";
-export { default as DashboardModeSwitcher } from "./DashboardModeSwitcher";
 export {
   CreatorAccessRequiredState,
   CreatorAccessUnknownState,
@@ -15,9 +14,13 @@ export { default as EmptyState } from "./EmptyState";
 export { default as PageHeader } from "./PageHeader";
 export { default as DashboardPlaceholder } from "./DashboardPlaceholder";
 export { default as DataCard } from "./DataCard";
+export { default as DashboardSkeleton } from "./DashboardSkeleton";
 export { default as FilterTabs } from "./FilterTabs";
 export { default as CollapsibleFilters } from "./CollapsibleFilters";
 export { default as MetricCard } from "./MetricCard";
+export type { MetricTone } from "./MetricCard";
+export { Sparkline, BarChart, DonutChart, AreaChart, chartPalette } from "./charts";
+export type { ChartDatum } from "./charts";
 export { default as ProgressBar } from "./ProgressBar";
 export { default as StatusBadge } from "./StatusBadge";
 export { default as ActionButton } from "./ActionButton";

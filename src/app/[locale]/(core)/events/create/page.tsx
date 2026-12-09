@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +29,9 @@ import {
   type TicketOption,
 } from "@/services/events";
 import { uploadFile } from "@/services/resource-categories";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getCurrentUserProfile } from "@/services/profile";
+import { getApiErrorMessage, isMissingProfileError } from "@/lib/api-error";
+import Loading from "@/components/Loading";
 
 type TicketOptionForm = {
   name: string;
@@ -194,6 +196,8 @@ function CreateEventPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedImageUrl, setUploadedImageUrl] = useState("");
 
+  const [profileChecked, setProfileChecked] = useState(false);
+
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -216,6 +220,29 @@ function CreateEventPage() {
     needsTechnicalSupport: false,
     streamPrice: "",
   });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const checkProfile = async () => {
+      try {
+        await getCurrentUserProfile();
+      } catch (error) {
+        if (cancelled) return;
+        if (isMissingProfileError(error)) {
+          router.push(`/${locale}/complete-profile`);
+          return;
+        }
+      } finally {
+        if (!cancelled) setProfileChecked(true);
+      }
+    };
+
+    void checkProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, router]);
 
   const { data: eventTypesResponse = [], isLoading: isLoadingEventTypes } = useQuery({
     queryKey: ["eventTypes"],
@@ -256,6 +283,10 @@ function CreateEventPage() {
       router.replace(`/${locale}/dashboard/creative/events`);
     },
     onError: (error: any) => {
+      if (isMissingProfileError(error)) {
+        router.push(`/${locale}/complete-profile`);
+        return;
+      }
       toast.error(getApiErrorMessage(error, "Failed to create event. Please try again."));
     },
   });
@@ -474,6 +505,10 @@ function CreateEventPage() {
 
     createMutation.mutate(buildPayload());
   };
+
+  if (!profileChecked) {
+    return <Loading message="Checking your profile..." />;
+  }
 
   return (
     <main className="min-h-screen bg-[#F9FAFB] text-[#3B424E] px-4 py-8 md:px-8">

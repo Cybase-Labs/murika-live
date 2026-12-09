@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = "https://murika.rw";
+const SITE_URL = "https://murika.live";
 
 export default function robots(): MetadataRoute.Robots {
   return {

@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = "Find Creatives in Rwanda | Designers, Photographers & More | Murika";
   const description =
     "Browse verified creatives in Rwanda. Hire graphic designers, videographers, musicians and photographers through Murika.";
-  const url = `https://murika.rw/${locale}/creatives`;
+  const url = `https://murika.live/${locale}/creatives`;
 
   return {
     title,
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Murika",
       type: "website",
       images: [{ 
-        url: "https://murika.rw/images/fc385047272e93c3.png", 
+        url: "https://murika.live/images/fc385047272e93c3.png", 
         width: 1200, 
         height: 630, 
         alt: "Find Creatives" 
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: "summary_large_image",
       title: "Find Creatives in Rwanda | Murika",
       description: "Browse and hire Rwanda's creative talent.",
-      images: ["https://murika.rw/images/fc385047272e93c3.png"],
+      images: ["https://murika.live/images/fc385047272e93c3.png"],
     },
   };
 }

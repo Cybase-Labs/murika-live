@@ -12,34 +12,58 @@ export default function RecentPaymentsSection({ payments }: { payments: Audience
 
   return (
     <DataCard
-      title="Recent Payments"
+      title="Recent payments"
       description="Your latest livestream, gift, and video payments."
       action={
-        <Link href={`/${locale}/dashboard/payments`} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white transition hover:bg-white/[0.09]">
-          <WalletCards className="h-4 w-4" />View Payments
+        <Link
+          href={`/${locale}/dashboard/payments`}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 text-sm font-semibold text-text transition hover:bg-border-subtle"
+        >
+          <WalletCards className="h-4 w-4" />
+          View payments
         </Link>
       }
     >
       {payments.length === 0 ? (
-        <EmptyState title="No payments yet" description="Livestream payments will appear here after purchase." />
+        <EmptyState
+          title="No payments yet"
+          description="Livestream payments will appear here after purchase."
+        />
       ) : (
         <div className="space-y-3">
           {payments.map((payment) => (
-            <div key={payment.id} className="grid gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-              <div>
+            <div
+              key={payment.id}
+              className="dashboard-hover grid gap-4 rounded-2xl bg-background-card p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+            >
+              <div className="min-w-0">
                 <div className="flex flex-wrap gap-2">
-                  <StatusBadge label={paymentStatusLabel(payment.paymentStatus)} tone={paymentStatusTone(payment.paymentStatus)} />
+                  <StatusBadge
+                    label={paymentStatusLabel(payment.paymentStatus)}
+                    tone={paymentStatusTone(payment.paymentStatus)}
+                  />
                 </div>
-                <h3 className="mt-3 text-base font-bold text-white [letter-spacing:0!important] [text-transform:none!important]">
+
+                <h3 className="mt-3 truncate text-base font-semibold text-text">
                   {payment.eventTitle}
                 </h3>
-                <p className="mt-1 text-sm text-zinc-500">
-                  {formatPaymentCurrency(payment.amount, payment.currency)} · {payment.paymentMethod} · {formatPaymentDate(payment.paidAt)}
+
+                <p className="mt-1 text-sm text-text-muted">
+                  {payment.paymentMethod} · {formatPaymentDate(payment.paidAt)}
                 </p>
               </div>
-              {payment.receiptNumber && (
-                <p className="text-xs text-zinc-500">Invoice {payment.receiptNumber}</p>
-              )}
+
+              <div className="text-left md:text-right">
+                <p className="text-base font-semibold text-text">
+                  {formatPaymentCurrency(payment.amount, payment.currency)}
+                </p>
+
+                {payment.receiptNumber && (
+                  <p className="mt-1 text-xs text-text-muted">
+                    Invoice {payment.receiptNumber}
+                  </p>
+                )}
+              </div>
             </div>
           ))}
         </div>

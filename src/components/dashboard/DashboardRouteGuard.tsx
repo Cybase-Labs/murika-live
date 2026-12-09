@@ -3,38 +3,38 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   canAccessCreativeDashboard,
   getCurrentUser,
+  isAudienceHomePath,
   isCreativeDashboardPath,
+  isCreativeProfileType,
   requireAuth,
   type DashboardUser,
 } from "@/lib/dashboard/auth";
+import { getCurrentUserProfile } from "@/services/profile";
 import DashboardShell from "./DashboardShell";
-import {
-  CreatorAccessRequiredState,
-  CreatorAccessUnknownState,
-  CreatorPendingApprovalState,
-  CreatorRejectedState,
-} from "./DashboardAccessStates";
 
 type DashboardRouteGuardProps = {
   children: ReactNode;
 };
 
-function getCreatorBlockedState(user: DashboardUser | null) {
-  if (!user) return "unknown";
-  if (user.creativeProfileStatus === "pending") return "pending";
-  if (user.creativeProfileStatus === "rejected") return "rejected";
-  if (user.creativeProfileStatus === "none") return "required";
-
-  return "unknown";
-}
-
 function getUnauthenticatedRedirect(locale: string, pathname: string) {
   const redirect = encodeURIComponent(pathname);
 
   return `/${locale}/login?redirect=${redirect}`;
+}
+
+function hasStoredToken() {
+  if (typeof window === "undefined") return false;
+
+  return Boolean(
+    localStorage.getItem("authToken") ||
+      sessionStorage.getItem("authToken") ||
+      localStorage.getItem("accessToken") ||
+      sessionStorage.getItem("accessToken"),
+  );
 }
 
 export default function DashboardRouteGuard({ children }: DashboardRouteGuardProps) {
@@ -43,7 +43,51 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
   const router = useRouter();
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [isResolved, setIsResolved] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
   const isCreativeRoute = useMemo(() => isCreativeDashboardPath(pathname), [pathname]);
+
+  useEffect(() => {
+    setHasToken(hasStoredToken());
+  }, []);
+
+  // The dashboard role must come from the real profile, not only client storage.
+  const { data: profileResponse, isFetched: profileFetched, error: profileError } = useQuery({
+    queryKey: ["dashboard-current-profile"],
+    queryFn: getCurrentUserProfile,
+    enabled: hasToken,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (hasToken && !profileFetched) return;
+
+    const profile = profileResponse?.data;
+
+    if (profile?.user_type && typeof window !== "undefined") {
+      localStorage.setItem("selectedProfileType", profile.user_type);
+      localStorage.setItem(
+        "userRole",
+        isCreativeProfileType(profile.user_type) ? "creative" : "audience",
+      );
+      if (profile.is_verified) {
+        localStorage.setItem("creativeProfileStatus", "approved");
+      }
+    } else if (
+      profileFetched &&
+      typeof window !== "undefined" &&
+      (profileError as { response?: { status?: number } } | null)?.response?.status === 404
+    ) {
+      // The account has no profile yet; don't let a previous account's role hints
+      // reroute this user into the creative studio.
+      localStorage.removeItem("selectedProfileType");
+      localStorage.removeItem("creativeProfileStatus");
+      localStorage.removeItem("creatorProfileStatus");
+    }
+
+    setUser(getCurrentUser());
+    setIsResolved(true);
+  }, [hasToken, profileFetched, profileResponse, profileError]);
 
   useEffect(() => {
     const syncUser = () => {
@@ -51,7 +95,6 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
       setIsResolved(true);
     };
 
-    syncUser();
     window.addEventListener("auth:changed", syncUser);
     window.addEventListener("murika:auth-changed", syncUser);
     window.addEventListener("storage", syncUser);
@@ -69,29 +112,35 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
     router.replace(getUnauthenticatedRedirect(locale, pathname));
   }, [isResolved, locale, pathname, router, user]);
 
+  // Audience accounts never belong in the creative studio.
+  useEffect(() => {
+    if (!isResolved || !requireAuth(user)) return;
+
+    if (isCreativeRoute && !canAccessCreativeDashboard(user)) {
+      router.replace(`/${locale}/dashboard`);
+      return;
+    }
+
+    // Creative accounts skip the audience home, but keep shared pages (tickets, payments).
+    if (!isCreativeRoute && user?.role === "creative" && isAudienceHomePath(pathname)) {
+      router.replace(`/${locale}/dashboard/creative`);
+    }
+  }, [isCreativeRoute, isResolved, locale, pathname, router, user]);
+
   if (!isResolved) {
     return (
       <DashboardShell mode={isCreativeRoute ? "creative" : "audience"} currentUser={user}>
-        <div className="min-h-[60vh] rounded-[32px] border border-white/10 bg-[#12121a] p-8" />
+        <div className="min-h-[60vh] rounded-[24px] border border-border bg-background-card p-8 shadow-[0_1px_2px_rgba(16,24,40,0.03)]" />
       </DashboardShell>
     );
   }
 
   if (!requireAuth(user)) {
-    return <div className="min-h-screen bg-[#09090f]" />;
+    return <div className="min-h-screen bg-background" />;
   }
 
   if (isCreativeRoute && !canAccessCreativeDashboard(user)) {
-    const blockedState = getCreatorBlockedState(user);
-
-    return (
-      <DashboardShell mode="audience" currentUser={user}>
-        {blockedState === "required" ? <CreatorAccessRequiredState /> : null}
-        {blockedState === "pending" ? <CreatorPendingApprovalState /> : null}
-        {blockedState === "rejected" ? <CreatorRejectedState /> : null}
-        {blockedState === "unknown" ? <CreatorAccessUnknownState /> : null}
-      </DashboardShell>
-    );
+    return <div className="min-h-screen bg-background" />;
   }
 
   return (

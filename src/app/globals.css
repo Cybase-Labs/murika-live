@@ -1,3 +1,7 @@
+/* Must stay first: @import rules after any style rule are dropped, which silently
+   removes every Tailwind utility on fresh page loads (HMR tabs mask the failure). */
+@import "tailwindcss";
+
 /* Community: Use Glancyr font for all community pages */
 .community-shell, .community-shell * {
   font-family: 'Glancyr', sans-serif !important;
@@ -18,7 +22,8 @@
   font-size: 14px !important;
 }
 
-@import "tailwindcss";
+/* Class-based dark mode (toggled via .dark on <html>) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 .irembopay-button-clicked {
   opacity: 1 !important;
@@ -32,6 +37,34 @@
   --font-blocklyn: var(--font-blocklyn), "Blocklyn", sans-serif;
   --font-heading: var(--font-heading), "Vortania", sans-serif;
   --font-body: var(--font-body), "Glancyr", sans-serif;
+}
+
+/* Runtime theme tokens: values live in :root / .dark below.
+   `inline` makes utilities reference the vars directly so they flip with .dark. */
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-secondary: var(--color-secondary);
+  --color-light-gray: var(--color-light-gray);
+  --color-border-gray: var(--color-border-gray);
+  --color-text-black: var(--color-text-black);
+  --color-background: var(--color-background);
+  --color-background-card: var(--color-background-card);
+  --color-background-elevated: var(--color-background-elevated);
+  --color-dashboard-canvas: var(--color-dashboard-canvas);
+  --color-dashboard-surface: var(--color-dashboard-surface);
+  --color-border: var(--color-border);
+  --color-border-subtle: var(--color-border-subtle);
+  --color-subtle: var(--color-border-subtle);
+  --color-text: var(--color-text);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-muted: var(--color-text-muted);
+  --color-brand-red: var(--color-brand-red);
+  --color-brand-orange: var(--color-brand-orange);
+  --color-murika-yellow: var(--color-murika-yellow);
+  --color-murika-lime: var(--color-murika-lime);
+  --color-murika-purple: var(--color-murika-purple);
+  --color-murika-deep-purple: var(--color-murika-deep-purple);
+  --color-murika-orange: var(--color-murika-orange);
 }
 
 /* smooth scroll */
@@ -79,6 +112,135 @@ h5,
 h6 {
   text-transform: uppercase !important;
   letter-spacing: 0.08em !important;
+}
+
+/* Dashboard uses a calmer, sentence-case type scale (app + marketing share h1-h6 rules) */
+.murika-dashboard h1,
+.murika-dashboard h2,
+.murika-dashboard h3,
+.murika-dashboard h4,
+.murika-dashboard h5,
+.murika-dashboard h6 {
+  text-transform: none !important;
+  letter-spacing: -0.01em !important;
+}
+
+.murika-dashboard ::selection {
+  background: rgba(247, 24, 73, 0.18);
+}
+
+/* Slim, theme-aware scrollbars inside the dashboard */
+.murika-dashboard * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.murika-dashboard *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.murika-dashboard *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.murika-dashboard *::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.murika-dashboard *::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-text-muted);
+}
+
+/* ── Dashboard backdrop ──
+   Light: flat near-white canvas (sidebar stays solid white).
+   Dark: brand glow anchored to the right edge, matching the dark reference. */
+.murika-dashboard {
+  background: var(--color-dashboard-canvas);
+}
+
+.dark .murika-dashboard {
+  background:
+    radial-gradient(1200px 720px at 102% -12%, rgba(247, 24, 73, 0.32), transparent 60%),
+    radial-gradient(1000px 680px at 104% 52%, rgba(152, 103, 246, 0.18), transparent 56%),
+    radial-gradient(820px 560px at 94% 116%, rgba(249, 141, 33, 0.12), transparent 60%),
+    linear-gradient(160deg, #141218 0%, #0c0b10 55%, #08080b 100%);
+  background-attachment: fixed;
+}
+
+/* Sidebar rail: solid surface that separates from the canvas without a hard line */
+.dashboard-rail {
+  background: var(--color-background-card);
+}
+
+.dark .dashboard-rail {
+  background: rgba(18, 18, 25, 0.86);
+  backdrop-filter: blur(14px);
+}
+
+/* Cards: borderless in light, faint edge in dark; visible through surface contrast */
+.dashboard-card {
+  border-radius: 20px;
+  border: 1px solid transparent;
+  background: var(--color-background-card);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 14px 34px -30px rgba(16, 24, 40, 0.35);
+  transition: box-shadow 0.28s ease, transform 0.28s ease;
+}
+
+.dashboard-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px -28px rgba(16, 24, 40, 0.30);
+}
+
+.dark .dashboard-card {
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+.dark .dashboard-card-hover:hover {
+  box-shadow: 0 24px 48px -22px rgba(0, 0, 0, 0.8);
+}
+
+.dashboard-card-flat {
+  border-radius: 20px;
+  border: 1px solid transparent;
+  background: var(--color-background-card);
+}
+
+.dark .dashboard-card-flat {
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Soft hover shadow for interactive cards (no border changes) */
+.dashboard-hover {
+  transition: box-shadow 0.28s ease, transform 0.28s ease, background-color 0.28s ease;
+}
+
+.dashboard-hover:hover {
+  box-shadow: 0 20px 42px -26px rgba(16, 24, 40, 0.32);
+}
+
+.dark .dashboard-hover:hover {
+  box-shadow: 0 22px 46px -22px rgba(0, 0, 0, 0.8);
+}
+
+.dashboard-panel-fade {
+  animation: dashboardFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes dashboardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ── Paragraphs: 16px base size ────────────────────────────────── */
@@ -264,23 +426,115 @@ h6 {
 
 
 :root {
-  --background: #ffffff;
+  /* Light theme (default) - reference design */
   --color-primary: #f71849;
   --color-secondary: #606060;
+  --color-light-gray: #F9FAFB;
+  --color-border-gray: #EAECF0;
+  --color-text-black: #3B424E;
   --color-brand-red: #f71849;
   --color-brand-orange: #f98d21;
-  /* Murika palette */
   --color-murika-yellow: #fed41e;
   --color-murika-lime: #aee50b;
   --color-murika-purple: #9867f6;
   --color-murika-deep-purple: #582898;
   --color-murika-orange: #f98d21;
+
+  /* Light theme semantic colors - soft canvas, white surfaces */
+  --color-background: #F1F1F4;
+  --color-background-card: #ffffff;
+  --color-background-elevated: #F6F6F8;
+  /* Dashboard canvas / surface: gray that reads almost white, never pure white */
+  --color-dashboard-canvas: #F2F2F4;
+  --color-dashboard-surface: #F7F7F9;
+  /* Subtle borders */
+  --color-border: #E9E9EE;
+  --color-border-subtle: #F2F2F5;
+  --color-text: #16161C;
+  --color-text-secondary: #575762;
+  --color-text-muted: #9494A1;
+  color-scheme: light;
+}
+
+/* Dark theme */
+.dark {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #1a1a24;
+  --color-border-gray: #2a2a35;
+  --color-text-black: #e5e7eb;
+  --color-brand-red: #f71849;
+  --color-brand-orange: #f98d21;
+  --color-murika-yellow: #fed41e;
+  --color-murika-lime: #aee50b;
+  --color-murika-purple: #9867f6;
+  --color-murika-deep-purple: #582898;
+  --color-murika-orange: #f98d21;
+
+  /* Dark theme semantic colors */
+  --color-background: #08080B;
+  --color-background-card: #14141B;
+  --color-background-elevated: #1C1C25;
+  --color-dashboard-canvas: #0A0A0F;
+  --color-dashboard-surface: #121218;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-subtle: rgba(255, 255, 255, 0.055);
+  --color-text: #F2F2F5;
+  --color-text-secondary: #A5A5B2;
+  --color-text-muted: #71717E;
+  color-scheme: dark;
+}
+
+/* Page-family theme locks.
+   The theme toggle (html.dark) only drives the home page and dashboards.
+   Every other route family keeps its designed palette, so text can never
+   end up light-on-white or dark-on-dark when the toggled theme differs.
+   `.shell-light` and `.shell-dark` rebind the tokens for their subtree. */
+.shell-light {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #F9FAFB;
+  --color-border-gray: #EAECF0;
+  --color-text-black: #3B424E;
+  --color-background: #F1F1F4;
+  --color-background-card: #ffffff;
+  --color-background-elevated: #F6F6F8;
+  --color-dashboard-canvas: #F2F2F4;
+  --color-dashboard-surface: #F7F7F9;
+  --color-border: #E9E9EE;
+  --color-border-subtle: #F2F2F5;
+  --color-text: #16161C;
+  --color-text-secondary: #575762;
+  --color-text-muted: #9494A1;
+  color-scheme: light;
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
+.shell-dark {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #1a1a24;
+  --color-border-gray: #2a2a35;
+  --color-text-black: #e5e7eb;
+  --color-background: #08080B;
+  --color-background-card: #14141B;
+  --color-background-elevated: #1C1C25;
+  --color-dashboard-canvas: #0A0A0F;
+  --color-dashboard-surface: #121218;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-subtle: rgba(255, 255, 255, 0.055);
+  --color-text: #F2F2F5;
+  --color-text-secondary: #A5A5B2;
+  --color-text-muted: #71717E;
+  color-scheme: dark;
+  color: var(--color-text);
+  background-color: var(--color-background);
 }
 
 /* Fallback utility classes for primary/secondary colors
    These ensure `text-primary` / `bg-primary` work even if
-   Tailwind generation misses them. */
-.text-primary {
+   Tailwind generation misses them. */.text-primary {
   color: var(--color-primary) !important;
 }
 
@@ -446,12 +700,14 @@ h6 {
 }
 
 body {
-  background: var(--background);
+  background: var(--color-background);
+  color: var(--color-text);
   font-family: var(--font-body), 'Glancyr', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 .landing-page h1,
@@ -461,6 +717,44 @@ body {
 .landing-page h5,
 .landing-page h6 {
   font-family: Glancyr, Impact, sans-serif;
+}
+
+/* Landing page: the hero video stays dark in both themes, the content below it
+   follows the toggle. The rails are authored on a dark palette, so light mode
+   re-points the white token at ink; dark mode keeps its original look. */
+.landing-content {
+  --rail-fade-strong: rgba(5, 5, 11, 0.95);
+  --rail-fade-soft: rgba(5, 5, 11, 0.6);
+}
+
+html:not(.dark) main.landing-page {
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+html:not(.dark) .landing-content {
+  --color-white: var(--color-text);
+  --rail-fade-strong: rgba(241, 241, 244, 0.95);
+  --rail-fade-soft: rgba(241, 241, 244, 0.6);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+/* Keep white text on solid brand pills and on overlays that sit over dark media */
+html:not(.dark) .landing-content [class~="bg-primary"],
+html:not(.dark) .landing-content [class~="bg-brand-red"],
+html:not(.dark) .landing-content [class~="bg-black"],
+html:not(.dark) .landing-content [class*="bg-black/"],
+html:not(.dark) .landing-content [class~="bg-[#111]"],
+html:not(.dark) .landing-content .landing-solid-white {
+  --color-white: #ffffff;
+}
+
+/* Glass panels authored as white-on-dark gradients become light cards */
+html:not(.dark) .landing-content .landing-panel {
+  border-color: var(--color-border);
+  background: var(--color-background-card);
+  box-shadow: 0 10px 30px -26px rgba(16, 24, 40, 0.35);
 }
 
 /* All headings use Glancyr with Impact fallback */
@@ -539,6 +833,22 @@ h6 {
   }
 }
 
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.drawer-panel-enter {
+  animation: drawerSlideIn 220ms ease-out;
+}
+
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
@@ -607,23 +917,23 @@ h6 {
 
 /* ─── Community page component classes ─────────────────────────── */
 .anim-1 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s backwards;
 }
 
 .anim-2 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s backwards;
 }
 
 .anim-3 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s backwards;
 }
 
 .anim-4 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s backwards;
 }
 
 .anim-5 {
-  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s both;
+  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s backwards;
 }
 
 .ticker-track {

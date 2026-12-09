@@ -56,9 +56,9 @@ export default function AttendeeTableSection({
       <div className="space-y-4">
         <BulkActionBar selectedCount={selectedIds.length} onClear={() => onSelectedIdsChange([])} onExport={onExportSelected} />
 
-        <div className="hidden overflow-x-auto rounded-3xl border border-white/10 lg:block">
+        <div className="dashboard-card-flat hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-            <thead className="bg-white/[0.04] text-xs uppercase tracking-[0.12em] text-zinc-300">
+            <thead className="bg-background-elevated text-xs uppercase tracking-[0.12em] text-text-secondary">
               <tr>
                 <th className="px-4 py-3">
                   <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} />
@@ -71,23 +71,23 @@ export default function AttendeeTableSection({
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
+            <tbody className="divide-y divide-border-subtle">
               {attendees.map((attendee) => (
-                <tr key={attendee.id} className="align-top">
+                <tr key={attendee.id} className="align-top transition hover:bg-background-elevated/60">
                   <td className="px-4 py-4">
                     <input type="checkbox" checked={selectedIds.includes(attendee.id)} onChange={() => toggleOne(attendee.id)} />
                   </td>
                   <td className="px-4 py-4">
-                    <p className="font-bold text-white">{attendee.name}</p>
-                    <p className="mt-1 text-zinc-400">{attendee.email}</p>
-                    <p className="mt-1 text-zinc-400">{attendee.phone}</p>
+                    <p className="font-bold text-text">{attendee.name}</p>
+                    <p className="mt-1 text-text-muted">{attendee.email}</p>
+                    <p className="mt-1 text-text-muted">{attendee.phone}</p>
                   </td>
                   <td className="px-4 py-4"><StatusBadge label={attendee.accessType} tone={accessTone(attendee.accessType)} /></td>
                   <td className="px-4 py-4"><StatusBadge label={attendee.paymentStatus} tone={paymentTone(attendee.paymentStatus)} /></td>
                   <td className="px-4 py-4"><StatusBadge label={labelize(attendee.watchStatus)} tone={watchTone(attendee.watchStatus)} /></td>
                   <td className="px-4 py-4">
-                    <p className="font-mono text-xs text-zinc-300">{attendee.ticketId}</p>
-                    <p className="mt-1 font-mono text-xs text-zinc-500">{attendee.transactionId || "No transaction"}</p>
+                    <p className="font-mono text-xs text-text-secondary">{attendee.ticketId}</p>
+                    <p className="mt-1 font-mono text-xs text-text-muted">{attendee.transactionId || "No transaction"}</p>
                   </td>
                   <td className="px-4 py-4">
                     <AttendeeActions
@@ -104,7 +104,7 @@ export default function AttendeeTableSection({
 
         <div className="space-y-3 lg:hidden">
           {attendees.map((attendee) => (
-            <div key={attendee.id} className="rounded-3xl border border-white/10 bg-white/[0.035] p-4">
+            <div key={attendee.id} className="rounded-2xl border border-border bg-background-elevated p-4">
               <div className="flex items-start gap-3">
                 <input
                   type="checkbox"
@@ -113,9 +113,9 @@ export default function AttendeeTableSection({
                   className="mt-1"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold text-white">{attendee.name}</p>
-                  <p className="mt-1 break-all text-sm text-zinc-400">{attendee.email}</p>
-                  <p className="mt-1 text-sm text-zinc-400">{attendee.phone}</p>
+                  <p className="font-bold text-text">{attendee.name}</p>
+                  <p className="mt-1 break-all text-sm text-text-muted">{attendee.email}</p>
+                  <p className="mt-1 text-sm text-text-muted">{attendee.phone}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <StatusBadge label={attendee.accessType} tone={accessTone(attendee.accessType)} />
                     <StatusBadge label={attendee.paymentStatus} tone={paymentTone(attendee.paymentStatus)} />
@@ -135,7 +135,7 @@ export default function AttendeeTableSection({
         </div>
 
         {attendees.length === 0 && (
-          <div className="rounded-3xl bg-white/[0.035] p-8 text-center text-sm text-zinc-300">
+          <div className="dashboard-card-flat p-8 text-center text-sm text-text-secondary">
             No viewers match the current filters.
           </div>
         )}
