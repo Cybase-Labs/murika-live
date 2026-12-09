@@ -54,7 +54,8 @@ export default function StreamUnavailableHero({
             <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/55 to-black/10" />
             <div className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black via-black/75 to-transparent" />
 
-            <section className="relative z-10 flex min-h-screen flex-col justify-end px-6 py-28 md:px-20 lg:px-28">
+            <section className="relative z-10 flex min-h-screen flex-col justify-end px-4 py-28 md:px-8 lg:px-16">
+                <div className="mx-auto w-full max-w-7xl">
                 <div className="max-w-5xl">
                     <h1
                         className="max-w-4xl text-3xl font-black uppercase leading-[0.86] tracking-tight text-white md:text-5xl lg:text-6xl"
@@ -107,6 +108,7 @@ export default function StreamUnavailableHero({
                             />
                         )}
                     </div>
+                </div>
                 </div>
             </section>
         </main>

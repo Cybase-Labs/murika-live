@@ -1662,7 +1662,8 @@ function PaymentGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 pb-10 pt-28 md:px-10 md:pt-32 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
+      <section className="relative z-10 flex min-h-screen items-center px-4 pb-10 pt-28 md:px-8 md:pt-32 lg:px-16">
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -1813,6 +1814,7 @@ function PaymentGate({
             )}
           </div>
         </form>
+        </div>
       </section>
     </main>
   );
@@ -1846,7 +1848,8 @@ function LoginRequiredGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 pb-10 pt-28 md:px-10 md:pt-32">
+      <section className="relative z-10 flex min-h-screen items-center px-4 pb-10 pt-28 md:px-8 md:pt-32 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -1871,6 +1874,7 @@ function LoginRequiredGate({
           >
             Login to continue
           </button>
+        </div>
         </div>
       </section>
 
@@ -3040,7 +3044,8 @@ function StreamUnavailableHero({
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/10" />
       <div className="absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
 
-      <section className="relative z-10 flex min-h-screen items-end px-5 pb-12 pt-28 sm:px-8 sm:pb-16 md:px-14 lg:px-20">
+      <section className="relative z-10 flex min-h-screen items-end px-4 pb-12 pt-28 sm:pb-16 md:px-8 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
         <div className="w-full max-w-3xl">
           <div className="flex items-center gap-3 text-xs font-black uppercase tracking-[0.2em] text-white/75">
             <span className="h-2.5 w-2.5 rounded-full bg-[#f71849] shadow-[0_0_16px_rgba(247,24,73,0.8)]" />
@@ -3104,6 +3109,7 @@ function StreamUnavailableHero({
             {shouldOfferReminder && <StreamNotifyButton event={event} />}
           </div>
         </div>
+        </div>
       </section>
     </main>
   );
@@ -3144,8 +3150,8 @@ function PlaybackStatusScreen({
         </div>
       )}
 
-      <div className="relative z-10 flex min-h-screen items-center">
-        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 flex min-h-screen items-center px-4 md:px-8 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
           <div className="max-w-2xl text-left">
             <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/10 shadow-2xl backdrop-blur-md">
               {isBlocked ? (
