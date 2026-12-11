@@ -59,7 +59,7 @@ export default function StreamUnavailableHero({
                 <div className="max-w-5xl">
                     <h1
                         className="max-w-4xl text-3xl font-black uppercase leading-[0.86] tracking-tight text-white md:text-5xl lg:text-6xl"
-                        style={{ fontFamily: "Glancyr" }}
+                        style={{ fontFamily: 'var(--font-body)' }}
                     >
                         {title}
                     </h1>

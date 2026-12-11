@@ -248,7 +248,7 @@ export default function MyShowsPage() {
     <main className="min-h-screen bg-[#020202] px-4 pb-20 pt-28 text-white md:px-8 lg:px-16">
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-12">
-          <h1 className="font-heading text-4xl font-black uppercase tracking-tight md:text-6xl">
+          <h1 className="page-title">
             My Shows
           </h1>
           <p className="mt-3 max-w-xl text-sm text-white/50">

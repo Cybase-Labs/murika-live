@@ -344,7 +344,7 @@ export default function PaymentGate({
 
           <h1
             className="mt-6 max-w-5xl text-2xl font-bold uppercase leading-[0.86] tracking-wide text-white md:text-4xl lg:text-5xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {event.title || 'Livestream'}
           </h1>

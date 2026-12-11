@@ -223,7 +223,7 @@ function BrowseSearchPageContent() {
     <main className="min-h-screen bg-[#020202] px-4 pb-20 pt-28 text-white md:px-8 lg:px-16">
       <div className="mx-auto w-full max-w-5xl">
         <header className="mb-10">
-          <h1 className="font-heading text-4xl font-black uppercase tracking-tight md:text-5xl">
+          <h1 className="page-title">
             Search
           </h1>
 

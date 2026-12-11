@@ -363,7 +363,7 @@ END:VCALENDAR`
               <div className="bg-white rounded-2xl shadow-sm p-8">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
-                    <h1 className="uppercase text-[20px] md:text-[24px] text-gray-900 mb-4 leading-tight" style={{ fontFamily: "Glancyr" }}>
+                    <h1 className="uppercase text-[20px] md:text-[24px] text-gray-900 mb-4 leading-tight" style={{ fontFamily: 'var(--font-body)' }}>
                       {event.title}
                     </h1>
                     <div className="flex items-center gap-2">

@@ -295,7 +295,7 @@ export default function RichTextEditor({
           onBlur?.();
         }}
         className={`w-full ${minHeightClassName} px-5 py-4 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#fff0f4] bg-white prose prose-sm max-w-none leading-relaxed [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_p]:my-3 [&_p:empty]:h-6 [&_p>br:only-child]:hidden [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg [&_img]:my-4 empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400 empty:before:pointer-events-none border-gray-300 ${editorClassName}`}
-        style={{ fontFamily: "var(--font-body), 'Glancyr', sans-serif" }}
+        style={{ fontFamily: "var(--font-body)" }}
         data-placeholder={placeholder}
       />
 
@@ -309,7 +309,7 @@ export default function RichTextEditor({
           {hasMeaningfulRichText(sanitizedPreviewValue) ? (
             <div
               className="prose prose-sm max-w-none text-gray-800 leading-relaxed [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-xl [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_p]:my-4 [&_p:empty]:h-6 [&_p>br:only-child]:hidden [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg [&_img]:my-4"
-              style={{ fontFamily: "var(--font-body), 'Glancyr', sans-serif" }}
+              style={{ fontFamily: "var(--font-body)" }}
               dangerouslySetInnerHTML={{ __html: sanitizedPreviewValue }}
             />
           ) : (

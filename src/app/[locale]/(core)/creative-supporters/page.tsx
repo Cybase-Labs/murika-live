@@ -257,7 +257,7 @@ function CreativeSupportersPage() {
             {/* Center Content */}
             <div className="max-w-3xl space-y-6 md:space-y-8">
               <div>
-                <h1 className="text-4xl md:text-5xl lg:text-6xl mb-4 md:mb-5 uppercase">
+                <h1 className="page-title">
                   <span className="block">{t('findJobHeroTitle')} </span>
                   <span className="text-primary font-blocklyn font-black tracking-wider"> {t('findJobHeroTitle1')}</span>
                 </h1>
@@ -357,7 +357,7 @@ function CreativeSupportersPage() {
         <div className="max-w-7xl mx-auto">
           <div className="mb-8">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <h2 className="text-3xl md:text-4xl tracking-wider font-semibold text-primary uppercase">{t('creativeSupportersPageTitle')}</h2>
+              <h2 className="page-title text-primary">{t('creativeSupportersPageTitle')}</h2>
               <div className="inline-flex rounded-full border border-gray-200 bg-white p-1">
                 <button
                   type="button"

@@ -1683,7 +1683,7 @@ function PaymentGate({
 
           <h1
             className="mt-6 max-w-5xl text-2xl font-bold uppercase leading-[0.86] tracking-wide text-white md:text-4xl lg:text-5xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {event.title}
           </h1>
@@ -1869,7 +1869,7 @@ function LoginRequiredGate({
 
           <h1
             className="mt-6 max-w-4xl text-2xl font-bold uppercase leading-[0.9] tracking-wide text-white md:text-4xl lg:text-5xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {event.title || 'Livestream'}
           </h1>
@@ -3062,7 +3062,7 @@ function StreamUnavailableHero({
 
           <h1
             className="mt-4 max-w-2xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white drop-shadow-[0_3px_18px_rgba(0,0,0,0.95)] sm:text-4xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {title}
           </h1>
@@ -3175,7 +3175,7 @@ function PlaybackStatusScreen({
 
             <h1
               className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
-              style={{ fontFamily: 'Glancyr' }}
+              style={{ fontFamily: 'var(--font-body)' }}
             >
               {isBlocked ? 'This session is not active' : 'Confirming playback session'}
             </h1>
@@ -3261,7 +3261,7 @@ function BroadcastWaitingOverlay({
 
             <h1
               className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
-              style={{ fontFamily: 'Glancyr' }}
+              style={{ fontFamily: 'var(--font-body)' }}
             >
               {title}
             </h1>

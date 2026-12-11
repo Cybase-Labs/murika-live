@@ -222,7 +222,7 @@ export default function BrowseVideosPage({ params }: Props) {
                             <div className="max-w-5xl">
                                 <h1
                                     className="max-w-5xl text-3xl font-black uppercase leading-[0.88] tracking-wide text-white sm:text-4xl md:text-5xl lg:text-[3.3rem]"
-                                    style={{ fontFamily: "Glancyr" }}
+                                    style={{ fontFamily: 'var(--font-body)' }}
                                 >
                                     Learn, watch, and unlock creative videos.
                                 </h1>
@@ -254,7 +254,7 @@ export default function BrowseVideosPage({ params }: Props) {
                         <div>
                             <h2
                                 className="mt-4 text-2xl font-black uppercase leading-none tracking-tight text-white md:text-3xl"
-                                style={{ fontFamily: "Glancyr" }}
+                                style={{ fontFamily: 'var(--font-body)' }}
                             >
                                 Videos on Demand
                             </h2>

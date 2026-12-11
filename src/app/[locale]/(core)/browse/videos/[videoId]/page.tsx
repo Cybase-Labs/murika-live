@@ -511,7 +511,7 @@ export default function VodPlayerPage({ params }: Props) {
 
           <h1
             className="mt-5 text-3xl font-black uppercase md:text-5xl"
-            style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             Checking access
           </h1>
@@ -558,7 +558,7 @@ export default function VodPlayerPage({ params }: Props) {
                 <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
                   <h1
                     className="max-w-3xl text-3xl font-black uppercase leading-tight md:text-5xl"
-                    style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                    style={{ fontFamily: 'var(--font-body)' }}
                   >
                     Sign in to watch
                   </h1>
@@ -573,7 +573,7 @@ export default function VodPlayerPage({ params }: Props) {
               <div className="border-t border-white/10 bg-[#0b0a13] p-6">
                 <h2
                   className="line-clamp-2 text-2xl font-black uppercase"
-                  style={{ fontFamily: 'Glancyr' }}
+                  style={{ fontFamily: 'var(--font-body)' }}
                 >
                   {video?.title || 'Video on demand'}
                 </h2>
@@ -591,7 +591,7 @@ export default function VodPlayerPage({ params }: Props) {
 
               <h2
                 className="mt-4 text-3xl font-black uppercase leading-tight"
-                style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                style={{ fontFamily: 'var(--font-body)' }}
               >
                 {video?.title || 'Video on demand'}
               </h2>
@@ -659,7 +659,7 @@ export default function VodPlayerPage({ params }: Props) {
         <div className="max-w-lg text-center">
           <h1
             className="text-3xl font-black uppercase md:text-5xl"
-            style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {isMissing ? 'Video not found' : 'We could not load this video'}
           </h1>
@@ -757,7 +757,7 @@ export default function VodPlayerPage({ params }: Props) {
                   <div className="max-w-md">
                     <h2
                       className="text-2xl font-black uppercase md:text-4xl"
-                      style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                      style={{ fontFamily: 'var(--font-body)' }}
                     >
                       Playback unavailable
                     </h2>
