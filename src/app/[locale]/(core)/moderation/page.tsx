@@ -13,7 +13,7 @@ export default function ModerationDashboardPage() {
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-8">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-murika-yellow">Moderator Desk</p>
-          <h1 className="mt-1 text-4xl font-black uppercase leading-none md:text-6xl">Live Moderation</h1>
+          <h1 className="page-title">Live Moderation</h1>
           <p className="mt-3 max-w-2xl text-white/70">Dummy moderation dashboard for slow mode, bans, filtered words, and live message review.</p>
         </header>
 

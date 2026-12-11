@@ -52,8 +52,7 @@ import { isTokenExpired } from '@/utils/tokenUtils';
 
 const MURIKA_MAIN_URL = process.env.NEXT_PUBLIC_MURIKA_MAIN_URL || 'https://murika.rw';
 
-const NAV_FONT_FAMILY =
-  'var(--font-body), "Glancyr", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif';
+const NAV_FONT_FAMILY = 'var(--font-body)';
 
 const isUnauthorizedError = (error: unknown): boolean => {
   const status = (error as any)?.response?.status;

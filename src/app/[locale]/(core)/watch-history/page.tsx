@@ -205,10 +205,7 @@ export default function WatchHistoryPage() {
               Viewer Library
             </div>
 
-            <h1
-              className="mt-5 text-4xl font-black uppercase leading-[0.86] text-white md:text-6xl lg:text-7xl"
-              style={{ fontFamily: 'Glancyr' }}
-            >
+            <h1 className="page-title mt-5 text-white">
               Watch History
             </h1>
 

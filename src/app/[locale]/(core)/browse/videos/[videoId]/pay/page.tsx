@@ -479,7 +479,7 @@ export default function VodPaymentPage({ params }: Props) {
         <div className="max-w-lg text-center">
           <h1
             className="text-3xl font-black uppercase md:text-5xl"
-            style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {isMissing ? 'Video not found' : 'We could not load this video'}
           </h1>
@@ -541,7 +541,7 @@ export default function VodPaymentPage({ params }: Props) {
                 <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
                   <h1
                     className="text-3xl font-black uppercase leading-tight md:text-5xl"
-                    style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                    style={{ fontFamily: 'var(--font-body)' }}
                   >
                     Login before payment
                   </h1>
@@ -560,7 +560,7 @@ export default function VodPaymentPage({ params }: Props) {
 
               <h2
                 className="mt-4 text-3xl font-black uppercase leading-tight"
-                style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                style={{ fontFamily: 'var(--font-body)' }}
               >
                 {displayVideo.title}
               </h2>
@@ -627,7 +627,7 @@ export default function VodPaymentPage({ params }: Props) {
               <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
                 <h1
                   className="max-w-3xl text-3xl font-black uppercase leading-tight md:text-5xl"
-                  style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                  style={{ fontFamily: 'var(--font-body)' }}
                 >
                   Unlock this video
                 </h1>
@@ -642,7 +642,7 @@ export default function VodPaymentPage({ params }: Props) {
             <div className="border-t border-white/10 bg-[#0b0a13] p-6">
               <h2
                 className="line-clamp-2 text-2xl font-black uppercase"
-                style={{ fontFamily: 'Glancyr' }}
+                style={{ fontFamily: 'var(--font-body)' }}
               >
                 {displayVideo.title}
               </h2>
@@ -662,7 +662,7 @@ export default function VodPaymentPage({ params }: Props) {
 
                 <h2
                   className="mt-5 text-2xl font-black uppercase"
-                  style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                  style={{ fontFamily: 'var(--font-body)' }}
                 >
                   Payment initiated
                 </h2>
@@ -709,7 +709,7 @@ export default function VodPaymentPage({ params }: Props) {
 
                 <h2
                   className="mt-4 text-3xl font-black uppercase leading-tight"
-                  style={{ fontFamily: 'Glancyr, Impact, sans-serif' }}
+                  style={{ fontFamily: 'var(--font-body)' }}
                 >
                   {displayVideo.title}
                 </h2>

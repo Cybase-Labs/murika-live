@@ -1126,7 +1126,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
                 <h1
                   className="mt-4 max-w-4xl font-black uppercase leading-[0.92] tracking-wide text-white sm:text-5xl md:text-6xl lg:text-[4rem]"
-                  style={{ fontFamily: 'Glancyr' }}
+                  style={{ fontFamily: 'var(--font-body)' }}
                 >
                   {heroTitle}
                 </h1>

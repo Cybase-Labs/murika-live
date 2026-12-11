@@ -2615,11 +2615,11 @@ function PromoBanner() {
               {t('promo.label')}
             </p>
 
-            <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
+            <h2 className="page-title text-white">
               {t('promo.title')}
               <br />
               {t('promo.titleLine2')}
-            </h3>
+            </h2>
 
             <p className="mt-2 text-sm text-white/78">{t('promo.description')}</p>
           </div>
@@ -3931,10 +3931,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                   </div>
                 )}
 
-                <h1
-                  className="mb-5 max-w-3xl text-left text-3xl uppercase leading-[0.95] tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl"
-                  style={{ fontFamily: 'Glancyr' }}
-                >
+                <h1 className="page-title mb-5 max-w-3xl text-left text-white">
                   {heroCtaItem.title}
                 </h1>
 

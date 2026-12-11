@@ -424,7 +424,7 @@ function CreativesPage() {
           {/* Center Content */}
           <div className="flex justify-center items-center min-h-[500px] md:min-h-[400px] relative z-10">
             <div className="text-center max-w-3xl px-4">
-              <h1 className="text-1xl md:text-2xl lg:text-3xl text-gray-900 mt-12 lg:mt-0 mb-6 w-full md:max-w-2xl uppercase">
+              <h1 className="page-title w-full text-gray-900 md:max-w-2xl">
                 <span className="block ">{t('creativeHeroTitle')} </span>
 
                 {/* <span className="text-primary font-blocklyn font-black tracking-wider"> {t('creativeHeroTitle2')}</span> */}
@@ -451,9 +451,9 @@ function CreativesPage() {
         <div className="max-w-7xl mx-auto">
           <div className="mb-8">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <h1 className="text-3xl md:text-4xl tracking-wider font-semibold text-primary uppercase">
+              <h2 className="page-title text-primary">
                 {t('creativesPageTitle')}
-              </h1>
+              </h2>
               <div className="inline-flex rounded-full border border-gray-200 bg-white p-1">
                 <button
                   type="button"
