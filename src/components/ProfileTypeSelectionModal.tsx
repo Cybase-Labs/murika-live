@@ -412,7 +412,7 @@ export default function ProfileTypeSelectionModal({
                   href={buildPath('/')}
                   className="text-center font-bold text-primary shrink-0 tracking-tight hover:opacity-80 transition-opacity"
                 >
-                  <Logo width={100} height={100} />
+                  <Logo width={58} height={100} />
                 </Link>
 
                 <h2 className="text-3xl md:text-4xl tracking-wider font-semibold mb-2 uppercase">

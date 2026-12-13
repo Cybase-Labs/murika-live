@@ -1,3 +1,8 @@
+@import "tailwindcss";
+
+/* Class-based dark mode (toggled via .dark on <html>) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Community: Use Glancyr font for all community pages */
 .community-shell, .community-shell * {
   font-family: 'Glancyr', sans-serif !important;
@@ -18,11 +23,6 @@
   font-size: 14px !important;
 }
 
-@import "tailwindcss";
-
-/* Class-based dark mode (toggled via .dark on <html>) */
-@custom-variant dark (&:where(.dark, .dark *));
-
 .irembopay-button-clicked {
   opacity: 1 !important;
 }
@@ -40,29 +40,29 @@
 /* Runtime theme tokens: values live in :root / .dark below.
    `inline` makes utilities reference the vars directly so they flip with .dark. */
 @theme inline {
-  --color-primary: var(--color-primary);
-  --color-secondary: var(--color-secondary);
-  --color-light-gray: var(--color-light-gray);
-  --color-border-gray: var(--color-border-gray);
-  --color-text-black: var(--color-text-black);
-  --color-background: var(--color-background);
-  --color-background-card: var(--color-background-card);
-  --color-background-elevated: var(--color-background-elevated);
-  --color-dashboard-canvas: var(--color-dashboard-canvas);
-  --color-dashboard-surface: var(--color-dashboard-surface);
-  --color-border: var(--color-border);
-  --color-border-subtle: var(--color-border-subtle);
-  --color-subtle: var(--color-border-subtle);
-  --color-text: var(--color-text);
-  --color-text-secondary: var(--color-text-secondary);
-  --color-text-muted: var(--color-text-muted);
-  --color-brand-red: var(--color-brand-red);
-  --color-brand-orange: var(--color-brand-orange);
-  --color-murika-yellow: var(--color-murika-yellow);
-  --color-murika-lime: var(--color-murika-lime);
-  --color-murika-purple: var(--color-murika-purple);
-  --color-murika-deep-purple: var(--color-murika-deep-purple);
-  --color-murika-orange: var(--color-murika-orange);
+  --color-primary: var(--murika-primary);
+  --color-secondary: var(--murika-secondary);
+  --color-light-gray: var(--murika-light-gray);
+  --color-border-gray: var(--murika-border-gray);
+  --color-text-black: var(--murika-text-black);
+  --color-background: var(--murika-background);
+  --color-background-card: var(--murika-background-card);
+  --color-background-elevated: var(--murika-background-elevated);
+  --color-dashboard-canvas: var(--murika-dashboard-canvas);
+  --color-dashboard-surface: var(--murika-dashboard-surface);
+  --color-border: var(--murika-border);
+  --color-border-subtle: var(--murika-border-subtle);
+  --color-subtle: var(--murika-border-subtle);
+  --color-text: var(--murika-text);
+  --color-text-secondary: var(--murika-text-secondary);
+  --color-text-muted: var(--murika-text-muted);
+  --color-brand-red: var(--murika-brand-red);
+  --color-brand-orange: var(--murika-brand-orange);
+  --color-murika-yellow: var(--murika-yellow);
+  --color-murika-lime: var(--murika-lime);
+  --color-murika-purple: var(--murika-purple);
+  --color-murika-deep-purple: var(--murika-deep-purple);
+  --color-murika-orange: var(--murika-orange);
 }
 
 /* smooth scroll */
@@ -130,7 +130,7 @@ h6 {
 /* Slim, theme-aware scrollbars inside the dashboard */
 .murika-dashboard * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
+  scrollbar-color: var(--murika-border) transparent;
 }
 
 .murika-dashboard *::-webkit-scrollbar {
@@ -143,21 +143,21 @@ h6 {
 }
 
 .murika-dashboard *::-webkit-scrollbar-thumb {
-  background-color: var(--color-border);
+  background-color: var(--murika-border);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 .murika-dashboard *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-text-muted);
+  background-color: var(--murika-text-muted);
 }
 
 /* ── Dashboard backdrop ──
    Light: flat near-white canvas (sidebar stays solid white).
    Dark: brand glow anchored to the right edge, matching the dark reference. */
 .murika-dashboard {
-  background: var(--color-dashboard-canvas);
+  background: var(--murika-dashboard-canvas);
 }
 
 .dark .murika-dashboard {
@@ -171,7 +171,7 @@ h6 {
 
 /* Sidebar rail: solid surface that separates from the canvas without a hard line */
 .dashboard-rail {
-  background: var(--color-background-card);
+  background: var(--murika-background-card);
 }
 
 .dark .dashboard-rail {
@@ -183,7 +183,7 @@ h6 {
 .dashboard-card {
   border-radius: 20px;
   border: 1px solid transparent;
-  background: var(--color-background-card);
+  background: var(--murika-background-card);
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 14px 34px -30px rgba(16, 24, 40, 0.35);
   transition: box-shadow 0.28s ease, transform 0.28s ease;
 }
@@ -205,7 +205,7 @@ h6 {
 .dashboard-card-flat {
   border-radius: 20px;
   border: 1px solid transparent;
-  background: var(--color-background-card);
+  background: var(--murika-background-card);
 }
 
 .dark .dashboard-card-flat {
@@ -267,6 +267,31 @@ h6 {
     url('/images/bg1.png'),
     url('/images/bg2.png');
   min-height: 100vh;
+}
+
+/* The profile completion wizard uses white form controls even when the page theme is dark.
+   Give every control and unstyled label a readable foreground within that flow. */
+.profile-completion-form {
+  color: #1f2937;
+}
+
+.profile-completion-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.profile-completion-form textarea,
+.profile-completion-form select {
+  color: #111827;
+}
+
+.profile-completion-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"])::placeholder,
+.profile-completion-form textarea::placeholder {
+  color: #6b7280;
+  opacity: 1;
+}
+
+.profile-completion-form input:disabled,
+.profile-completion-form textarea:disabled,
+.profile-completion-form select:disabled {
+  color: #4b5563;
+  opacity: 1;
 }
 
 
@@ -425,61 +450,61 @@ h6 {
 
 :root {
   /* Light theme (default) - reference design */
-  --color-primary: #f71849;
-  --color-secondary: #606060;
-  --color-light-gray: #F9FAFB;
-  --color-border-gray: #EAECF0;
-  --color-text-black: #3B424E;
-  --color-brand-red: #f71849;
-  --color-brand-orange: #f98d21;
-  --color-murika-yellow: #fed41e;
-  --color-murika-lime: #aee50b;
-  --color-murika-purple: #9867f6;
-  --color-murika-deep-purple: #582898;
-  --color-murika-orange: #f98d21;
+  --murika-primary: #f71849;
+  --murika-secondary: #606060;
+  --murika-light-gray: #F9FAFB;
+  --murika-border-gray: #EAECF0;
+  --murika-text-black: #3B424E;
+  --murika-brand-red: #f71849;
+  --murika-brand-orange: #f98d21;
+  --murika-yellow: #fed41e;
+  --murika-lime: #aee50b;
+  --murika-purple: #9867f6;
+  --murika-deep-purple: #582898;
+  --murika-orange: #f98d21;
 
   /* Light theme semantic colors - soft canvas, white surfaces */
-  --color-background: #F1F1F4;
-  --color-background-card: #ffffff;
-  --color-background-elevated: #F6F6F8;
+  --murika-background: #F1F1F4;
+  --murika-background-card: #ffffff;
+  --murika-background-elevated: #F6F6F8;
   /* Dashboard canvas / surface: gray that reads almost white, never pure white */
-  --color-dashboard-canvas: #F2F2F4;
-  --color-dashboard-surface: #F7F7F9;
+  --murika-dashboard-canvas: #F2F2F4;
+  --murika-dashboard-surface: #F7F7F9;
   /* Subtle borders */
-  --color-border: #E9E9EE;
-  --color-border-subtle: #F2F2F5;
-  --color-text: #16161C;
-  --color-text-secondary: #575762;
-  --color-text-muted: #9494A1;
+  --murika-border: #E9E9EE;
+  --murika-border-subtle: #F2F2F5;
+  --murika-text: #16161C;
+  --murika-text-secondary: #575762;
+  --murika-text-muted: #9494A1;
   color-scheme: light;
 }
 
 /* Dark theme */
 .dark {
-  --color-primary: #f71849;
-  --color-secondary: #606060;
-  --color-light-gray: #1a1a24;
-  --color-border-gray: #2a2a35;
-  --color-text-black: #e5e7eb;
-  --color-brand-red: #f71849;
-  --color-brand-orange: #f98d21;
-  --color-murika-yellow: #fed41e;
-  --color-murika-lime: #aee50b;
-  --color-murika-purple: #9867f6;
-  --color-murika-deep-purple: #582898;
-  --color-murika-orange: #f98d21;
+  --murika-primary: #f71849;
+  --murika-secondary: #606060;
+  --murika-light-gray: #1a1a24;
+  --murika-border-gray: #2a2a35;
+  --murika-text-black: #e5e7eb;
+  --murika-brand-red: #f71849;
+  --murika-brand-orange: #f98d21;
+  --murika-yellow: #fed41e;
+  --murika-lime: #aee50b;
+  --murika-purple: #9867f6;
+  --murika-deep-purple: #582898;
+  --murika-orange: #f98d21;
 
   /* Dark theme semantic colors */
-  --color-background: #08080B;
-  --color-background-card: #14141B;
-  --color-background-elevated: #1C1C25;
-  --color-dashboard-canvas: #0A0A0F;
-  --color-dashboard-surface: #121218;
-  --color-border: rgba(255, 255, 255, 0.09);
-  --color-border-subtle: rgba(255, 255, 255, 0.055);
-  --color-text: #F2F2F5;
-  --color-text-secondary: #A5A5B2;
-  --color-text-muted: #71717E;
+  --murika-background: #08080B;
+  --murika-background-card: #14141B;
+  --murika-background-elevated: #1C1C25;
+  --murika-dashboard-canvas: #0A0A0F;
+  --murika-dashboard-surface: #121218;
+  --murika-border: rgba(255, 255, 255, 0.09);
+  --murika-border-subtle: rgba(255, 255, 255, 0.055);
+  --murika-text: #F2F2F5;
+  --murika-text-secondary: #A5A5B2;
+  --murika-text-muted: #71717E;
   color-scheme: dark;
 }
 
@@ -487,157 +512,157 @@ h6 {
    These ensure `text-primary` / `bg-primary` work even if
    Tailwind generation misses them. */
 .text-primary {
-  color: var(--color-primary) !important;
+  color: var(--murika-primary) !important;
 }
 
 .bg-primary {
-  background-color: var(--color-primary) !important;
+  background-color: var(--murika-primary) !important;
 }
 
 .text-secondary {
-  color: var(--color-secondary) !important;
+  color: var(--murika-secondary) !important;
 }
 
 .bg-secondary {
-  background-color: var(--color-secondary) !important;
+  background-color: var(--murika-secondary) !important;
 }
 
 .border-primary {
-  border-color: var(--color-primary) !important;
+  border-color: var(--murika-primary) !important;
 }
 
 .border-secondary {
-  border-color: var(--color-secondary) !important;
+  border-color: var(--murika-secondary) !important;
 }
 
 /* Brand color fallback utilities */
 .text-brand-red {
-  color: var(--color-brand-red) !important;
+  color: var(--murika-brand-red) !important;
 }
 
 .bg-brand-red {
-  background-color: var(--color-brand-red) !important;
+  background-color: var(--murika-brand-red) !important;
 }
 
 .border-brand-red {
-  border-color: var(--color-brand-red) !important;
+  border-color: var(--murika-brand-red) !important;
 }
 
 .ring-brand-red {
-  --tw-ring-color: var(--color-brand-red) !important;
+  --tw-ring-color: var(--murika-brand-red) !important;
 }
 
 .text-brand-orange {
-  color: var(--color-brand-orange) !important;
+  color: var(--murika-brand-orange) !important;
 }
 
 .bg-brand-orange {
-  background-color: var(--color-brand-orange) !important;
+  background-color: var(--murika-brand-orange) !important;
 }
 
 .border-brand-orange {
-  border-color: var(--color-brand-orange) !important;
+  border-color: var(--murika-brand-orange) !important;
 }
 
 .ring-brand-orange {
-  --tw-ring-color: var(--color-brand-orange) !important;
+  --tw-ring-color: var(--murika-brand-orange) !important;
 }
 
 .text-murika-yellow {
-  color: var(--color-murika-yellow) !important;
+  color: var(--murika-yellow) !important;
 }
 
 .bg-murika-yellow {
-  background-color: var(--color-murika-yellow) !important;
+  background-color: var(--murika-yellow) !important;
 }
 
 .border-murika-yellow {
-  border-color: var(--color-murika-yellow) !important;
+  border-color: var(--murika-yellow) !important;
 }
 
 .ring-murika-yellow {
-  --tw-ring-color: var(--color-murika-yellow) !important;
+  --tw-ring-color: var(--murika-yellow) !important;
 }
 
 .text-murika-lime {
-  color: var(--color-murika-lime) !important;
+  color: var(--murika-lime) !important;
 }
 
 .bg-murika-lime {
-  background-color: var(--color-murika-lime) !important;
+  background-color: var(--murika-lime) !important;
 }
 
 .border-murika-lime {
-  border-color: var(--color-murika-lime) !important;
+  border-color: var(--murika-lime) !important;
 }
 
 .ring-murika-lime {
-  --tw-ring-color: var(--color-murika-lime) !important;
+  --tw-ring-color: var(--murika-lime) !important;
 }
 
 .text-murika-purple {
-  color: var(--color-murika-purple) !important;
+  color: var(--murika-purple) !important;
 }
 
 .bg-murika-purple {
-  background-color: var(--color-murika-purple) !important;
+  background-color: var(--murika-purple) !important;
 }
 
 .border-murika-purple {
-  border-color: var(--color-murika-purple) !important;
+  border-color: var(--murika-purple) !important;
 }
 
 .ring-murika-purple {
-  --tw-ring-color: var(--color-murika-purple) !important;
+  --tw-ring-color: var(--murika-purple) !important;
 }
 
 .text-murika-deep-purple {
-  color: var(--color-murika-deep-purple) !important;
+  color: var(--murika-deep-purple) !important;
 }
 
 .bg-murika-deep-purple {
-  background-color: var(--color-murika-deep-purple) !important;
+  background-color: var(--murika-deep-purple) !important;
 }
 
 .border-murika-deep-purple {
-  border-color: var(--color-murika-deep-purple) !important;
+  border-color: var(--murika-deep-purple) !important;
 }
 
 .ring-murika-deep-purple {
-  --tw-ring-color: var(--color-murika-deep-purple) !important;
+  --tw-ring-color: var(--murika-deep-purple) !important;
 }
 
 .text-murika-orange {
-  color: var(--color-murika-orange) !important;
+  color: var(--murika-orange) !important;
 }
 
 .bg-murika-orange {
-  background-color: var(--color-murika-orange) !important;
+  background-color: var(--murika-orange) !important;
 }
 
 .border-murika-orange {
-  border-color: var(--color-murika-orange) !important;
+  border-color: var(--murika-orange) !important;
 }
 
 .ring-murika-orange {
-  --tw-ring-color: var(--color-murika-orange) !important;
+  --tw-ring-color: var(--murika-orange) !important;
 }
 
 /* Hover fallback utility classes for primary colors */
 .hover\:text-primary:hover {
-  color: var(--color-primary) !important;
+  color: var(--murika-primary) !important;
 }
 
 .hover\:bg-primary:hover {
-  background-color: var(--color-primary) !important;
+  background-color: var(--murika-primary) !important;
 }
 
 .hover\:border-primary:hover {
-  border-color: var(--color-primary) !important;
+  border-color: var(--murika-primary) !important;
 }
 
 .hover\:ring-primary:hover {
-  --tw-ring-color: var(--color-primary) !important;
+  --tw-ring-color: var(--murika-primary) !important;
 }
 
 /* Force app body font inside rendered resource HTML content */
@@ -652,8 +677,8 @@ h6 {
 }
 
 body {
-  background: var(--color-background);
-  color: var(--color-text);
+  background: var(--murika-background);
+  color: var(--murika-text);
   font-family: var(--font-body), 'Glancyr', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   margin: 0;
   padding: 0;
