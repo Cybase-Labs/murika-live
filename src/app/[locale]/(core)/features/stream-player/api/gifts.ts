@@ -8,12 +8,6 @@ export function sendStreamGift(
     phoneNumber?: string;
     message?: string;
     provider?: 'irembo' | 'mobile_money';
-    paymentProvider?: 'irembo' | 'mobile_money';
-    payment_provider?: 'irembo' | 'mobile_money';
-    callbackUrl?: string;
-    callback_url?: string;
-    webhookUrl?: string;
-    webhook_url?: string;
   }
 ) {
   return apiFetch<GiftResponse>('/api/v1/gifts', {
@@ -24,12 +18,6 @@ export function sendStreamGift(
       amount: body.amount,
       message: body.message || undefined,
       provider: body.provider,
-      paymentProvider: body.paymentProvider,
-      payment_provider: body.payment_provider,
-      callbackUrl: body.callbackUrl,
-      callback_url: body.callback_url,
-      webhookUrl: body.webhookUrl,
-      webhook_url: body.webhook_url,
     }),
   });
 }

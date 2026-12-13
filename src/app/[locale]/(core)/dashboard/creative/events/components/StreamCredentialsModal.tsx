@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { AlertTriangle, Copy, ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
@@ -98,7 +99,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
     void loadCredentials();
   }, [loadCredentials]);
 
-  if (!event) return null;
+  if (!event || typeof document === "undefined") return null;
 
   const copyValue = async (label: string, value: string) => {
     if (!value) return;
@@ -162,20 +163,21 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 px-4 py-6">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/75 backdrop-blur-sm">
       <button
         type="button"
         aria-label="Close stream credentials"
-        className="absolute inset-0 cursor-default"
+        className="fixed inset-0 cursor-default"
         onClick={onClose}
       />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="stream-credentials-title"
-        className="relative w-full max-w-2xl rounded-[24px] border border-border bg-background-card p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] md:p-6"
-      >
+      <div className="relative flex min-h-full items-center justify-center px-4 py-6">
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stream-credentials-title"
+          className="relative my-auto w-full max-w-2xl rounded-[24px] border border-border bg-background-card p-5 shadow-[0_24px_70px_-24px_rgba(16,24,40,0.55)] md:p-6"
+        >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
@@ -301,7 +303,9 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
             </Link>
           )}
         </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </div>,
+    document.body,
   );
 }

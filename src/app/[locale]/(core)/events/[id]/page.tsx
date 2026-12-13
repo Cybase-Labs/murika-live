@@ -17,6 +17,7 @@ import LoginModal from '@/components/auth/LoginModal'
 import { withAuth } from '@/hoc/withAuth'
 import { getAuthToken } from '@/services/auth'
 import { getEventById, registerForEvent, externalRegisterForEvent, deleteEvent, cancelEvent } from '@/services/events'
+import { isViewerEventOwner } from '@/lib/eventOwnership'
 import { getCurrentUserProfile } from '@/services/profile'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -275,8 +276,8 @@ END:VCALENDAR`
     )
   }
 
-  const isOwner = currentUser?.data?.id === event.speakers?.[0]?.profileUserId;
-  const storedRole = localStorage.getItem('userRole');
+  const isOwner = isViewerEventOwner(event as any);
+  const storedRole = typeof window !== 'undefined' ? localStorage.getItem('userRole') : null;
   const isAdmin = storedRole === 'ADMIN'
   const canEdit = isOwner
   const canDelete = isOwner || isAdmin
@@ -362,7 +363,7 @@ END:VCALENDAR`
               <div className="bg-white rounded-2xl shadow-sm p-8">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
-                    <h1 className="uppercase text-[20px] md:text-[24px] text-gray-900 mb-4 leading-tight" style={{ fontFamily: "Glancyr" }}>
+                    <h1 className="uppercase text-[20px] md:text-[24px] text-gray-900 mb-4 leading-tight" style={{ fontFamily: 'var(--font-body)' }}>
                       {event.title}
                     </h1>
                     <div className="flex items-center gap-2">

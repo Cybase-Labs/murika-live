@@ -1,17 +1,16 @@
+/* Must stay first: @import rules after any style rule are dropped, which silently
+   removes every Tailwind utility on fresh page loads (HMR tabs mask the failure). */
 @import "tailwindcss";
 
-/* Class-based dark mode (toggled via .dark on <html>) */
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* Community: Use Glancyr font for all community pages */
+/* Community: inherit the global body font on all community pages */
 .community-shell, .community-shell * {
-  font-family: 'Glancyr', sans-serif !important;
+  font-family: var(--font-body) !important;
 }
 
 /* Community sidebar group list: font size and border */
 
 .community-sidebar-group {
-  font-family: 'Glancyr', sans-serif !important;
+  font-family: var(--font-body) !important;
   font-size: 14px !important;
   border-top: 1px solid #ece6f7;
 }
@@ -19,9 +18,12 @@
 /* Sidebar group info and all community group text */
 .community-group-sidebar, .community-group-sidebar *,
 .community-group-text, .community-group-text * {
-  font-family: 'Glancyr', sans-serif !important;
+  font-family: var(--font-body) !important;
   font-size: 14px !important;
 }
+
+/* Class-based dark mode (toggled via .dark on <html>) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 .irembopay-button-clicked {
   opacity: 1 !important;
@@ -31,10 +33,35 @@
   color: #fff !important;
 }
 
-@theme {
-  --font-blocklyn: var(--font-blocklyn), "Blocklyn", sans-serif;
-  --font-heading: var(--font-heading), "Vortania", sans-serif;
-  --font-body: var(--font-body), "Glancyr", sans-serif;
+@theme static {
+  --font-sans: 'Bricolage Grotesque', Arial, sans-serif;
+  --font-body: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-blocklyn: var(--font-sans);
+  --font-glancyr: var(--font-sans);
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/public-profile/Bricolage-Grotesque-latin-ext.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/public-profile/Bricolage-Grotesque-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Runtime theme tokens: values live in :root / .dark below.
@@ -226,7 +253,7 @@ h6 {
 }
 
 .dashboard-panel-fade {
-  animation: dashboardFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dashboardFadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes dashboardFadeUp {
@@ -247,12 +274,12 @@ h6 {
 } */
 
 .rich-text {
-  font-family: 'Glancyr', sans-serif !important;
+  font-family: var(--font-body) !important;
   color: #000 !important;
 }
 
 .rich-text * {
-  font-family: 'Glancyr', sans-serif !important;
+  font-family: var(--font-body) !important;
   color: #000 !important;
 }
 
@@ -269,250 +296,122 @@ h6 {
   min-height: 100vh;
 }
 
-/* The profile completion wizard uses white form controls even when the page theme is dark.
-   Give every control and unstyled label a readable foreground within that flow. */
-.profile-completion-form {
-  color: #1f2937;
-}
-
-.profile-completion-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-.profile-completion-form textarea,
-.profile-completion-form select {
-  color: #111827;
-}
-
-.profile-completion-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"])::placeholder,
-.profile-completion-form textarea::placeholder {
-  color: #6b7280;
-  opacity: 1;
-}
-
-.profile-completion-form input:disabled,
-.profile-completion-form textarea:disabled,
-.profile-completion-form select:disabled {
-  color: #4b5563;
-  opacity: 1;
-}
-
-
-/* Font Families:
-   - Glancyr (body): Loaded via Next.js localFont in layout.tsx as --font-body
-   - Vortania (heading): Loaded via Next.js localFont in layout.tsx as --font-heading
-   All headings (h1-h6) use Vortania, body text uses Glancyr */
-
-/* Vortania Font Family - For headings */
-@font-face {
-  font-family: 'Vortania';
-  src: url('/fonts/vortania/VORTANIA-Regular.woff2') format('woff2'),
-    url('/fonts/vortania/VORTANIA-Regular.woff') format('woff');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-
-@font-face {
-  font-family: 'Blocklyn';
-  src: url('/fonts/blocklyn/Blocklyn-Condensed.woff2') format('woff2'),
-    url('/fonts/blocklyn/Blocklyn-Condensed.woff') format('woff');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* Glancyr Font Family - For body text */
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-Thin.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-Thin.woff') format('woff');
-  font-weight: 100;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-ThinItalic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-ThinItalic.woff') format('woff');
-  font-weight: 100;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-ExtraLight.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-ExtraLight.woff') format('woff');
-  font-weight: 200;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-ExtraLightItalic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-ExtraLightItalic.woff') format('woff');
-  font-weight: 200;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-Light.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-Light.woff') format('woff');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-LightItalic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-LightItalic.woff') format('woff');
-  font-weight: 300;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-Regular.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-Regular.woff') format('woff');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-Italic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-Italic.woff') format('woff');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-Medium.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-Medium.woff') format('woff');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-MediumItalic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-MediumItalic.woff') format('woff');
-  font-weight: 500;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-SemiBold.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-SemiBold.woff') format('woff');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-SemiBoldItalic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-SemiBoldItalic.woff') format('woff');
-  font-weight: 600;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-Bold.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-Bold.woff') format('woff');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Glancyr';
-  src: url('/fonts/glancyr/Glancyr-BoldItalic.woff2') format('woff2'),
-    url('/fonts/glancyr/Glancyr-BoldItalic.woff') format('woff');
-  font-weight: 700;
-  font-style: italic;
-  font-display: swap;
-}
-
 
 :root {
   /* Light theme (default) - reference design */
-  --murika-primary: #f71849;
-  --murika-secondary: #606060;
-  --murika-light-gray: #F9FAFB;
-  --murika-border-gray: #EAECF0;
-  --murika-text-black: #3B424E;
-  --murika-brand-red: #f71849;
-  --murika-brand-orange: #f98d21;
-  --murika-yellow: #fed41e;
-  --murika-lime: #aee50b;
-  --murika-purple: #9867f6;
-  --murika-deep-purple: #582898;
-  --murika-orange: #f98d21;
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #F9FAFB;
+  --color-border-gray: #EAECF0;
+  --color-text-black: #3B424E;
+  --color-brand-red: #f71849;
+  --color-brand-orange: #f98d21;
+  --color-murika-yellow: #fed41e;
+  --color-murika-lime: #aee50b;
+  --color-murika-purple: #9867f6;
+  --color-murika-deep-purple: #582898;
+  --color-murika-orange: #f98d21;
 
   /* Light theme semantic colors - soft canvas, white surfaces */
-  --murika-background: #F1F1F4;
-  --murika-background-card: #ffffff;
-  --murika-background-elevated: #F6F6F8;
+  --color-background: #F1F1F4;
+  --color-background-card: #ffffff;
+  --color-background-elevated: #F6F6F8;
   /* Dashboard canvas / surface: gray that reads almost white, never pure white */
-  --murika-dashboard-canvas: #F2F2F4;
-  --murika-dashboard-surface: #F7F7F9;
+  --color-dashboard-canvas: #F2F2F4;
+  --color-dashboard-surface: #F7F7F9;
   /* Subtle borders */
-  --murika-border: #E9E9EE;
-  --murika-border-subtle: #F2F2F5;
-  --murika-text: #16161C;
-  --murika-text-secondary: #575762;
-  --murika-text-muted: #9494A1;
+  --color-border: #E9E9EE;
+  --color-border-subtle: #F2F2F5;
+  --color-text: #16161C;
+  --color-text-secondary: #575762;
+  --color-text-muted: #9494A1;
   color-scheme: light;
+  color: var(--color-text);
+  background-color: var(--color-background);
 }
 
 /* Dark theme */
 .dark {
-  --murika-primary: #f71849;
-  --murika-secondary: #606060;
-  --murika-light-gray: #1a1a24;
-  --murika-border-gray: #2a2a35;
-  --murika-text-black: #e5e7eb;
-  --murika-brand-red: #f71849;
-  --murika-brand-orange: #f98d21;
-  --murika-yellow: #fed41e;
-  --murika-lime: #aee50b;
-  --murika-purple: #9867f6;
-  --murika-deep-purple: #582898;
-  --murika-orange: #f98d21;
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #1a1a24;
+  --color-border-gray: #2a2a35;
+  --color-text-black: #e5e7eb;
+  --color-brand-red: #f71849;
+  --color-brand-orange: #f98d21;
+  --color-murika-yellow: #fed41e;
+  --color-murika-lime: #aee50b;
+  --color-murika-purple: #9867f6;
+  --color-murika-deep-purple: #582898;
+  --color-murika-orange: #f98d21;
 
   /* Dark theme semantic colors */
-  --murika-background: #08080B;
-  --murika-background-card: #14141B;
-  --murika-background-elevated: #1C1C25;
-  --murika-dashboard-canvas: #0A0A0F;
-  --murika-dashboard-surface: #121218;
-  --murika-border: rgba(255, 255, 255, 0.09);
-  --murika-border-subtle: rgba(255, 255, 255, 0.055);
-  --murika-text: #F2F2F5;
-  --murika-text-secondary: #A5A5B2;
-  --murika-text-muted: #71717E;
+  --color-background: #08080B;
+  --color-background-card: #14141B;
+  --color-background-elevated: #1C1C25;
+  --color-dashboard-canvas: #0A0A0F;
+  --color-dashboard-surface: #121218;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-subtle: rgba(255, 255, 255, 0.055);
+  --color-text: #F2F2F5;
+  --color-text-secondary: #A5A5B2;
+  --color-text-muted: #71717E;
   color-scheme: dark;
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
+/* Page-family theme locks.
+   The theme toggle (html.dark) only drives the home page and dashboards.
+   Every other route family keeps its designed palette, so text can never
+   end up light-on-white or dark-on-dark when the toggled theme differs.
+   `.shell-light` and `.shell-dark` rebind the tokens for their subtree. */
+.shell-light {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #F9FAFB;
+  --color-border-gray: #EAECF0;
+  --color-text-black: #3B424E;
+  --color-background: #F1F1F4;
+  --color-background-card: #ffffff;
+  --color-background-elevated: #F6F6F8;
+  --color-dashboard-canvas: #F2F2F4;
+  --color-dashboard-surface: #F7F7F9;
+  --color-border: #E9E9EE;
+  --color-border-subtle: #F2F2F5;
+  --color-text: #16161C;
+  --color-text-secondary: #575762;
+  --color-text-muted: #9494A1;
+  color-scheme: light;
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
+.shell-dark {
+  --color-primary: #f71849;
+  --color-secondary: #606060;
+  --color-light-gray: #1a1a24;
+  --color-border-gray: #2a2a35;
+  --color-text-black: #e5e7eb;
+  --color-background: #08080B;
+  --color-background-card: #14141B;
+  --color-background-elevated: #1C1C25;
+  --color-dashboard-canvas: #0A0A0F;
+  --color-dashboard-surface: #121218;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-subtle: rgba(255, 255, 255, 0.055);
+  --color-text: #F2F2F5;
+  --color-text-secondary: #A5A5B2;
+  --color-text-muted: #71717E;
+  color-scheme: dark;
+  color: var(--color-text);
+  background-color: var(--color-background);
 }
 
 /* Fallback utility classes for primary/secondary colors
    These ensure `text-primary` / `bg-primary` work even if
-   Tailwind generation misses them. */
-.text-primary {
-  color: var(--murika-primary) !important;
+   Tailwind generation misses them. */.text-primary {
+  color: var(--color-primary) !important;
 }
 
 .bg-primary {
@@ -668,7 +567,7 @@ h6 {
 /* Force app body font inside rendered resource HTML content */
 .resource-content-font,
 .resource-content-font * {
-  font-family: var(--font-body), 'Glancyr', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif !important;
+  font-family: var(--font-body) !important;
 }
 
 .resource-content-font p {
@@ -677,9 +576,9 @@ h6 {
 }
 
 body {
-  background: var(--murika-background);
-  color: var(--murika-text);
-  font-family: var(--font-body), 'Glancyr', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
@@ -693,17 +592,69 @@ body {
 .landing-page h4,
 .landing-page h5,
 .landing-page h6 {
-  font-family: Glancyr, Impact, sans-serif;
+  font-family: var(--font-heading);
 }
 
-/* All headings use Glancyr with Impact fallback */
+/* Landing page: the hero video stays dark in both themes, the content below it
+   follows the toggle. The rails are authored on a dark palette, so light mode
+   re-points the white token at ink; dark mode keeps its original look. */
+.landing-content {
+  --rail-fade-strong: rgba(5, 5, 11, 0.95);
+  --rail-fade-soft: rgba(5, 5, 11, 0.6);
+}
+
+html:not(.dark) main.landing-page {
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+html:not(.dark) .landing-content {
+  --color-white: var(--color-text);
+  --rail-fade-strong: rgba(241, 241, 244, 0.95);
+  --rail-fade-soft: rgba(241, 241, 244, 0.6);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+/* Keep white text on solid brand pills and on overlays that sit over dark media */
+html:not(.dark) .landing-content [class~="bg-primary"],
+html:not(.dark) .landing-content [class~="bg-brand-red"],
+html:not(.dark) .landing-content [class~="bg-black"],
+html:not(.dark) .landing-content [class*="bg-black/"],
+html:not(.dark) .landing-content [class~="bg-[#111]"],
+html:not(.dark) .landing-content .landing-solid-white {
+  --color-white: #ffffff;
+}
+
+/* Glass panels authored as white-on-dark gradients become light cards */
+html:not(.dark) .landing-content .landing-panel {
+  border-color: var(--color-border);
+  background: var(--color-background-card);
+  box-shadow: 0 10px 30px -26px rgba(16, 24, 40, 0.35);
+}
+
+/* All headings inherit the global heading font */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
-  font-family: Glancyr, Impact, sans-serif;
+  font-family: var(--font-heading);
+}
+
+.page-title {
+  font-family: var(--font-heading);
+  margin: 0 0 20px;
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.045em !important;
+  text-transform: none !important;
+  font-size: clamp(1.75rem, 3.5vw, 3rem) !important;
+}
+
+.large-hero h1.page-title {
+  font-size: clamp(2.9rem, 6.4vw, 5.5rem) !important;
 }
 
 /* Bottom sheet scroll styling */
@@ -856,23 +807,23 @@ h6 {
 
 /* ─── Community page component classes ─────────────────────────── */
 .anim-1 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.10s backwards;
 }
 
 .anim-2 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s backwards;
 }
 
 .anim-3 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.34s backwards;
 }
 
 .anim-4 {
-  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+  animation: fadeSlideUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.46s backwards;
 }
 
 .anim-5 {
-  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s both;
+  animation: scaleIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.20s backwards;
 }
 
 .ticker-track {

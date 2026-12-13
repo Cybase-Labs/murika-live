@@ -12,7 +12,7 @@ export default function CreatorAnalyticsPage() {
       <div className="mx-auto w-full max-w-7xl">
         <header className="mb-8">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-murika-yellow">Creator Analytics</p>
-          <h1 className="mt-1 text-4xl font-black uppercase leading-none md:text-6xl">Performance Overview</h1>
+          <h1 className="page-title">Performance Overview</h1>
           <p className="mt-3 max-w-2xl text-white/70">Dummy analytics preview for live stream reach, watch time, revenue, and retention.</p>
         </header>
 

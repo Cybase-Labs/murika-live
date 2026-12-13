@@ -322,7 +322,7 @@ function EventsPage() {
             {/* Content */}
             <div className="relative z-10 flex items-center justify-between flex-col sm:flex-row">
               <div className="max-w-2xl">
-                <h1 className="text-2xl md:text-4xl tracking-widest font-bold text-white uppercase mb-4">
+                <h1 className="page-title text-white">
                   {t('eventsHeroTitleLine1')}
                   <br />
                   {t('eventsHeroTitleLine2')}

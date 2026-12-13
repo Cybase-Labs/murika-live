@@ -36,11 +36,10 @@ import LoginModal from '@/components/auth/LoginModal';
 import LiveStreamCaptureProtection from '@/components/media/LiveStreamCaptureProtection';
 import {
   getIremboInvoiceNumber,
-  getIremboPayCallbackPayload,
   getIremboPublicKey,
   openIremboPayWidget,
 } from '@/components/payments/IremboPayCheckout';
-import { getAuthToken } from '@/services/auth';
+import { getAuthToken, getProfileData } from '@/services/auth';
 import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
 
 const RAW_API_BASE_URL =
@@ -120,6 +119,32 @@ function getAuthUserHint() {
   } catch {
     return '';
   }
+}
+
+function getViewerIdentityIds() {
+  const ids = new Set<string>();
+  const authHint = getAuthUserHint();
+
+  if (authHint) ids.add(authHint.toLowerCase());
+
+  try {
+    const profile = getProfileData?.();
+
+    for (const candidate of [
+      profile?.user_id,
+      profile?.userId,
+      profile?.id,
+      profile?.creative_profile_id,
+      profile?.creativeProfileId,
+      profile?.profile?.user_id,
+    ]) {
+      if (typeof candidate === 'string' && candidate) ids.add(candidate.toLowerCase());
+    }
+  } catch {
+    // Ignore malformed cached profile data.
+  }
+
+  return Array.from(ids);
 }
 
 function getPlaybackLockKey(streamId: string) {
@@ -652,8 +677,6 @@ function payForLivestream(
   body: {
     phone?: string;
     provider?: StreamPaymentProvider;
-    paymentProvider?: StreamPaymentProvider;
-    payment_provider?: StreamPaymentProvider;
   } = {}
 ) {
   return apiFetch<PaymentResponse>(`/v1/events/streams/${streamId}/pay`, {
@@ -670,12 +693,6 @@ function sendStreamGift(
     message?: string;
     stars: number;
     provider?: StreamPaymentProvider;
-    paymentProvider?: StreamPaymentProvider;
-    payment_provider?: StreamPaymentProvider;
-    callbackUrl?: string;
-    callback_url?: string;
-    webhookUrl?: string;
-    webhook_url?: string;
   }
 ) {
   return apiFetch<GiftResponse>('/v1/gifts', {
@@ -687,12 +704,6 @@ function sendStreamGift(
       message: body.message || undefined,
       stars: body.stars,
       provider: body.provider,
-      paymentProvider: body.paymentProvider,
-      payment_provider: body.payment_provider,
-      callbackUrl: body.callbackUrl,
-      callback_url: body.callback_url,
-      webhookUrl: body.webhookUrl,
-      webhook_url: body.webhook_url,
     }),
   });
 }
@@ -1662,7 +1673,8 @@ function PaymentGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-6 pb-10 pt-28 md:px-10 md:pt-32 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
+      <section className="relative z-10 flex min-h-screen items-center px-4 pb-10 pt-28 md:px-8 md:pt-32 lg:px-16">
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_460px] xl:grid-cols-[1.15fr_500px]">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -1671,7 +1683,7 @@ function PaymentGate({
 
           <h1
             className="mt-6 max-w-5xl text-2xl font-bold uppercase leading-[0.86] tracking-wide text-white md:text-4xl lg:text-5xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {event.title}
           </h1>
@@ -1813,6 +1825,7 @@ function PaymentGate({
             )}
           </div>
         </form>
+        </div>
       </section>
     </main>
   );
@@ -1846,7 +1859,8 @@ function LoginRequiredGate({
       <div className="absolute inset-0 bg-black/80" />
       <div className="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-black/40" />
 
-      <section className="relative z-10 mx-auto flex min-h-screen max-w-4xl items-center px-6 pb-10 pt-28 md:px-10 md:pt-32">
+      <section className="relative z-10 flex min-h-screen items-center px-4 pb-10 pt-28 md:px-8 md:pt-32 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#f71849]/15 px-5 py-3 text-xs font-black uppercase tracking-[0.28em] text-[#f71849]">
             <Lock className="h-4 w-4" />
@@ -1855,7 +1869,7 @@ function LoginRequiredGate({
 
           <h1
             className="mt-6 max-w-4xl text-2xl font-bold uppercase leading-[0.9] tracking-wide text-white md:text-4xl lg:text-5xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {event.title || 'Livestream'}
           </h1>
@@ -1871,6 +1885,7 @@ function LoginRequiredGate({
           >
             Login to continue
           </button>
+        </div>
         </div>
       </section>
 
@@ -2510,9 +2525,6 @@ function StreamGiftButton({ streamId, currency }: { streamId: string; currency: 
         message: giftMessage.trim() || undefined,
         stars: giftStars,
         provider: STREAM_PAYMENT_PROVIDER,
-        paymentProvider: STREAM_PAYMENT_PROVIDER,
-        payment_provider: STREAM_PAYMENT_PROVIDER,
-        ...(isIremboGift ? getIremboPayCallbackPayload() : {}),
       });
 
       queryClient.invalidateQueries({
@@ -3040,7 +3052,8 @@ function StreamUnavailableHero({
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/10" />
       <div className="absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
 
-      <section className="relative z-10 flex min-h-screen items-end px-5 pb-12 pt-28 sm:px-8 sm:pb-16 md:px-14 lg:px-20">
+      <section className="relative z-10 flex min-h-screen items-end px-4 pb-12 pt-28 sm:pb-16 md:px-8 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
         <div className="w-full max-w-3xl">
           <div className="flex items-center gap-3 text-xs font-black uppercase tracking-[0.2em] text-white/75">
             <span className="h-2.5 w-2.5 rounded-full bg-[#f71849] shadow-[0_0_16px_rgba(247,24,73,0.8)]" />
@@ -3049,7 +3062,7 @@ function StreamUnavailableHero({
 
           <h1
             className="mt-4 max-w-2xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white drop-shadow-[0_3px_18px_rgba(0,0,0,0.95)] sm:text-4xl"
-            style={{ fontFamily: 'Glancyr' }}
+            style={{ fontFamily: 'var(--font-body)' }}
           >
             {title}
           </h1>
@@ -3104,6 +3117,7 @@ function StreamUnavailableHero({
             {shouldOfferReminder && <StreamNotifyButton event={event} />}
           </div>
         </div>
+        </div>
       </section>
     </main>
   );
@@ -3144,8 +3158,8 @@ function PlaybackStatusScreen({
         </div>
       )}
 
-      <div className="relative z-10 flex min-h-screen items-center">
-        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 flex min-h-screen items-center px-4 md:px-8 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
           <div className="max-w-2xl text-left">
             <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/10 shadow-2xl backdrop-blur-md">
               {isBlocked ? (
@@ -3161,7 +3175,7 @@ function PlaybackStatusScreen({
 
             <h1
               className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
-              style={{ fontFamily: 'Glancyr' }}
+              style={{ fontFamily: 'var(--font-body)' }}
             >
               {isBlocked ? 'This session is not active' : 'Confirming playback session'}
             </h1>
@@ -3247,7 +3261,7 @@ function BroadcastWaitingOverlay({
 
             <h1
               className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
-              style={{ fontFamily: 'Glancyr' }}
+              style={{ fontFamily: 'var(--font-body)' }}
             >
               {title}
             </h1>
@@ -3750,14 +3764,35 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     ? playbackUrl
     : signedPlaybackUrl || activePlaybackUrl || playbackUrl;
 
+  const isStreamOwner = useMemo(() => {
+    if (!isAuthenticated) return false;
+
+    const viewerIds = getViewerIdentityIds();
+
+    if (!viewerIds.length) return false;
+
+    const ownerIds = [
+      displayEvent?.organiserUserId,
+      displayEvent?.creative_profile_id,
+      displayEvent?.creativeProfileId,
+    ]
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+      .map(value => value.toLowerCase());
+
+    return ownerIds.some(ownerId => viewerIds.includes(ownerId));
+  }, [displayEvent, isAuthenticated]);
+
   const userHasPaid = isReplayAssetRoute
     ? accessGranted || Boolean(paidWatchData) || watchPaymentHasAccess
-    : accessGranted || watchPaymentHasAccess || (!watchPaymentPending && Boolean(playbackUrl));
+    : accessGranted ||
+      watchPaymentHasAccess ||
+      isStreamOwner ||
+      (!watchPaymentPending && Boolean(playbackUrl));
 
   const eventNeedsPayment =
     !isReplayAssetRoute && (watchPaymentRequired || requiresStreamPayment(displayEvent || null));
   const shouldShowPaymentGate =
-    watchPaymentRequired || watchPaymentPending || (eventNeedsPayment && !userHasPaid);
+    !isStreamOwner && (watchPaymentRequired || watchPaymentPending || (eventNeedsPayment && !userHasPaid));
 
   const resolvedViewerCount =
     viewerCount ??
@@ -3769,7 +3804,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     clearSignedPlaybackRefreshTimer();
     setSignedPlaybackUrl('');
 
-    if (isReplayAssetRoute || !isAuthenticated || !userHasPaid || !playbackUrl || !isLive) {
+    if (
+      isReplayAssetRoute ||
+      !isAuthenticated ||
+      !userHasPaid ||
+      !isLive ||
+      (!playbackUrl && !isStreamOwner)
+    ) {
       return;
     }
 
@@ -3798,6 +3839,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     isAuthenticated,
     isLive,
     isReplayAssetRoute,
+    isStreamOwner,
     playbackUrl,
     userHasPaid,
   ]);
@@ -4297,9 +4339,6 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
 
         const paymentBody = {
           provider: STREAM_PAYMENT_PROVIDER,
-          paymentProvider: STREAM_PAYMENT_PROVIDER,
-          payment_provider: STREAM_PAYMENT_PROVIDER,
-          ...(STREAM_PAYMENT_PROVIDER === 'irembo' ? getIremboPayCallbackPayload() : {}),
           ...(paymentPhone ? { phone: paymentPhone } : {}),
         };
 
@@ -4476,7 +4515,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (watchQuery.isError && !paidWatchData) {
+  if (watchQuery.isError && !paidWatchData && !isStreamOwner) {
     return (
       <StreamUnavailableHero
         event={displayEvent}
@@ -4503,7 +4542,11 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (!isReplayAssetRoute && (!isLive || !playbackUrl)) {
+  if (!isReplayAssetRoute && isStreamOwner && isLive && !playerPlaybackUrl) {
+    return <PlaybackStatusScreen event={displayEvent} viewerCount={resolvedViewerCount} />;
+  }
+
+  if (!isReplayAssetRoute && (!isLive || !playerPlaybackUrl)) {
     const liveAtLabel = formatDate(displayEvent?.startAt);
     const waitingForObs =
       hasEventStarted &&

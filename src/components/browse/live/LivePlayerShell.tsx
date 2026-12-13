@@ -87,10 +87,10 @@ export default function LivePlayerShell({
           <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-[#05050b]/95 to-[#05050b]" />
         </div>
 
-        <div className="relative mx-auto max-w-[1500px] px-4 py-6 md:px-8">
+        <div className="relative mx-auto max-w-[1500px] px-4 pb-6 pt-24 md:px-8 md:pt-28">
           <Link
             href={`/${locale}/browse`}
-            className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-black text-white/80 transition hover:bg-white/15 hover:text-white"
+            className="relative z-10 mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-black text-white/80 transition hover:bg-white/15 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to browse

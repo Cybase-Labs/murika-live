@@ -49,7 +49,7 @@ export default function StreamingSchedulePage() {
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-murika-yellow">
               Schedule Center
             </p>
-            <h1 className="mt-1 text-4xl font-black uppercase leading-none md:text-6xl">
+            <h1 className="page-title">
               Reminders & Calendar
             </h1>
             <p className="mt-3 max-w-2xl text-white/70">

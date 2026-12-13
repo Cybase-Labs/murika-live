@@ -1,6 +1,5 @@
 'use client';
 
-import { API_BASE_URL } from '@/config/api';
 import { useEffect } from 'react';
 
 const IREMBO_PAY_PUBLIC_KEY = process.env.NEXT_PUBLIC_IREMBO_PAY_PUBLIC_KEY || '';
@@ -38,39 +37,6 @@ declare global {
     };
     __iremboPayScriptPromise?: Promise<void>;
   }
-}
-
-export function getIremboPayCallbackUrl() {
-  const explicitUrl = process.env.NEXT_PUBLIC_IREMBO_PAY_CALLBACK_URL;
-
-  if (explicitUrl) return explicitUrl;
-
-  const base =
-    process.env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    API_BASE_URL;
-  const cleanBase = base.replace(/\/+$/, '');
-
-  if (cleanBase.endsWith('/api/v1')) {
-    return `${cleanBase}/payments/webhook/irembopay`;
-  }
-
-  if (cleanBase.endsWith('/api')) {
-    return `${cleanBase}/v1/payments/webhook/irembopay`;
-  }
-
-  return `${cleanBase}/api/v1/payments/webhook/irembopay`;
-}
-
-export function getIremboPayCallbackPayload() {
-  const callbackUrl = getIremboPayCallbackUrl();
-
-  return {
-    callbackUrl,
-    callback_url: callbackUrl,
-    webhookUrl: callbackUrl,
-    webhook_url: callbackUrl,
-  };
 }
 
 function loadIremboPayScript(scriptUrl: string) {

@@ -13,6 +13,7 @@ import {
 import { format } from 'date-fns'
 import { getStreamUrl } from '@/utils/fileStreaming'
 import { getLivestreamEventInfo } from '@/services/events'
+import { isViewerEventOwner } from '@/lib/eventOwnership'
 import Modal from '@/components/ui/Modal'
 
 const EVENTS_PAGE_SIZE = 8
@@ -447,27 +448,31 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
 
                         {/* ─── Hover action buttons ──────────────────────────── */}
                         <div className="absolute top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-200 translate-x-2 group-hover:translate-x-0">
-                          {/* Edit — only if DRAFT (API restriction) */}
-                          <Link href={`/${locale}/events/${event.id}/edit`}>
-                            <button
-                              title="Edit event"
-                              className="w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-blue-50 hover:text-blue-600 transition-colors text-gray-600"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                          </Link>
+                          {isViewerEventOwner(event) && (
+                            <>
+                              {/* Edit — only if DRAFT (API restriction) */}
+                              <Link href={`/${locale}/events/${event.id}/edit`}>
+                                <button
+                                  title="Edit event"
+                                  className="w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-blue-50 hover:text-blue-600 transition-colors text-gray-600"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                              </Link>
 
-                          {/* Delete */}
-                          <button
-                            title="Delete event"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              setDeleteTarget({ id: event.id, title: event.title })
-                            }}
-                            className="w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-red-50 hover:text-red-600 transition-colors text-gray-600"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                              {/* Delete */}
+                              <button
+                                title="Delete event"
+                                onClick={(e) => {
+                                  e.preventDefault()
+                                  setDeleteTarget({ id: event.id, title: event.title })
+                                }}
+                                className="w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-red-50 hover:text-red-600 transition-colors text-gray-600"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
 
                           {/* View */}
                           <Link href={`/${locale}/events/${event.id}`}>
@@ -480,7 +485,7 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
                           </Link>
 
                           {/* Go Live */}
-                          {event.isLivestream && (
+                          {event.isLivestream && isViewerEventOwner(event) && (
                             <button
                               title="Go Live"
                               onClick={(e) => {

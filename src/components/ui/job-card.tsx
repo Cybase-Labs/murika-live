@@ -166,7 +166,7 @@ export default function JobCard({
       {/* Main content */}
       <div className="px-4 py-2 flex-grow flex flex-col">
         {/* Job title */}
-        <h1 className="font-semibold text-gray-900 text-[17px] mb-3 group-hover:text-[#fff0f4] transition line-clamp-2" style={{ fontFamily: "Glancyr" }}>
+        <h1 className="font-semibold text-gray-900 text-[17px] mb-3 group-hover:text-[#fff0f4] transition line-clamp-2" style={{ fontFamily: 'var(--font-body)' }}>
           {job?.title}
         </h1>
 

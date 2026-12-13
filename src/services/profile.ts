@@ -267,6 +267,16 @@ export interface PublicProfileData {
     stage_name?: string;
     short_bio?: string;
     location?: string;
+    years_active?: number;
+    availability_status?: 'OPEN_TO_WORK' | 'BOOKED' | 'NOT_AVAILABLE' | null;
+    booking_prompt?: string | null;
+    social_trust?: {
+        has_verified_social_presence: boolean;
+        verified_platforms: string[];
+        follower_count: number;
+    };
+    work_modes?: string[];
+    work_mode?: string | null;
     profile_image_url?: string;
     banner_image_url?: string;
     profile_image_file_id?: string;
@@ -1573,7 +1583,15 @@ export interface SocialLink {
     profile_url: string;
     created_at: string;
     updated_at: string;
-    platform?: SocialMediaPlatform;
+    is_verified?: boolean;
+    follower_count?: number;
+    provider?: string;
+    username?: string;
+    handle?: string;
+    platform_user_id?: string;
+    latest_posts?: Array<Record<string, any>>;
+    social_synced_at?: string | null;
+    platform?: SocialMediaPlatform | string;
 }
 
 export interface GetSocialPlatformsResponse {

@@ -110,7 +110,7 @@ export default function LocalizedNotFoundPage() {
           <div ref={animationContainerRef} className="h-full w-full" aria-label="404 animation" />
         </div>
 
-        <h1 className="mt-6 text-3xl font-semibold text-gray-900 md:text-4xl" style={{ fontFamily: "Glancyr" }}>
+        <h1 className="mt-6 text-3xl font-semibold text-gray-900 md:text-4xl" style={{ fontFamily: 'var(--font-body)' }}>
           {copy.title}
         </h1>
         <p className="mt-3 max-w-xl text-base text-gray-600 md:text-lg">{copy.description}</p>

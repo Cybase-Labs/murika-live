@@ -40,7 +40,7 @@ export default function TicketList({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="grid gap-4 xl:grid-cols-2">
       {tickets.map((ticket) => (
         <TicketCard key={ticket.id} ticket={ticket} />
       ))}

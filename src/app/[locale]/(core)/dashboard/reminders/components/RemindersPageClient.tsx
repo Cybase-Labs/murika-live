@@ -101,10 +101,12 @@ export default function RemindersPageClient() {
   const watchOnlyTickets = upcomingTickets.filter((ticket) => !activeReminderIds.has(ticket.eventId || ""));
 
   const isLoading = remindersQuery.isPending || ticketsQuery.isPending;
-  const error = remindersQuery.error || ticketsQuery.error;
-  const isFetching = remindersQuery.isFetching || ticketsQuery.isFetching;
-  const retry = () => {
+  const remindersUnavailable = remindersQuery.isError;
+  const ticketsUnavailable = ticketsQuery.isError;
+  const retryReminders = () => {
     void remindersQuery.refetch();
+  };
+  const retryTickets = () => {
     void ticketsQuery.refetch();
   };
 
@@ -133,8 +135,6 @@ export default function RemindersPageClient() {
 
       {isLoading ? (
         <DashboardSkeleton variant="list" count={4} />
-      ) : error ? (
-        <ApiErrorState error={error} resource="your reminders" onRetry={retry} retrying={isFetching} />
       ) : (
         <div className="space-y-8">
           <section>
@@ -147,7 +147,15 @@ export default function RemindersPageClient() {
               </div>
             </div>
 
-            {reminders.length === 0 ? (
+            {remindersUnavailable ? (
+              <ApiErrorState
+                error={remindersQuery.error}
+                resource="your livestream reminders"
+                onRetry={retryReminders}
+                retrying={remindersQuery.isFetching}
+                compact
+              />
+            ) : reminders.length === 0 ? (
               <EmptyState
                 title="No livestream reminders yet"
                 description="Tap “Notify me” on any upcoming stream to save it here."
@@ -176,7 +184,15 @@ export default function RemindersPageClient() {
               </p>
             </div>
 
-            {watchOnlyTickets.length === 0 ? (
+            {ticketsUnavailable ? (
+              <ApiErrorState
+                error={ticketsQuery.error}
+                resource="your upcoming streams"
+                onRetry={retryTickets}
+                retrying={ticketsQuery.isFetching}
+                compact
+              />
+            ) : watchOnlyTickets.length === 0 ? (
               <EmptyState
                 title="No upcoming streams"
                 description="Buy access to a stream and it will show up here before it starts."

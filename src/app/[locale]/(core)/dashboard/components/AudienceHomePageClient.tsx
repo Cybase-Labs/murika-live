@@ -39,6 +39,8 @@ export default function AudienceHomePageClient() {
 
       return { summary, tickets, recentPayments, followedCreators, recommendedEvents, suggestedCreators };
     },
+    staleTime: 15_000,
+    refetchInterval: 30_000,
   });
   const refresh = async () => queryClient.invalidateQueries({ queryKey: ["audience-dashboard"] });
   const followMutation = useMutation({ mutationFn: followCreator, onSuccess: async () => { toast.success("Creator followed."); await refresh(); }, onError: (e: any) => toast.error(e?.response?.data?.message || "Could not follow creator.") });

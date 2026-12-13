@@ -48,7 +48,7 @@ export default function InlineRail({ title, ctaLabel, ctaOnClick, children }: In
       <div className='px-4 md:px-0 pt-6'>
         <div className="mx-auto mb-10 max-w-7xl">
           <div className="flex items-end justify-between gap-4">
-            <h2 className="text-3xl md:text-4xl tracking-wider font-semibold text-primary uppercase">{title}</h2>
+            <h2 className="page-title text-primary">{title}</h2>
             {ctaLabel && (
               <button
                 type="button"

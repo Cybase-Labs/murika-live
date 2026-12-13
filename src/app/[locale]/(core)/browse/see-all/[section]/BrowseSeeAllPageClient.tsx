@@ -964,10 +964,14 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     },
     getNextPageParam: (lastPage, allPages) =>
       resolveNextPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken || !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
+    enabled:
+      sectionKey === 'live' ||
+      hasAuthToken ||
+      !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: retryBrowseQuery,
+    refetchInterval: sectionKey === 'live' ? 30_000 : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -1122,7 +1126,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
                 <h1
                   className="mt-4 max-w-4xl font-black uppercase leading-[0.92] tracking-wide text-white sm:text-5xl md:text-6xl lg:text-[4rem]"
-                  style={{ fontFamily: 'Glancyr' }}
+                  style={{ fontFamily: 'var(--font-body)' }}
                 >
                   {heroTitle}
                 </h1>

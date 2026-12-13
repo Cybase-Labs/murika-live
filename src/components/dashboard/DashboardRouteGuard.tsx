@@ -7,10 +7,11 @@ import { useQuery } from "@tanstack/react-query";
 import {
   canAccessCreativeDashboard,
   getCurrentUser,
-  isAudienceHomePath,
   isCreativeDashboardPath,
   isCreativeProfileType,
   requireAuth,
+  resolveDashboardMode,
+  storeDashboardMode,
   type DashboardUser,
 } from "@/lib/dashboard/auth";
 import { getCurrentUserProfile } from "@/services/profile";
@@ -51,7 +52,7 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
   }, []);
 
   // The dashboard role must come from the real profile, not only client storage.
-  const { data: profileResponse, isFetched: profileFetched } = useQuery({
+  const { data: profileResponse, isFetched: profileFetched, error: profileError } = useQuery({
     queryKey: ["dashboard-current-profile"],
     queryFn: getCurrentUserProfile,
     enabled: hasToken,
@@ -73,11 +74,21 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
       if (profile.is_verified) {
         localStorage.setItem("creativeProfileStatus", "approved");
       }
+    } else if (
+      profileFetched &&
+      typeof window !== "undefined" &&
+      (profileError as { response?: { status?: number } } | null)?.response?.status === 404
+    ) {
+      // The account has no profile yet; don't let a previous account's role hints
+      // reroute this user into the creative studio.
+      localStorage.removeItem("selectedProfileType");
+      localStorage.removeItem("creativeProfileStatus");
+      localStorage.removeItem("creatorProfileStatus");
     }
 
     setUser(getCurrentUser());
     setIsResolved(true);
-  }, [hasToken, profileFetched, profileResponse]);
+  }, [hasToken, profileFetched, profileResponse, profileError]);
 
   useEffect(() => {
     const syncUser = () => {
@@ -111,11 +122,10 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
       return;
     }
 
-    // Creative accounts skip the audience home, but keep shared pages (tickets, payments).
-    if (!isCreativeRoute && user?.role === "creative" && isAudienceHomePath(pathname)) {
-      router.replace(`/${locale}/dashboard/creative`);
+    if (isCreativeRoute) {
+      storeDashboardMode("creative");
     }
-  }, [isCreativeRoute, isResolved, locale, pathname, router, user]);
+  }, [isCreativeRoute, isResolved, locale, router, user]);
 
   if (!isResolved) {
     return (
@@ -133,8 +143,10 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
     return <div className="min-h-screen bg-background" />;
   }
 
+  const dashboardMode = resolveDashboardMode(user, pathname);
+
   return (
-    <DashboardShell mode={isCreativeRoute ? "creative" : "audience"} currentUser={user}>
+    <DashboardShell mode={dashboardMode} currentUser={user}>
       {children}
     </DashboardShell>
   );

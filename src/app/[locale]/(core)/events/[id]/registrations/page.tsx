@@ -1,18 +1,20 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { ArrowLeft, Users, Mail, Phone, Calendar, Loader2, Download, Search } from 'lucide-react'
 import { withAuth } from '@/hoc/withAuth'
 import { getEventRegistrations, getEventById } from '@/services/events'
+import { isViewerEventOwner } from '@/lib/eventOwnership'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 
 function EventRegistrationsPage() {
   const params = useParams()
   const router = useRouter()
+  const locale = useLocale()
   const t = useTranslations('landing')
   const eventId = params.id as string
 
@@ -21,9 +23,18 @@ function EventRegistrationsPage() {
     queryFn: () => getEventById(eventId),
   })
 
+  const isOwner = event ? isViewerEventOwner(event as any) : false
+
+  useEffect(() => {
+    if (!event || isOwner) return
+    toast.error(t('eventsOwnerOnly'))
+    router.replace(`/${locale}/events/${eventId}`)
+  }, [event, isOwner, eventId, locale, router, t])
+
   const { data: registrations = [], isLoading: isRegistrationsLoading } = useQuery({
     queryKey: ['eventRegistrations', eventId],
     queryFn: () => getEventRegistrations(eventId),
+    enabled: Boolean(event) && isOwner,
   })
 
   const exportToCSV = () => {
@@ -61,7 +72,18 @@ function EventRegistrationsPage() {
     toast.success(t('eventsRegistrationsExported'))
   }
 
-  const isLoading = isEventLoading || isRegistrationsLoading
+  const isLoading = isEventLoading || (isOwner && isRegistrationsLoading)
+
+  if (event && !isOwner) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-sm font-semibold text-gray-500">{t('eventsOwnerOnly')}</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-white relative">

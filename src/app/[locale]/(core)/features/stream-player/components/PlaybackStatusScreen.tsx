@@ -63,7 +63,7 @@ export default function PlaybackStatusScreen({
 
                         <h1
                             className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
-                            style={{ fontFamily: "Glancyr" }}
+                            style={{ fontFamily: 'var(--font-body)' }}
                         >
                             {isBlocked
                                 ? "This session is not active"

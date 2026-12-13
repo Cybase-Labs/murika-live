@@ -5,7 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import Link from "next/link";
+
 import {
+    getLivestreams,
     getStreamDetails,
     getStreamAmount,
     getStreamCurrency,
@@ -43,6 +46,51 @@ function isPaymentRequiredError(error: unknown) {
     return status === 403 && message.includes("payment");
 }
 
+function isAuthError(error: unknown) {
+    const status =
+        (error as { response?: { status?: number } })?.response?.status ||
+        (error as { status?: number })?.status;
+
+    return status === 401;
+}
+
+function pickPreferredStream(streams: LiveStream[]) {
+    return (
+        streams.find((s) =>
+            ["live", "active"].includes(
+                String(s.appStatus || s.status || "").toLowerCase()
+            )
+        ) || streams[0]
+    );
+}
+
+/**
+ * The route accepts either a stream id (cards rendered from a stream) or an
+ * event id (most in-app links). Resolve an event id to its stream when the
+ * direct lookup misses.
+ */
+async function resolveStream(routeId: string): Promise<LiveStream> {
+    try {
+        return await getStreamDetails(routeId);
+    } catch (error) {
+        if (isAuthError(error)) throw error;
+    }
+
+    const { data: streams } = await getLivestreams({
+        page: 1,
+        limit: 12,
+        eventId: routeId,
+    });
+
+    const match = pickPreferredStream(streams);
+
+    if (!match?.id) {
+        throw new Error("Event not found");
+    }
+
+    return getStreamDetails(match.id);
+}
+
 export default function LiveEventPlayerClient({
     locale,
     streamId,
@@ -54,16 +102,17 @@ export default function LiveEventPlayerClient({
 
     const streamQuery = useQuery({
         queryKey: ["live-stream-details", streamId],
-        queryFn: () => getStreamDetails(streamId),
-        retry: 1,
+        queryFn: () => resolveStream(streamId),
+        retry: false,
         staleTime: 1000 * 30,
     });
 
     const stream = streamQuery.data as LiveStream | undefined;
+    const resolvedStreamId = stream?.id || streamId;
 
     const playbackQuery = useQuery({
-        queryKey: ["live-stream-watch", streamId],
-        queryFn: () => watchStream(streamId),
+        queryKey: ["live-stream-watch", resolvedStreamId],
+        queryFn: () => watchStream(resolvedStreamId),
         enabled: Boolean(stream),
         retry: false,
         staleTime: 1000 * 15,
@@ -87,7 +136,7 @@ export default function LiveEventPlayerClient({
 
             for (let attempt = 0; attempt < 8; attempt += 1) {
                 try {
-                    const result = await watchStream(streamId);
+                    const result = await watchStream(resolvedStreamId);
                     return result;
                 } catch (error: unknown) {
                     lastError = error;
@@ -105,7 +154,7 @@ export default function LiveEventPlayerClient({
             setPaymentOpen(false);
 
             await queryClient.invalidateQueries({
-                queryKey: ["live-stream-watch", streamId],
+                queryKey: ["live-stream-watch", resolvedStreamId],
             });
         },
 
@@ -134,6 +183,41 @@ export default function LiveEventPlayerClient({
         );
     }
 
+    if (isAuthError(streamQuery.error)) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-[#05050b] px-4 text-white">
+                <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
+                    <h1 className="text-2xl font-black uppercase tracking-tight">
+                        Sign in to watch
+                    </h1>
+
+                    <p className="mt-3 text-sm leading-7 text-white/60">
+                        This livestream is available to signed-in viewers.
+                        Sign in to watch live or see the replay.
+                    </p>
+
+                    <div className="mt-6 flex items-center justify-center gap-3">
+                        <Link
+                            href={`/${locale}/signin?redirect=${encodeURIComponent(
+                                `/${locale}/browse/events/${streamId}`
+                            )}`}
+                            className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-primary/90"
+                        >
+                            Sign in
+                        </Link>
+
+                        <Link
+                            href={`/${locale}/browse`}
+                            className="inline-flex items-center justify-center rounded-full border border-white/15 px-6 py-3 text-sm font-bold text-white/70 transition hover:border-white/30 hover:text-white"
+                        >
+                            Browse events
+                        </Link>
+                    </div>
+                </div>
+            </main>
+        );
+    }
+
     if (streamQuery.isError || !stream) {
         return (
             <main className="flex min-h-screen items-center justify-center bg-[#05050b] px-4 text-white">
@@ -146,6 +230,13 @@ export default function LiveEventPlayerClient({
                         We could not find this livestream. Please go back
                         and choose another event.
                     </p>
+
+                    <Link
+                        href={`/${locale}/browse`}
+                        className="mt-6 inline-flex items-center justify-center rounded-full border border-white/15 px-6 py-3 text-sm font-bold text-white/70 transition hover:border-white/30 hover:text-white"
+                    >
+                        Back to browse
+                    </Link>
                 </div>
             </main>
         );
@@ -153,55 +244,25 @@ export default function LiveEventPlayerClient({
 
     return (
         <>
-            <main className="min-h-screen bg-[#05050b] text-white">
-                <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-                    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(360px,0.85fr)_minmax(0,1.15fr)] xl:gap-10">
+            <LivePaymentModal
+                open={paymentOpen}
+                stream={stream}
+                amount={amount}
+                currency={currency}
+                isChecking={checkingPayment}
+                onClose={() => setPaymentOpen(false)}
+                onPaid={() => verifyPaymentMutation.mutate()}
+            />
 
-                        {/* LEFT COLUMN */}
-                        <section
-                            className="min-w-0 w-full"
-                            aria-label="Livestream payment"
-                        >
-                            <div className="w-full">
-                                <LivePaymentModal
-                                    open={paymentOpen}
-                                    stream={stream}
-                                    amount={amount}
-                                    currency={currency}
-                                    isChecking={checkingPayment}
-                                    onClose={() => setPaymentOpen(false)}
-                                    onPaid={() =>
-                                        verifyPaymentMutation.mutate()
-                                    }
-                                />
-                            </div>
-                        </section>
-
-                        {/* RIGHT COLUMN */}
-                        <section
-                            className="min-w-0 w-full"
-                            aria-label="Livestream details"
-                        >
-                            <div className="w-full">
-                                <LivePlayerShell
-                                    locale={locale}
-                                    stream={stream}
-                                    playback={playbackQuery.data}
-                                    isLoadingPlayback={playbackQuery.isLoading}
-                                    playbackError={playbackQuery.error}
-                                    onOpenPayment={() =>
-                                        setPaymentOpen(true)
-                                    }
-                                    onRetry={() =>
-                                        playbackQuery.refetch()
-                                    }
-                                />
-                            </div>
-                        </section>
-
-                    </div>
-                </div>
-            </main>
+            <LivePlayerShell
+                locale={locale}
+                stream={stream}
+                playback={playbackQuery.data}
+                isLoadingPlayback={playbackQuery.isLoading}
+                playbackError={playbackQuery.error}
+                onOpenPayment={() => setPaymentOpen(true)}
+                onRetry={() => playbackQuery.refetch()}
+            />
         </>
     );
 }

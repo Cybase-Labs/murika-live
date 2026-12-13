@@ -2321,8 +2321,8 @@ function RailShadow({ side, show }: { side: 'left' | 'right'; show: boolean }) {
     <div
       className={`pointer-events-none absolute inset-y-0 ${
         side === 'left'
-          ? 'left-0 bg-[linear-gradient(to_right,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]'
-          : 'right-0 bg-[linear-gradient(to_left,rgba(5,5,11,0.95)_0%,rgba(5,5,11,0.6)_40%,transparent_100%)]'
+          ? 'left-0 bg-[linear-gradient(to_right,var(--rail-fade-strong)_0%,var(--rail-fade-soft)_40%,transparent_100%)]'
+          : 'right-0 bg-[linear-gradient(to_left,var(--rail-fade-strong)_0%,var(--rail-fade-soft)_40%,transparent_100%)]'
       } z-20 hidden w-[calc(var(--page-gutter)+4rem)] transition-opacity duration-300 sm:block ${
         show ? 'opacity-100' : 'opacity-0'
       }`}
@@ -2506,7 +2506,7 @@ function RailUnavailableState({
   tone?: 'empty' | 'error';
 }) {
   return (
-    <div className="relative flex min-h-32 w-[calc(100vw-var(--page-gutter)*2)] max-w-none shrink-0 items-center overflow-hidden rounded-3xl border border-white/[0.11] bg-[linear-gradient(115deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025)_58%,rgba(247,24,73,0.07))] p-5 shadow-lg shadow-black/15 backdrop-blur sm:p-7">
+    <div className="landing-panel relative flex min-h-32 w-[calc(100vw-var(--page-gutter)*2)] max-w-none shrink-0 items-center overflow-hidden rounded-3xl border border-white/[0.11] bg-[linear-gradient(115deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025)_58%,rgba(247,24,73,0.07))] p-5 shadow-lg shadow-black/15 backdrop-blur sm:p-7">
       <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-primary/[0.08] blur-3xl" />
       <div className="relative flex w-full flex-col gap-5 sm:flex-row sm:items-center">
         <div
@@ -2615,11 +2615,11 @@ function PromoBanner() {
               {t('promo.label')}
             </p>
 
-            <h3 className="text-2xl font-black leading-tight text-white md:text-3xl">
+            <h2 className="page-title text-white">
               {t('promo.title')}
               <br />
               {t('promo.titleLine2')}
-            </h3>
+            </h2>
 
             <p className="mt-2 text-sm text-white/78">{t('promo.description')}</p>
           </div>
@@ -3228,11 +3228,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
     staleTime: 300000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,
-    refetchInterval: false,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -3780,10 +3779,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
   const hasLiveStreams = mappedLivestreamsWithViewerCounts.length > 0;
   const hasUpcomingStreams = mappedUpcomingWithViewerCounts.length > 0;
   const hasVodHeroItems = mappedVodHeroItems.length > 0;
-  const carouselItems = hasVodHeroItems
-    ? mappedVodHeroItems
-    : hasLiveStreams
-      ? mappedLivestreamsWithViewerCounts
+  const carouselItems = hasLiveStreams
+    ? mappedLivestreamsWithViewerCounts
+    : hasVodHeroItems
+      ? mappedVodHeroItems
       : hasUpcomingStreams
         ? mappedUpcomingWithViewerCounts
         : [];
@@ -3932,10 +3931,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                   </div>
                 )}
 
-                <h1
-                  className="mb-5 max-w-3xl text-left text-3xl uppercase leading-[0.95] tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl"
-                  style={{ fontFamily: 'Glancyr' }}
-                >
+                <h1 className="page-title mb-5 max-w-3xl text-left text-white">
                   {heroCtaItem.title}
                 </h1>
 
@@ -4104,7 +4100,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
         )}
       </section>
 
-      <div className="relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
+      <div className="landing-content relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <InlineRail
           title="Live on Murika"
           ctaLabel={safeT('top10.seeAll', 'View all')}

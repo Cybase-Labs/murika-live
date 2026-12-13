@@ -37,7 +37,7 @@ export default async function LocaleLayout({
     <Providers>
       <NextIntlClientProvider locale={locale} messages={messages}>
         <AuthExpiryWatcher />
-        {children}
+        <div className="shell-light min-h-screen bg-white">{children}</div>
         <Toaster
           position="top-right"
           toastOptions={{

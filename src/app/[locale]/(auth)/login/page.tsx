@@ -366,7 +366,7 @@ function LoginPage() {
         }
 
         if (role === 'ADMIN') {
-          router.replace(`/${locale}/admin/dashboard`);
+          router.replace(`/${locale}/dashboard/creative`);
           setSubmitting(false);
           return;
         }

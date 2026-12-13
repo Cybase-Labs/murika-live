@@ -454,6 +454,15 @@ export const clearAllAuthData = () => {
     localStorage.removeItem('skills');
     localStorage.removeItem('userRole');
 
+    // Clear dashboard role hints so a previous account cannot leak into the next session
+    localStorage.removeItem('selectedProfileType');
+    localStorage.removeItem('profileType');
+    localStorage.removeItem('creativeProfileStatus');
+    localStorage.removeItem('creatorProfileStatus');
+    localStorage.removeItem('dashboardUserRole');
+    localStorage.removeItem('dashboardMockUser');
+    localStorage.removeItem('murikaDashboardMockUser');
+
     // Clear any job application redirects
     localStorage.removeItem('applyJobRedirect');
 

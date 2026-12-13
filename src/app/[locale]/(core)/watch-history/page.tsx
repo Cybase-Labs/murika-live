@@ -16,6 +16,7 @@ const DEFAULT_IMAGES = [
 
 type WatchHistoryItem = {
   id: string;
+  type?: 'vod';
   streamId?: string;
   eventId?: string;
   title: string;
@@ -76,13 +77,17 @@ function formatLastWatched(value?: string) {
 }
 
 function normalizeHistoryItem(entry: any): WatchHistoryItem | null {
-  const streamId = entry?.streamRouteId || entry?.streamId || entry?.stream_id || entry?.id;
+  const isVod = entry?.type === 'vod';
+  const streamId = isVod
+    ? entry?.videoId || entry?.video_id || entry?.id
+    : entry?.streamRouteId || entry?.streamId || entry?.stream_id || entry?.id;
   const title = entry?.title || entry?.event?.title;
 
   if (!streamId || !title) return null;
 
   return {
     id: String(entry?.id || streamId),
+    type: isVod ? 'vod' : undefined,
     streamId: String(streamId),
     eventId: entry?.eventId || entry?.event_id || entry?.event?.id,
     title: String(title),
@@ -109,6 +114,10 @@ function normalizeHistoryItem(entry: any): WatchHistoryItem | null {
 }
 
 function getPlayerHref(locale: string, item: WatchHistoryItem) {
+  if (item.type === 'vod') {
+    return `/${locale}/browse/videos/${item.streamId}`;
+  }
+
   const params = new URLSearchParams({ autoplay: '1' });
 
   if (item.eventId) params.set('eventId', item.eventId);
@@ -176,7 +185,7 @@ export default function WatchHistoryPage() {
 
   return (
     <main className="min-h-screen bg-[#05050b] text-white">
-      <section className="relative min-h-[52vh] overflow-hidden px-[var(--page-gutter)] pb-12 pt-36">
+      <section className="relative min-h-[52vh] overflow-hidden px-4 pb-12 pt-32 md:px-8 md:pt-36 lg:px-16">
         {heroPoster ? (
           <img
             src={heroPoster}
@@ -196,10 +205,7 @@ export default function WatchHistoryPage() {
               Viewer Library
             </div>
 
-            <h1
-              className="mt-5 text-4xl font-black uppercase leading-[0.86] text-white md:text-6xl lg:text-7xl"
-              style={{ fontFamily: 'Glancyr' }}
-            >
+            <h1 className="page-title mt-5 text-white">
               Watch History
             </h1>
 
@@ -229,7 +235,8 @@ export default function WatchHistoryPage() {
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto max-w-7xl px-[var(--page-gutter)] pb-20">
+      <section className="relative z-10 px-4 pb-20 md:px-8 lg:px-16">
+        <div className="mx-auto w-full max-w-7xl">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.24em] text-[#f71849]">
@@ -297,11 +304,13 @@ export default function WatchHistoryPage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
                     <span className="absolute left-3 top-3 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.15em] text-white backdrop-blur">
-                      {progress === null
-                        ? item.recordingId
-                          ? 'Replay available'
-                          : 'Watched'
-                        : `${Math.round(progress)}% watched`}
+                      {progress !== null && progress > 0
+                        ? `${Math.round(progress)}% watched`
+                        : item.type === 'vod'
+                          ? 'Video'
+                          : item.recordingId
+                            ? 'Replay available'
+                            : 'Watched'}
                     </span>
                     <div className="absolute inset-x-4 bottom-4">
                       <p className="line-clamp-2 text-lg font-black leading-tight text-white drop-shadow-lg">
@@ -360,6 +369,7 @@ export default function WatchHistoryPage() {
             })}
           </div>
         )}
+        </div>
       </section>
     </main>
   );

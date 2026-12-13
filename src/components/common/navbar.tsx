@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Grid,
   CreditCard,
+  Bookmark,
   HelpCircle,
   Moon,
   Sun,
@@ -51,8 +52,7 @@ import { isTokenExpired } from '@/utils/tokenUtils';
 
 const MURIKA_MAIN_URL = process.env.NEXT_PUBLIC_MURIKA_MAIN_URL || 'https://murika.rw';
 
-const NAV_FONT_FAMILY =
-  'var(--font-body), "Glancyr", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif';
+const NAV_FONT_FAMILY = 'var(--font-body)';
 
 const isUnauthorizedError = (error: unknown): boolean => {
   const status = (error as any)?.response?.status;
@@ -185,6 +185,11 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const useTransparentHeader = isHomePage || isBrowseExperienceRoute || isWatchHistoryRoute;
   const shouldHideSiteChrome = isPlayerRoute;
+
+  // Theme toggle only affects pages that follow the theme (home + dashboards).
+  // Other route families pin their own palette via .shell-light/.shell-dark.
+  const routeFamily = (pathname || '').split('/').filter(Boolean)[1] || '';
+  const themeApplies = isHomePage || ['dashboard', 'm'].includes(routeFamily);
 
   const checkAuth = useCallback(async () => {
     let token = getAuthToken();
@@ -418,7 +423,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
     if (userRole === 'ADMIN') {
       return [
         {
-          path: '/admin/dashboard',
+          path: '/dashboard/creative',
           key: 'adminDashboard',
           label: 'Admin Dashboard',
           icon: LayoutGrid,
@@ -460,6 +465,13 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const additionalMenuItems = useMemo<AccountMenuItem[]>(() => {
     const items: AccountMenuItem[] = [];
+
+    items.push({
+      path: '/my-shows',
+      key: 'myShows',
+      label: 'My Shows',
+      icon: Bookmark,
+    });
 
     // Payments link for all authenticated users
     items.push({
@@ -547,11 +559,11 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const headerClassName = useTransparentHeader
     ? 'absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16'
-    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
+    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background-card p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
 
   const desktopNavLinkClass = useTransparentHeader
     ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none text-white/75 text-[12px] font-black hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors xl:text-[13px] 2xl:text-sm'
-    : 'inline-flex shrink-0 items-center whitespace-nowrap leading-none text-[12px] font-black tracking-wide text-[#3B424E]/75 transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849] xl:text-[13px] 2xl:text-sm';
+    : 'inline-flex shrink-0 items-center whitespace-nowrap leading-none text-[12px] font-black tracking-wide text-text-secondary transition hover:text-[#f71849] hover:underline hover:underline-offset-4 hover:decoration-[#f71849] xl:text-[13px] 2xl:text-sm';
 
   const activeDesktopNavLinkClass = useTransparentHeader
     ? 'text-white underline underline-offset-4 decoration-[#f71849]'
@@ -597,7 +609,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-3">
-            <ThemeToggle />
+            {themeApplies && <ThemeToggle />}
 
             <a
               href={MURIKA_MAIN_URL}
@@ -660,7 +672,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
               )}
 
               {showDropdown && isAuthenticated && (
-                <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl border border bg-background-card py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
+                <div className="absolute right-0 z-50 mt-3 w-72 overflow-hidden rounded-2xl bg-background-card py-2 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
                   {/* Profile header */}
                   <div className="px-4 py-3 border-b border-border-subtle">
                     <div className="flex items-center gap-3">
@@ -763,6 +775,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <div className="my-1 border-t border-border-subtle" />
 
                   {/* Theme toggle in dropdown */}
+                  {themeApplies && (
                   <button
                     type="button"
                     onClick={() => {
@@ -783,6 +796,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                     <span className="dark:hidden">Dark mode</span>
                     <span className="hidden dark:inline">Light mode</span>
                   </button>
+                  )}
 
                   <div className="my-1 border-t border-border-subtle" />
 
@@ -978,6 +992,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <div className="my-1 border-t border-subtle" />
 
                   {/* Theme toggle in mobile menu */}
+                  {themeApplies && (
                   <button
                     type="button"
                     onClick={() => {
@@ -997,6 +1012,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                     <span className="dark:hidden">Dark mode</span>
                     <span className="hidden dark:inline">Light mode</span>
                   </button>
+                  )}
 
                   <div className="my-1 border-t border-subtle" />
 
