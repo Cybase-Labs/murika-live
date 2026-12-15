@@ -14,6 +14,7 @@ import { format } from 'date-fns'
 import { getStreamUrl } from '@/utils/fileStreaming'
 import { getLivestreamEventInfo } from '@/services/events'
 import { isViewerEventOwner } from '@/lib/eventOwnership'
+import { isLivestreamLive } from '@/lib/livestreamStatus'
 import Modal from '@/components/ui/Modal'
 
 const EVENTS_PAGE_SIZE = 8
@@ -440,7 +441,7 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
                         </div>
 
                         {/* button if the event is live */}
-                        {event?.livestream?.status === 'active' && (
+                        {isLivestreamLive(event?.livestream) && (
                           <button className="bg-red-500 absolute top-3 right-16 text-white px-2 py-1 rounded-xl text-xs font-bold">
                             LIVE
                           </button>

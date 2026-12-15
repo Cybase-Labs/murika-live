@@ -27,6 +27,7 @@ import toast from 'react-hot-toast'
 import Hls from 'hls.js'
 import LiveStreamCaptureProtection from '@/components/media/LiveStreamCaptureProtection'
 import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket'
+import { isLivestreamLive } from '@/lib/livestreamStatus'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -841,14 +842,7 @@ async function fetchEventData(id: string, isReplayAssetRoute: boolean) {
         const res = await getLivestreams({ page: 1, limit: 12, eventId })
         const streams = Array.isArray(res?.data) ? res.data : []
         if (!streams.length) return null
-        return (
-            streams.find((s: any) =>
-                [s?.appStatus, s?.status].some((status) =>
-                    ['live', 'active'].includes(String(status || '').toLowerCase()),
-                ),
-            ) ||
-            streams[0]
-        )
+        return streams.find((s: any) => isLivestreamLive(s)) || streams[0]
     }
 
     if (isReplayAssetRoute) {

@@ -21,6 +21,9 @@ const securityHeaders = [
 const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  experimental: {
+    globalNotFound: true,
+  },
   images: {
     unoptimized: true,
     remotePatterns: [

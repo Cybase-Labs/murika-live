@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { NextIntlClientProvider } from 'next-intl'
 import { notFound } from 'next/navigation'
 import { locales } from '@/i18n/config'
@@ -7,11 +6,6 @@ import { Providers } from '../../providers'
 import { Toaster } from 'react-hot-toast'
 import CoreChromeGate from '@/components/common/CoreChromeGate'
 import AuthExpiryWatcher from '@/components/auth/AuthExpiryWatcher'
-
-export const metadata: Metadata = {
-  title: "Murika",
-  description: "Murika by Cybase Labs",
-};
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }))
