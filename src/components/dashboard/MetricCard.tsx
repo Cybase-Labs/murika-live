@@ -11,35 +11,31 @@ type MetricCardProps = {
   detail?: string;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
   tone?: MetricTone;
+  compact?: boolean;
   trend?: { label: string; positive?: boolean };
   sparkline?: number[];
 };
 
-const toneStyles: Record<MetricTone, { badge: string; glow: string; line: string }> = {
+const toneStyles: Record<MetricTone, { badge: string; line: string }> = {
   primary: {
-    badge: "bg-primary/10 text-primary ring-1 ring-primary/15",
-    glow: "from-primary/12",
+    badge: "border-primary text-primary",
     line: "#F71849",
   },
   orange: {
-    badge: "bg-brand-orange/12 text-brand-orange ring-1 ring-brand-orange/20",
-    glow: "from-brand-orange/12",
-    line: "#F98D21",
+    badge: "border-primary text-primary",
+    line: "#F71849",
   },
   purple: {
-    badge: "bg-murika-purple/12 text-murika-purple ring-1 ring-murika-purple/20",
-    glow: "from-murika-purple/12",
-    line: "#9867F6",
+    badge: "border-primary text-primary",
+    line: "#F71849",
   },
   lime: {
-    badge: "bg-murika-lime/15 text-[#7ea30a] ring-1 ring-murika-lime/25 dark:text-murika-lime",
-    glow: "from-murika-lime/12",
-    line: "#AED40B",
+    badge: "border-primary text-primary",
+    line: "#F71849",
   },
   neutral: {
-    badge: "bg-background-elevated text-text-secondary ring-1 ring-border",
-    glow: "from-text-muted/10",
-    line: "#606060",
+    badge: "border-primary text-primary",
+    line: "#F71849",
   },
 };
 
@@ -49,33 +45,30 @@ export default function MetricCard({
   detail,
   icon: Icon,
   tone = "primary",
+  compact = false,
   trend,
   sparkline,
 }: MetricCardProps) {
   const styles = toneStyles[tone];
 
   return (
-    <div className="dashboard-card dashboard-card-hover group relative min-w-0 overflow-hidden p-4 sm:p-5">
-      <div
-        className={`pointer-events-none absolute -right-10 -top-12 h-28 w-28 rounded-full bg-gradient-to-br ${styles.glow} to-transparent opacity-70 blur-2xl`}
-      />
-
+    <div className={`dashboard-card dashboard-card-hover group relative min-w-0 overflow-hidden ${compact ? "box-border min-h-[112px] p-2.5 sm:px-4" : "min-h-[128px] p-5 sm:px-6"}`}>
       <div className="relative flex items-start justify-between gap-3">
-        <p className="text-[12.5px] font-medium text-text-secondary">{label}</p>
+        <p className="text-sm font-medium text-text-secondary">{label}</p>
 
         {Icon && (
-          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${styles.badge}`}>
-            <Icon className="h-[17px] w-[17px]" />
+          <span className={`grid shrink-0 place-items-center rounded-xl border bg-transparent transition-transform duration-300 group-hover:scale-105 ${compact ? "h-9 w-9" : "h-10 w-10"} ${styles.badge}`}>
+            <Icon className="h-[18px] w-[18px]" />
           </span>
         )}
       </div>
 
-      <p className="relative mt-2.5 break-words text-[26px] font-semibold leading-none tracking-tight text-text">
+      <p className={`relative break-words font-semibold leading-none tracking-tight text-text ${compact ? "mt-1 text-[24px]" : "mt-2.5 text-[28px]"}`}>
         {value}
       </p>
 
       {(detail || trend || sparkline) && (
-        <div className="relative mt-3 flex items-end justify-between gap-3">
+        <div className={`relative flex items-end justify-between gap-3 ${compact ? "mt-1" : "mt-3"}`}>
           <div className="min-w-0 space-y-1.5">
             {trend && (
               <span
@@ -96,7 +89,7 @@ export default function MetricCard({
             {detail && <p className="text-[11.5px] leading-4 text-text-muted">{detail}</p>}
           </div>
 
-          {sparkline && sparkline.length > 1 && (
+          {sparkline && sparkline.length > 1 && !compact && (
             <div className="w-[84px] shrink-0 pb-0.5">
               <Sparkline values={sparkline} color={styles.line} height={34} />
             </div>

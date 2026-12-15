@@ -48,7 +48,7 @@ export default function DashboardShell({
         Skip to dashboard content
       </a>
 
-      <div className="grid w-full lg:h-screen lg:grid-cols-[268px_minmax(0,1fr)]">
+      <div className="grid w-full lg:h-screen lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Desktop sidebar: fixed height, scrolls internally */}
         <div className="dashboard-rail hidden min-h-0 lg:block lg:h-screen lg:overflow-hidden">
           <DashboardSidebar
@@ -93,9 +93,9 @@ export default function DashboardShell({
 
           <main
             id="dashboard-main"
-            className="min-w-0 flex-1 px-4 pb-10 pt-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8 lg:pb-10 lg:pt-6"
+            className="min-w-0 flex-1 px-4 pb-10 pt-5 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8 lg:pb-10 lg:pt-6 xl:px-10 2xl:px-[58px]"
           >
-            <div className="dashboard-panel-fade mx-auto w-full max-w-[1320px]">
+            <div className="dashboard-panel-fade w-full">
               {children}
             </div>
           </main>

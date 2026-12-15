@@ -6,10 +6,10 @@ import { formatAudienceCurrency } from "@/lib/dashboard/audience-types";
 export default function AudienceSummaryCards({ summary }: { summary: AudienceDashboardSummary }) {
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <MetricCard label="Active Stream Access" value={summary.activeStreamAccess.toLocaleString()} icon={Radio} />
-      <MetricCard label="Upcoming Streams" value={summary.upcomingStreams.toLocaleString()} icon={CalendarClock} />
-      <MetricCard label="Live Now" value={summary.liveAccessAvailable.toLocaleString()} icon={Wifi} />
-      <MetricCard label="Total Spent" value={formatAudienceCurrency(summary.totalSpent, summary.currency)} icon={WalletCards} />
+      <MetricCard label="Active Stream Access" value={summary.activeStreamAccess.toLocaleString()} icon={Radio} compact />
+      <MetricCard label="Upcoming Streams" value={summary.upcomingStreams.toLocaleString()} icon={CalendarClock} compact />
+      <MetricCard label="Live Now" value={summary.liveAccessAvailable.toLocaleString()} icon={Wifi} compact />
+      <MetricCard label="Total Spent" value={formatAudienceCurrency(summary.totalSpent, summary.currency)} icon={WalletCards} compact />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { CalendarClock, History, Play, Radio, RotateCcw } from 'lucide-react';
+import { CalendarClock, History, Play, Radio } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 const WATCH_HISTORY_STORAGE_KEY = 'murikaPaidWatchedStreams';
@@ -223,13 +223,6 @@ export default function WatchHistoryPage() {
                 Browse live streams
               </Link>
 
-              <Link
-                href={`/${locale}/browse/see-all/replays`}
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-6 text-sm font-black text-white backdrop-blur transition hover:bg-white/15"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Recent replays
-              </Link>
             </div>
           </div>
         </div>

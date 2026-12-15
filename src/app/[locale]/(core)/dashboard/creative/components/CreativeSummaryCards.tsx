@@ -25,13 +25,14 @@ export default function CreativeSummaryCards({
   summary: CreativeSummary;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <MetricCard
         label="Your events"
         value={summary.totalEvents.toLocaleString()}
         detail="All livestreams in your workspace"
         icon={CalendarDays}
         tone="primary"
+        compact
       />
 
       <MetricCard
@@ -40,6 +41,7 @@ export default function CreativeSummaryCards({
         detail="Scheduled to go live"
         icon={CalendarClock}
         tone="purple"
+        compact
       />
 
       <MetricCard
@@ -48,6 +50,7 @@ export default function CreativeSummaryCards({
         detail="Waiting to be published"
         icon={FileEdit}
         tone="neutral"
+        compact
       />
 
       {summary.totalViewers !== undefined && (
@@ -57,6 +60,7 @@ export default function CreativeSummaryCards({
           detail="People who accessed streams"
           icon={Users}
           tone="orange"
+          compact
         />
       )}
 
@@ -67,6 +71,7 @@ export default function CreativeSummaryCards({
           detail="Streams ready to watch"
           icon={Radio}
           tone="lime"
+          compact
         />
       )}
 
@@ -81,6 +86,7 @@ export default function CreativeSummaryCards({
           detail="Gross access sales"
           icon={WalletCards}
           tone="primary"
+          compact
         />
       )}
     </div>

@@ -18,7 +18,7 @@ export default function CreativeQuickActions({ credentialsEvent, onCredentials }
     { label: "Manage Streams", href: "/dashboard/creative/events", icon: CalendarDays },
     { label: "Stream Audience", href: "/dashboard/creative/attendees", icon: Users },
     { label: "Analytics", href: "/dashboard/creative/analytics", icon: BarChart3 },
-    { label: "Payments & Payouts", href: "/dashboard/creative/payouts", icon: WalletCards },
+    { label: "My Earnings", href: "/dashboard/creative/payouts", icon: WalletCards },
   ];
 
   return (

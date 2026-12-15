@@ -139,6 +139,16 @@ h6 {
   letter-spacing: 0.08em !important;
 }
 
+.creative-public-profile .profile-section-heading {
+  text-transform: none !important;
+  letter-spacing: -0.04em !important;
+}
+
+.creative-public-profile .profile-meta-heading {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
 /* Dashboard uses a calmer, sentence-case type scale (app + marketing share h1-h6 rules) */
 .murika-dashboard h1,
 .murika-dashboard h2,
@@ -188,6 +198,10 @@ h6 {
 }
 
 .dark .murika-dashboard {
+  --color-border: rgba(255, 255, 255, 0.06);
+  --color-border-subtle: rgba(255, 255, 255, 0.035);
+  --murika-border: var(--color-border);
+  --murika-border-subtle: var(--color-border-subtle);
   background:
     radial-gradient(1200px 720px at 102% -12%, rgba(247, 24, 73, 0.32), transparent 60%),
     radial-gradient(1000px 680px at 104% 52%, rgba(152, 103, 246, 0.18), transparent 56%),
@@ -206,12 +220,12 @@ h6 {
   backdrop-filter: blur(14px);
 }
 
-/* Cards: borderless in light, faint edge in dark; visible through surface contrast */
+/* Shared dashboard surfaces use the quiet outlines in the live reference. */
 .dashboard-card {
   border-radius: 20px;
-  border: 1px solid transparent;
+  border: 1px solid var(--murika-border);
   background: var(--murika-background-card);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 14px 34px -30px rgba(16, 24, 40, 0.35);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.025);
   transition: box-shadow 0.28s ease, transform 0.28s ease;
 }
 
@@ -231,12 +245,85 @@ h6 {
 
 .dashboard-card-flat {
   border-radius: 20px;
-  border: 1px solid transparent;
+  border: 1px solid var(--murika-border);
   background: var(--murika-background-card);
 }
 
 .dark .dashboard-card-flat {
   border-color: rgba(255, 255, 255, 0.06);
+}
+
+.dashboard-shortcuts > div:first-child {
+  border-color: var(--murika-border);
+}
+
+.dark .dashboard-shortcuts > div:first-child {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.dashboard-shortcut-link {
+  min-height: 70px;
+  border-color: #d8d9e1;
+  background: transparent;
+}
+
+.dashboard-shortcut-link:hover {
+  background: var(--murika-background-elevated);
+}
+
+.dark .dashboard-shortcut-link {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+}
+
+.dark .dashboard-shortcut-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.murika-dashboard .dashboard-topbar-theme {
+  border-color: transparent;
+  background: transparent;
+}
+
+.murika-dashboard .dashboard-topbar-theme:hover {
+  border-color: transparent;
+  background: var(--murika-background-card);
+}
+
+.dashboard-primary-action {
+  background: var(--murika-primary);
+  box-shadow: 0 8px 20px -12px rgba(247, 24, 73, 0.5);
+}
+
+.dashboard-primary-action:hover {
+  background: #df143f;
+}
+
+.dark .dashboard-primary-action {
+  background: linear-gradient(135deg, rgba(17, 14, 19, 0.98), rgba(43, 9, 23, 0.96));
+  box-shadow: 0 12px 24px -12px rgba(247, 24, 73, 0.38);
+}
+
+.dark .dashboard-primary-action:hover {
+  background: linear-gradient(135deg, rgba(30, 16, 23, 0.98), rgba(61, 10, 30, 0.96));
+}
+
+.dashboard-secondary-action {
+  border-color: #d4d7e0;
+  background: #ffffff;
+}
+
+.dashboard-secondary-action:hover {
+  background: #f7f7f9;
+}
+
+.dark .dashboard-secondary-action {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+}
+
+.dark .dashboard-secondary-action:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* Soft hover shadow for interactive cards (no border changes) */
@@ -406,6 +493,34 @@ h6 {
   color-scheme: dark;
   color: var(--color-text);
   background-color: var(--color-background);
+}
+
+:root,
+.shell-light,
+.dark,
+.shell-dark {
+  --murika-primary: var(--color-primary);
+  --murika-secondary: var(--color-secondary);
+  --murika-light-gray: var(--color-light-gray);
+  --murika-border-gray: var(--color-border-gray);
+  --murika-text-black: var(--color-text-black);
+  --murika-background: var(--color-background);
+  --murika-background-card: var(--color-background-card);
+  --murika-background-elevated: var(--color-background-elevated);
+  --murika-dashboard-canvas: var(--color-dashboard-canvas);
+  --murika-dashboard-surface: var(--color-dashboard-surface);
+  --murika-border: var(--color-border);
+  --murika-border-subtle: var(--color-border-subtle);
+  --murika-text: var(--color-text);
+  --murika-text-secondary: var(--color-text-secondary);
+  --murika-text-muted: var(--color-text-muted);
+  --murika-brand-red: var(--color-brand-red);
+  --murika-brand-orange: var(--color-brand-orange);
+  --murika-yellow: var(--color-murika-yellow);
+  --murika-lime: var(--color-murika-lime);
+  --murika-purple: var(--color-murika-purple);
+  --murika-deep-purple: var(--color-murika-deep-purple);
+  --murika-orange: var(--color-murika-orange);
 }
 
 /* Fallback utility classes for primary/secondary colors
