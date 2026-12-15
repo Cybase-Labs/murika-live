@@ -3286,7 +3286,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
+    enabled: true,
     staleTime: 600000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,
@@ -3315,7 +3315,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
+    enabled: true,
     staleTime: 600000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,

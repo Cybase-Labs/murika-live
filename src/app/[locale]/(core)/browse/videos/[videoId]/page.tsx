@@ -178,6 +178,122 @@ function formatPublishedDate(value?: string) {
   }).format(date);
 }
 
+function normalizeVodVideos(response: any): VodVideo[] {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  if (Array.isArray(response?.data?.items)) return response.data.items;
+  return [];
+}
+
+function getVodCreatorName(source: any) {
+  const directName = [
+    source?.creatorName,
+    source?.creator_name,
+    source?.creator?.fullName,
+    source?.creator?.full_name,
+    source?.artistName,
+    source?.artist_name,
+    source?.ownerName,
+    source?.owner_name,
+    source?.owner?.fullName,
+    source?.owner?.full_name,
+    source?.creator?.displayName,
+    source?.creator?.name,
+    source?.creator?.username,
+    source?.creatorProfile?.displayName,
+    source?.creatorProfile?.name,
+    source?.creatorProfile?.username,
+    source?.creator_profile?.display_name,
+    source?.creator_profile?.name,
+    source?.creator_profile?.username,
+    source?.owner?.displayName,
+    source?.owner?.name,
+    source?.owner?.username,
+    source?.profile?.displayName,
+    source?.profile?.name,
+    source?.profile?.username,
+    source?.user?.displayName,
+    source?.user?.name,
+    source?.user?.username,
+  ].find(value => typeof value === 'string' && value.trim());
+
+  if (directName) return String(directName).trim();
+
+  const profile = source?.creatorProfile || source?.creator_profile || source?.profile;
+  const parts = [profile?.firstName || profile?.first_name, profile?.lastName || profile?.last_name]
+    .filter(value => typeof value === 'string' && value.trim());
+
+  return parts.join(' ').trim() || 'Murika creator';
+}
+
+function getVodCreatorKeys(source: any) {
+  const ids = [
+    source?.creatorId,
+    source?.creator_id,
+    source?.creatorProfileId,
+    source?.creator_profile_id,
+    source?.creatorProfile?.id,
+    source?.creatorProfile?.userId,
+    source?.creator_profile?.id,
+    source?.creator_profile?.user_id,
+    source?.creativeProfileId,
+    source?.creative_profile_id,
+    source?.profileId,
+    source?.profile_id,
+    source?.ownerId,
+    source?.owner_id,
+    source?.userId,
+    source?.user_id,
+    source?.createdBy,
+    source?.created_by,
+    source?.creator?.id,
+    source?.creator?.userId,
+    source?.creator?.user_id,
+    source?.owner?.id,
+    source?.owner?.userId,
+    source?.owner?.user_id,
+    source?.owner?.profile?.id,
+    source?.profile?.id,
+    source?.profile?.userId,
+    source?.user?.id,
+  ]
+    .filter(value => value !== undefined && value !== null && String(value).trim())
+    .map(value => `id:${String(value).trim().toLowerCase()}`);
+
+  const creatorName = getVodCreatorName(source);
+  const nameKey = creatorName === 'Murika creator'
+    ? ''
+    : `name:${creatorName.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+
+  return Array.from(new Set(nameKey ? [...ids, nameKey] : ids));
+}
+
+function isSameVodCreator(left: any, right: any) {
+  const leftKeys = getVodCreatorKeys(left);
+  const rightKeys = getVodCreatorKeys(right);
+  const leftIds = leftKeys.filter(key => key.startsWith('id:'));
+  const rightIds = rightKeys.filter(key => key.startsWith('id:'));
+
+  if (leftIds.length > 0 && rightIds.length > 0) {
+    return leftIds.some(key => rightIds.includes(key));
+  }
+
+  const leftNames = leftKeys.filter(key => key.startsWith('name:'));
+  const rightNames = rightKeys.filter(key => key.startsWith('name:'));
+  return leftNames.some(key => rightNames.includes(key));
+}
+
+function getCreatorInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(part => part[0]?.toUpperCase())
+    .join('') || 'ML';
+}
+
 function readIdList(storageKey: string) {
   try {
     const raw = localStorage.getItem(storageKey);
@@ -312,13 +428,15 @@ export default function VodPlayerPage({ params }: Props) {
 
   const allVideosQuery = useQuery({
     queryKey: ['vod-videos-for-watch-page'],
-    queryFn: () => listVodVideos(),
+    queryFn: async () =>
+      normalizeVodVideos(await listVodVideos({ page: 1, limit: 96 })),
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
   });
 
   const video = isLoggedIn ? playerQuery.data : openVideoQuery.data;
+  const creatorName = getVodCreatorName(video);
 
   const userHasPaid = hasPaidAccess(video);
   const userKnownUnpaid = hasKnownUnpaidStatus(video);
@@ -375,17 +493,23 @@ export default function VodPlayerPage({ params }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video?.id, authChecked, shouldLoginFirst, shouldGoToPay]);
 
-  const upNext = useMemo(() => {
+  const upNextSelection = useMemo(() => {
     const all = allVideosQuery.data ?? [];
+    const otherVideos = all.filter(candidate => candidate.id !== videoId);
+    const creatorVideos = video
+      ? otherVideos.filter(candidate => isSameVodCreator(candidate, video))
+      : [];
+    const candidates = creatorVideos.length > 0 ? creatorVideos : otherVideos;
 
-    return [...all]
-      .filter(candidate => candidate.id !== videoId)
-      .sort(
+    return {
+      videos: [...candidates].sort(
         (left, right) =>
           Date.parse(String(right.createdAt)) - Date.parse(String(left.createdAt))
-      )
-      .slice(0, 8);
-  }, [allVideosQuery.data, videoId]);
+      ).slice(0, 8),
+      fromCreator: creatorVideos.length > 0,
+    };
+  }, [allVideosQuery.data, video, videoId]);
+  const upNext = upNextSelection.videos;
 
   const poster = useMemo(() => (video ? getMuxPosterUrl(video) : ''), [video]);
 
@@ -397,13 +521,13 @@ export default function VodPlayerPage({ params }: Props) {
       videoId,
       type: 'vod',
       title: String(video?.title || 'Video on demand'),
-      artist: 'Murika creator',
+      artist: creatorName,
       image: poster || '',
       progress: startPosition > 0 ? undefined : 0,
       position: startPosition || 0,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video?.id, authChecked, shouldLoginFirst, shouldGoToPay, poster]);
+  }, [video?.id, creatorName, authChecked, shouldLoginFirst, shouldGoToPay, poster]);
 
   const persistPlaybackPosition = (position: number, progress: number) => {
     upsertHistory({
@@ -411,7 +535,7 @@ export default function VodPlayerPage({ params }: Props) {
       videoId,
       type: 'vod',
       title: String(video?.title || 'Video on demand'),
-      artist: 'Murika creator',
+      artist: creatorName,
       image: poster || '',
       progress: Math.max(0, Math.min(100, progress)),
       position: Math.max(0, position),
@@ -456,7 +580,7 @@ export default function VodPlayerPage({ params }: Props) {
       element.removeEventListener('ended', handleEnded);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackUrl, upNext, locale, router, videoId, poster]);
+  }, [playbackUrl, upNext, locale, router, videoId, poster, creatorName]);
 
   const toggleLiked = () => {
     const liked = readIdList(LIKED_STORAGE_KEY);
@@ -785,11 +909,11 @@ export default function VodPlayerPage({ params }: Props) {
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-murika-orange text-[11px] font-black text-white">
-                  ML
+                  {getCreatorInitials(creatorName)}
                 </span>
 
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-white">Murika creator</p>
+                  <p className="truncate text-sm font-bold text-white">{creatorName}</p>
                   <p className="text-xs text-white/50">
                     {publishedLabel ? `Published ${publishedLabel}` : 'On Murika'}
                   </p>
@@ -882,7 +1006,7 @@ export default function VodPlayerPage({ params }: Props) {
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.16em] text-white/60">
                 <ListVideo className="h-4 w-4 text-primary" />
-                Up next
+                {upNextSelection.fromCreator ? `More from ${creatorName}` : 'Up next'}
               </h2>
 
               <button
@@ -941,7 +1065,7 @@ export default function VodPlayerPage({ params }: Props) {
                         </p>
                         <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-white/50">
                           <Video className="h-3 w-3" />
-                          Murika creator
+                          {getVodCreatorName(candidate)}
                         </p>
                         {candidate.createdAt && (
                           <p className="mt-0.5 text-xs text-white/40">

@@ -77,9 +77,10 @@ export const BaseInput = ({
         <input
           id={id}
           className={`
-            w-full px-4 py-2.5 text-sm bg-white border rounded-full
+            w-full px-4 py-2.5 text-sm text-gray-900 bg-white border rounded-full
             focus:outline-none focus:ring-2 focus:ring-[#F71749]/30 focus:border-[#F71749]
-            transition-colors placeholder:text-gray-300
+            transition-colors placeholder:text-gray-500
+            disabled:bg-gray-50 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-100
             ${hasError ? 'border-red-400 ring-2 ring-red-100' : 'border-gray-200 hover:border-gray-300'}
             ${isValidating ? 'pr-10' : ''}
             ${className ?? ''}
@@ -218,7 +219,7 @@ const CountryDropdown = ({ value, onChange, disabled }: CountryDropdownProps) =>
                 className="
                   w-full pl-8 pr-3 py-2 text-xs bg-gray-50 border border-gray-200
                   rounded-xl focus:outline-none focus:border-[#F71749] focus:ring-1
-                  focus:ring-[#F71749]/20 placeholder:text-gray-300 transition-colors
+                  focus:ring-[#F71749]/20 placeholder:text-gray-500 transition-colors
                 "
               />
             </div>
@@ -397,10 +398,10 @@ export const PhoneInputWithCountry = ({
           placeholder={placeholder ?? (showCountrySelector ? 'Phone number' : 'e.g. +1 404 345 6676')}
           className={`
             w-full py-2.5 text-sm bg-transparent focus:outline-none
-            placeholder:text-gray-300 text-gray-900
+            placeholder:text-gray-500 text-gray-900
             ${showCountrySelector ? 'px-3 rounded-r-full' : 'px-4 rounded-full'}
             ${isValidating ? 'pr-10' : ''}
-            ${disabled ? 'text-gray-400 cursor-not-allowed' : ''}
+            ${disabled ? 'text-gray-600 cursor-not-allowed opacity-100' : ''}
           `}
         />
 
@@ -455,9 +456,10 @@ export const BaseTextArea = ({
         id={id}
         rows={rows}
         className={`
-          w-full px-4 py-2.5 text-sm bg-white border rounded-2xl
+          w-full px-4 py-2.5 text-sm text-gray-900 bg-white border rounded-2xl
           focus:outline-none focus:ring-2 focus:ring-[#F71749]/20 focus:border-[#F71749]
-          resize-y min-h-[60px] transition-colors placeholder:text-gray-300
+          resize-y min-h-[60px] transition-colors placeholder:text-gray-500
+          disabled:bg-gray-50 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-100
           ${hasError ? 'border-red-400 ring-2 ring-red-100' : 'border-gray-200 hover:border-gray-300'}
           ${className ?? ''}
         `}

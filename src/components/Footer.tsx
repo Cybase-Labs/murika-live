@@ -7,7 +7,6 @@ import {
   ArrowRight,
   CalendarClock,
   CircleHelp,
-  Clapperboard,
   Instagram,
   Mail,
   Play,
@@ -49,8 +48,6 @@ function ExploreIcon({ name }: { name: string }) {
       return <Play className={className} />;
     case 'upcoming':
       return <CalendarClock className={className} />;
-    case 'replays':
-      return <Clapperboard className={className} />;
     case 'creator':
       return <Radio className={className} />;
     case 'category':
@@ -84,7 +81,6 @@ export default function Footer() {
   const exploreLinks = [
     { label: 'Watch Live on Murika', href: buildPath('/browse/see-all/live'), icon: 'live' },
     { label: 'Upcoming events', href: buildPath('/browse/see-all/upcoming'), icon: 'upcoming' },
-    { label: 'Watch replays', href: buildPath('/browse/see-all/replays'), icon: 'replays' },
     { label: 'Browse by category', href: buildPath('/browse'), icon: 'category' },
     { label: 'How live works', href: buildPath('/faq'), icon: 'help' },
   ];

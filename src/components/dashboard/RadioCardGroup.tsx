@@ -13,13 +13,23 @@ type RadioCardGroupProps = {
   options: RadioCardOption[];
   onChange: (value: string) => void;
   error?: string;
+  columns?: 2 | 3;
 };
 
-export default function RadioCardGroup({ label, value, options, onChange, error }: RadioCardGroupProps) {
+export default function RadioCardGroup({
+  label,
+  value,
+  options,
+  onChange,
+  error,
+  columns = 3,
+}: RadioCardGroupProps) {
+  const columnClass = columns === 2 ? "md:grid-cols-2" : "md:grid-cols-3";
+
   return (
     <div>
       <p className="mb-3 text-sm font-semibold text-text-secondary">{label}</p>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className={`grid gap-3 ${columnClass}`}>
         {options.map((option) => {
           const active = option.value === value;
           const Icon = option.icon;

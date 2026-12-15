@@ -11,7 +11,7 @@ type Props = {
   }>;
 };
 
-type SectionKey = "live" | "upcoming" | "recent-live" | "vod" | "replays" | "artists";
+type SectionKey = "live" | "upcoming" | "recent-live" | "vod" | "artists";
 
 const SECTION_CONFIG: Record<
   SectionKey,
@@ -41,12 +41,6 @@ const SECTION_CONFIG: Record<
     description:
       "Browse on-demand videos uploaded by creators on Murika Live: tutorials, performances and behind-the-scenes content.",
   },
-  replays: {
-    slug: "replays",
-    title: "Recent Replays – Catch Up on Past Streams",
-    description:
-      "Catch up on events and livestreams you missed with replays from Murika Live.",
-  },
   artists: {
     slug: "artists",
     title: "Featured Artists – Creators on Murika Live",
@@ -64,7 +58,7 @@ function getSectionKey(section: string): SectionKey {
     return "recent-live";
   }
   if (normalized === "vod" || normalized === "videos-on-demand") return "vod";
-  if (normalized === "replays" || normalized === "recent-replays") return "replays";
+  if (normalized === "replays" || normalized === "recent-replays") return "recent-live";
   if (normalized === "artists" || normalized === "featured-artists") return "artists";
 
   return "live";

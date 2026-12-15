@@ -5,22 +5,19 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 
-import { BarChart3, Bell, Check, Home, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
+import { Bell, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
 
 import Logo from "@/components/common/logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
 import {
   canAccessCreativeDashboard,
-  storeDashboardMode,
   type DashboardUser,
-  type DashboardViewMode,
 } from "@/lib/dashboard/auth";
 
 type DashboardTopbarProps = {
   onMenuClick: () => void;
   onLogout?: () => void;
   settingsHref: string;
-  mode: DashboardViewMode;
   currentUser?: DashboardUser | null;
 };
 
@@ -39,7 +36,6 @@ export default function DashboardTopbar({
   onMenuClick,
   onLogout,
   settingsHref,
-  mode,
   currentUser,
 }: DashboardTopbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,15 +66,6 @@ export default function DashboardTopbar({
     router.push(`/${locale}/browse/search?q=${encodeURIComponent(value)}`);
   };
 
-  const switchMode = (nextMode: DashboardViewMode) => {
-    storeDashboardMode(nextMode);
-    setMenuOpen(false);
-    router.push(
-      `/${locale}${nextMode === "creative" ? "/dashboard/creative" : "/dashboard"}`,
-    );
-  };
-
-  const canSwitchView = canAccessCreativeDashboard(currentUser ?? null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -97,7 +84,7 @@ export default function DashboardTopbar({
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-2 bg-dashboard-canvas/85 px-4 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-[80px] shrink-0 items-center gap-2 bg-dashboard-canvas/85 px-4 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
       <button
         type="button"
         onClick={onMenuClick}
@@ -113,12 +100,12 @@ export default function DashboardTopbar({
         className="flex min-w-0 shrink-0 items-center rounded-xl py-1"
         aria-label="Murika Live home"
       >
-        <Logo width={112} height={36} />
+        <Logo width={130} height={42} />
       </Link>
 
       {/* Search */}
       <form
-        className="ml-auto hidden w-full max-w-[380px] items-center gap-2.5 rounded-full bg-background-card px-4 py-2 text-text-muted transition focus-within:ring-4 focus-within:ring-primary/10 sm:flex"
+        className="ml-auto hidden w-full max-w-[420px] items-center gap-2.5 rounded-full bg-transparent px-2 py-2 text-text-secondary transition focus-within:ring-2 focus-within:ring-primary/25 sm:flex"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
@@ -136,46 +123,12 @@ export default function DashboardTopbar({
           className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-text-muted"
         />
 
-        <kbd className="hidden shrink-0 rounded-md bg-background-elevated px-1.5 py-0.5 text-[10px] font-semibold text-text-muted md:block">
+        <kbd className="hidden shrink-0 px-1 py-0.5 text-[10px] font-semibold text-text-muted md:block">
           ⌘K
         </kbd>
       </form>
 
       <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
-        {canSwitchView ? (
-          <div
-            className="mr-1 hidden items-center rounded-full bg-background-card p-0.5 lg:flex"
-            role="tablist"
-            aria-label="Dashboard view"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "audience"}
-              onClick={() => switchMode("audience")}
-              className={`rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition ${
-                mode === "audience"
-                  ? "bg-background-elevated text-text shadow-[0_1px_2px_rgba(16,24,40,0.08)]"
-                  : "text-text-muted hover:text-text"
-              }`}
-            >
-              Audience
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "creative"}
-              onClick={() => switchMode("creative")}
-              className={`rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition ${
-                mode === "creative"
-                  ? "bg-background-elevated text-text shadow-[0_1px_2px_rgba(16,24,40,0.08)]"
-                  : "text-text-muted hover:text-text"
-              }`}
-            >
-              Creative studio
-            </button>
-          </div>
-        ) : null}
 
         <Link
           href={`/${locale}/dashboard/reminders`}
@@ -193,14 +146,14 @@ export default function DashboardTopbar({
           <Settings className="h-[18px] w-[18px]" />
         </Link>
 
-        <ThemeToggle className="h-9 w-9 rounded-full border-transparent bg-transparent hover:border-border hover:bg-background-card" />
+        <ThemeToggle className="dashboard-topbar-theme h-10 w-10 rounded-full border-transparent bg-transparent hover:border-transparent hover:bg-background-card" />
 
         {/* Account Menu */}
         <div ref={menuRef} className="relative">
           <button
             type="button"
             onClick={() => setMenuOpen((current) => !current)}
-            className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-murika-orange text-[11px] font-bold text-white ring-2 ring-background-card transition hover:opacity-90"
+            className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-background-card text-[11px] font-bold text-text transition hover:opacity-90"
             aria-label="Open account menu"
             aria-expanded={menuOpen}
           >
@@ -218,37 +171,10 @@ export default function DashboardTopbar({
                   {currentUser?.name || "Murika member"}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-text-muted">
-                  {mode === "creative" ? "Creator studio" : "Audience"}
+                  {canAccessCreativeDashboard(currentUser ?? null) ? "Creator & audience" : "Audience"}
                 </p>
               </div>
 
-              {canSwitchView ? (
-                <div className="border-b border-border-subtle px-2 py-1.5">
-                  <p className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                    Switch view
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => switchMode("audience")}
-                    className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-sm font-medium text-text-secondary transition hover:bg-background-elevated hover:text-text"
-                  >
-                    <Home className="h-4 w-4 text-text-muted" />
-                    Audience
-                    {mode === "audience" ? <Check className="ml-auto h-4 w-4 text-primary" /> : null}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => switchMode("creative")}
-                    className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-sm font-medium text-text-secondary transition hover:bg-background-elevated hover:text-text"
-                  >
-                    <BarChart3 className="h-4 w-4 text-text-muted" />
-                    Creative studio
-                    {mode === "creative" ? <Check className="ml-auto h-4 w-4 text-primary" /> : null}
-                  </button>
-                </div>
-              ) : null}
 
               <Link
                 href={settingsHref}

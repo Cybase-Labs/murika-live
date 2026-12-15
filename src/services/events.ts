@@ -5,7 +5,7 @@ import { API_BASE_URL } from '@/config/api'
 
 export { API_BASE_URL }
 
-const buildMuxWhipUrl = (streamKey?: string) => {
+export const buildMuxWhipUrl = (streamKey?: string) => {
   if (!streamKey) return ''
   return `https://global-live.mux.com/webrtc/v1/whip/${streamKey}`
 }
@@ -641,7 +641,7 @@ export const getLivestreams = async (params?: {
     console.error('Failed to fetch livestreams:', error)
     // Return structured error
     if (error?.response?.status === 401) {
-      throw new Error('Authentication required to fetch livestreams')
+      throw new Error('Could not load livestreams')
     } else if (error?.response?.status === 403) {
       throw new Error('Access denied to livestreams')
     } else if (error?.response?.status === 404) {

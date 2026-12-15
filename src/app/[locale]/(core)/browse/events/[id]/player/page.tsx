@@ -850,17 +850,13 @@ async function fetchEventData(id: string, isReplayAssetRoute: boolean) {
         catch { return buildFallback(id, isReplayAssetRoute) }
     }
 
-    if (getAuthToken()) {
-        try {
-            const resolved = await resolveStreamFromEventId(id)
-            if (resolved) {
-                return buildStreamEvent(resolved, resolved.id, isReplayAssetRoute)
-            }
-        } catch (error: any) {
-            if (error?.message !== 'Authentication required to fetch livestreams') {
-                throw error
-            }
+    try {
+        const resolved = await resolveStreamFromEventId(id)
+        if (resolved) {
+            return buildStreamEvent(resolved, resolved.id, isReplayAssetRoute)
         }
+    } catch {
+        // Fall back to public event details below.
     }
 
     const event = await getEventById(id)

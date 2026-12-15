@@ -604,7 +604,7 @@ export default function PasswordLogin() {
         </div>
 
         <div className="w-full md:ml-[60%] md:w-[40%] flex items-center justify-center py-8 lg:px-16 min-h-screen relative z-10 bg-white">
-          <div className="w-full max-w-md space-y-4 px-4">
+          <div className="w-full max-w-md space-y-3 px-4">
             <div className="text-center flex flex-col items-center justify-center">
               <Link
                 href={buildPath('/')}
@@ -622,7 +622,7 @@ export default function PasswordLogin() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <input
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -657,7 +657,7 @@ export default function PasswordLogin() {
 
               <button
                 type="submit"
-                className="w-full bg-primary hover:bg-primary/90 cursor-pointer text-white font-semibold py-3 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-[#f71849] hover:bg-[#d81440] cursor-pointer text-white font-semibold py-3 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={submitting}
               >
                 {submitting ? t('logging') : t('login')}

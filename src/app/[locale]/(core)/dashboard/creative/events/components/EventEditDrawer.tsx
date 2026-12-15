@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CalendarClock,
@@ -77,7 +77,7 @@ const STEPS: Array<{ label: string; icon: typeof Info; sections: SectionId[] }> 
 const inputClass =
   "w-full rounded-xl border border-border bg-background-card px-4 py-2.5 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20";
 const areaClass =
-  "w-full rounded-xl border border-border bg-background-card px-4 py-3 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 resize-y";
+  "w-full rounded-xl border border-border bg-background-card px-4 py-3 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 resize-none overflow-hidden";
 const labelClass =
   "mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-text-secondary";
 const secondaryBtnClass =
@@ -174,6 +174,16 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<EventFormState | null>(() => (event ? emptyForm(event) : null));
   const [initial, setInitial] = useState<string>("");
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (step !== 0) return;
+    const textarea = descriptionRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 480)}px`;
+    textarea.style.overflowY = textarea.scrollHeight > 480 ? "auto" : "hidden";
+  }, [form?.description, step]);
 
   const { data: eventDetail, isLoading, isError, refetch } = useQuery({
     queryKey: ["creative-event-edit", event?.id],
@@ -383,8 +393,15 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                 </Field>
                 <Field label="Description">
                   <textarea
+                    ref={descriptionRef}
                     value={form.description}
-                    onChange={(e) => set("description", e.target.value)}
+                    onChange={(e) => {
+                      set("description", e.target.value);
+                      e.currentTarget.style.height = "auto";
+                      e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 480)}px`;
+                      e.currentTarget.style.overflowY =
+                        e.currentTarget.scrollHeight > 480 ? "auto" : "hidden";
+                    }}
                     rows={5}
                     className={areaClass}
                     placeholder="Describe what attendees can expect"
@@ -575,16 +592,18 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                           <option value="signed">Signed (paid access)</option>
                         </select>
                       </Field>
-                      <Field label="Livestream price (RWF)" hint="Used for paid watch access">
-                        <input
-                          type="number"
-                          min={0}
-                          value={form.streamPrice}
-                          onChange={(e) => set("streamPrice", e.target.value)}
-                          className={inputClass}
-                          placeholder="0"
-                        />
-                      </Field>
+                      <div className="w-full md:w-[45%]">
+                        <Field label="Livestream price (RWF)" hint="Used for paid watch access">
+                          <input
+                            type="number"
+                            min={0}
+                            value={form.streamPrice}
+                            onChange={(e) => set("streamPrice", e.target.value)}
+                            className={inputClass}
+                            placeholder="0"
+                          />
+                        </Field>
+                      </div>
                     </>
                   )}
                   <ToggleRow

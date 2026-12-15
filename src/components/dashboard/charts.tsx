@@ -106,7 +106,7 @@ export function BarChart({
                   style={{
                     height: `${isEmpty ? 4 : percent}%`,
                     background: isEmpty
-                      ? "var(--color-background-elevated)"
+                      ? "var(--murika-background-elevated)"
                       : `linear-gradient(180deg, ${color} 0%, ${color}b3 100%)`,
                     opacity: index === data.length - 1 ? 1 : 0.8,
                   }}
@@ -151,7 +151,7 @@ export function DonutChart({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="var(--color-background-elevated)"
+          stroke="var(--murika-background-elevated)"
           strokeWidth={thickness}
         />
         {total > 0 &&
@@ -249,7 +249,7 @@ export function AreaChart({
             x2={width}
             y1={chartHeight * ratio}
             y2={chartHeight * ratio}
-            stroke="var(--color-border-subtle)"
+            stroke="var(--murika-border-subtle)"
             strokeDasharray="4 6"
             vectorEffect="non-scaling-stroke"
           />
@@ -265,7 +265,7 @@ export function AreaChart({
           vectorEffect="non-scaling-stroke"
         />
         {points.map((point, index) => (
-          <circle key={index} cx={point.x} cy={point.y} r="3" fill="var(--color-background-card)" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke">
+          <circle key={index} cx={point.x} cy={point.y} r="3" fill="var(--murika-background-card)" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke">
             <title>{`${data[index].label}: ${formatValue(data[index].value)}`}</title>
           </circle>
         ))}

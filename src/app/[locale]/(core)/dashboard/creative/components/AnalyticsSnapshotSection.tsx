@@ -19,7 +19,7 @@ export default function AnalyticsSnapshotSection({ analytics }: { analytics: Ana
         </Link>
       }
     >
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Best stream" value={analytics.bestPerformingEvent} />
         <Stat label="Top conversion" value={analytics.highestConversionEvent} />
         <Stat label="Live viewers" value={analytics.liveViewers.toLocaleString()} />

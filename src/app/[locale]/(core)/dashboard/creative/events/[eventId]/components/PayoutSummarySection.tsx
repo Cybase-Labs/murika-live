@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { Download, Mail, Users, WalletCards } from "lucide-react";
+import { Download, Mail, WalletCards } from "lucide-react";
 import { ActionButton, DataCard, StatusBadge } from "@/components/dashboard";
 import { formatCurrency, type ManagedEvent } from "@/lib/dashboard/mock-managed-events";
 import { formatPayoutStatus } from "@/lib/dashboard/mock-events";
@@ -27,9 +27,11 @@ export default function PayoutSummarySection({ event }: { event: ManagedEvent })
           <WalletCards className="h-4 w-4" />View payouts page
         </Link>
         <ActionButton type="button" variant="secondary"><Download className="h-4 w-4" />Download event statement</ActionButton>
+        {/* Attendees hidden for now.
         <Link href={`/${locale}/dashboard/creative/attendees/${event.id}`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle">
           <Users className="h-4 w-4" />View Audience
-        </Link>
+        </Link> */}
+        
         <ActionButton type="button" variant="secondary"><Download className="h-4 w-4" />Export Audience CSV</ActionButton>
         <ActionButton type="button" variant="secondary"><Mail className="h-4 w-4" />Message Viewers</ActionButton>
       </div>
