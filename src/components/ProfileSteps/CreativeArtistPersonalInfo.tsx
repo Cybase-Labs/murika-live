@@ -929,17 +929,23 @@ const CreativeArtistPersonalInfo = forwardRef((
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <BaseInput
+            id="creative-username"
+            label={t('usernameLabel')}
+            value={data.username || ''}
+            onChange={(e) => handleFieldChange('username', (e.target as HTMLInputElement).value)}
+            onBlur={() => setTouched({ ...touched, username: true })}
+            placeholder={t('usernamePlaceholder')}
+            error={errors.username}
+            touched={touched.username}
+            isValidating={validatingFields.username}
+          />
+          <p className="mt-1 px-1 text-xs text-gray-600">{t('usernameHelper')}</p>
+        </div>
         <BaseInput
-          value={data.username || ''}
-          onChange={(e) => handleFieldChange('username', (e.target as HTMLInputElement).value)}
-          onBlur={() => setTouched({ ...touched, username: true })}
-          placeholder={t('usernamePlaceholder') || 'Username'}
-          error={errors.username}
-          touched={touched.username}
-          isValidating={validatingFields.username}
-        />
-
-        <BaseInput
+          id="creative-email"
+          label={t('emailLabel')}
           type="email"
           value={data.email || ''}
           disabled
@@ -953,16 +959,18 @@ const CreativeArtistPersonalInfo = forwardRef((
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <BaseInput
+          id="creative-location"
           label="Location *"
           value={data.location || ''}
           onChange={(e) => handleFieldChange('location', (e.target as HTMLInputElement).value)}
           onBlur={() => setTouched({ ...touched, location: true })}
-          placeholder="City, country"
+          placeholder="e.g., Kigali, Rwanda"
           maxLength={100}
           error={errors.location}
           touched={touched.location}
         />
         <BaseInput
+          id="creative-years-active"
           label="Years active *"
           type="number"
           min={0}
@@ -971,7 +979,7 @@ const CreativeArtistPersonalInfo = forwardRef((
           value={data.yearsActive || ''}
           onChange={(e) => handleFieldChange('yearsActive', (e.target as HTMLInputElement).value)}
           onBlur={() => setTouched({ ...touched, yearsActive: true })}
-          placeholder="For example, 5"
+          placeholder="e.g., 5"
           error={errors.yearsActive}
           touched={touched.yearsActive}
         />
@@ -982,7 +990,7 @@ const CreativeArtistPersonalInfo = forwardRef((
           id="availabilityStatus"
           value={data.availabilityStatus || 'OPEN_TO_WORK'}
           onChange={(e) => onChange({ ...data, availabilityStatus: e.target.value as CreativeArtistProfileData['availabilityStatus'] })}
-          className="w-full px-4 py-3 text-sm border border-gray-200 rounded-full bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#F71749]"
+          className="w-full px-4 py-3 text-sm text-gray-900 border border-gray-200 rounded-full bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#F71749]"
         >
           <option value="OPEN_TO_WORK">Open to work</option>
           <option value="BOOKED">Booked</option>
@@ -990,6 +998,8 @@ const CreativeArtistPersonalInfo = forwardRef((
         </select>
       </div>
       <BaseInput
+        id="creative-full-name"
+        label={t('fullNameLabel')}
         value={data.name || ''}
         onChange={(e) => handleFieldChange('name', (e.target as HTMLInputElement).value)}
         onBlur={() => setTouched({ ...touched, name: true })}
@@ -1000,18 +1010,19 @@ const CreativeArtistPersonalInfo = forwardRef((
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className='flex flex-col space-y-2'>
           <BaseInput
+            id="creative-public-name"
+            label={t('publicNameLabel')}
             value={data.username || ''}
             onChange={() => { }}
-            placeholder={t('stageNamePlaceholder') || 'Stage Name'}
+            placeholder={t('publicNamePlaceholder')}
             disabled
           />
-          {/* <p className="mt-1 text-xs text-gray-500">
-            This is your public stage name. It will be the same as your username.
-          </p> */}
+          <p className="px-1 text-xs text-gray-600">{t('publicNameHelper')}</p>
         </div>
 
         <div className='flex flex-col gap-y-2'>
           <PhoneInputWithCountry
+            label={t('phoneLabel')}
             value={data.phoneNumber || ''}
             onChange={(value) => handleFieldChange('phoneNumber', value)}
             onBlur={() => setTouched({ ...touched, phoneNumber: true })}
@@ -1037,27 +1048,38 @@ const CreativeArtistPersonalInfo = forwardRef((
 
       {/* Professional Title - Multi-Select Searchable Dropdown */}
       <div className="relative" ref={titleDropdownRef}>
-        <div className="absolute inset-y-0 left-4 flex items-center z-10 pointer-events-none">
-          <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
+        <label
+          htmlFor="creative-professional-title"
+          className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-gray-500"
+        >
+          {t('professionalTitleLabel')}
+        </label>
+        <div className="relative">
+          <div className="absolute inset-y-0 left-4 flex items-center z-10 pointer-events-none">
+            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            id="creative-professional-title"
+            ref={titleSearchInputRef}
+            type="text"
+            value={titleSearchQuery}
+            onChange={(e) => {
+              setTitleSearchQuery(e.target.value);
+            }}
+            onFocus={handleTitleFocus}
+            onBlur={() => setTouched({ ...touched, title: true })}
+            onClick={() => setShowTitleSuggestions(true)}
+            placeholder={t('professionalTitlePlaceholder')}
+            className={`w-full pl-12 pr-12 py-3 text-gray-900 border rounded-full placeholder:text-gray-500 focus:outline-none focus:ring-2 transition-shadow ${errors.title && touched.title
+              ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
+              : 'border-gray-200 focus:border-primary focus:ring-[#fff0f4]'
+              }`}
+          />
         </div>
-        <input
-          ref={titleSearchInputRef}
-          type="text"
-          value={titleSearchQuery}
-          onChange={(e) => {
-            setTitleSearchQuery(e.target.value);
-          }}
-          onFocus={handleTitleFocus}
-          onBlur={() => setTouched({ ...touched, title: true })}
-          onClick={() => setShowTitleSuggestions(true)}
-          placeholder={t('professionalTitlePlaceholder')}
-          className={`w-full pl-12 pr-12 py-3 border rounded-full focus:outline-none focus:ring-2 transition-shadow ${errors.title && touched.title
-            ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
-            : 'border-gray-200 focus:border-primary focus:ring-[#fff0f4]'
-            }`}
-        />
+
+        <p className="mt-1 px-1 text-xs text-gray-600">{t('professionalTitleHelp')}</p>
 
         {/* Error Message */}
         {errors.title && touched.title && (
@@ -1161,16 +1183,18 @@ const CreativeArtistPersonalInfo = forwardRef((
         </div>
       )}
       <BaseTextArea
+        id="creative-bio"
+        label={t('bioLabel')}
         value={data.bio || ''}
         onChange={(e) => handleFieldChange('bio', (e.target as HTMLTextAreaElement).value)}
         onBlur={() => setTouched({ ...touched, bio: true })}
-        placeholder={t('bioPlaceholderLong')}
+        placeholder={t('creativeBioPlaceholder')}
         error={errors.bio}
         touched={touched.bio}
         maxLength={2000}
       />
       <p className={`-mt-4 text-right text-xs ${(data.bio?.length || 0) < 350 ? 'text-amber-700' : 'text-gray-500'}`}>
-        {data.bio?.length || 0}/2,000 characters · at least 350 required
+        {data.bio?.length || 0}/2,000 characters · 350 minimum
       </p>
 
       {/* Profile Image Crop Modal */}

@@ -19,10 +19,11 @@ export default function AudienceHeroCard({
       <EmptyState
         title="No livestream access yet"
         description="Explore live events and buy stream access to see your next broadcast here."
+        className="min-h-[470px]"
         action={
           <Link
             href={`/${locale}/browse`}
-            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-lg px-2 py-2 text-sm font-semibold text-text transition hover:text-primary"
           >
             Browse events
           </Link>

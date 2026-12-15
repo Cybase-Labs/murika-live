@@ -67,29 +67,29 @@
 /* Runtime theme tokens: values live in :root / .dark below.
    `inline` makes utilities reference the vars directly so they flip with .dark. */
 @theme inline {
-  --color-primary: var(--color-primary);
-  --color-secondary: var(--color-secondary);
-  --color-light-gray: var(--color-light-gray);
-  --color-border-gray: var(--color-border-gray);
-  --color-text-black: var(--color-text-black);
-  --color-background: var(--color-background);
-  --color-background-card: var(--color-background-card);
-  --color-background-elevated: var(--color-background-elevated);
-  --color-dashboard-canvas: var(--color-dashboard-canvas);
-  --color-dashboard-surface: var(--color-dashboard-surface);
-  --color-border: var(--color-border);
-  --color-border-subtle: var(--color-border-subtle);
-  --color-subtle: var(--color-border-subtle);
-  --color-text: var(--color-text);
-  --color-text-secondary: var(--color-text-secondary);
-  --color-text-muted: var(--color-text-muted);
-  --color-brand-red: var(--color-brand-red);
-  --color-brand-orange: var(--color-brand-orange);
-  --color-murika-yellow: var(--color-murika-yellow);
-  --color-murika-lime: var(--color-murika-lime);
-  --color-murika-purple: var(--color-murika-purple);
-  --color-murika-deep-purple: var(--color-murika-deep-purple);
-  --color-murika-orange: var(--color-murika-orange);
+  --color-primary: var(--murika-primary);
+  --color-secondary: var(--murika-secondary);
+  --color-light-gray: var(--murika-light-gray);
+  --color-border-gray: var(--murika-border-gray);
+  --color-text-black: var(--murika-text-black);
+  --color-background: var(--murika-background);
+  --color-background-card: var(--murika-background-card);
+  --color-background-elevated: var(--murika-background-elevated);
+  --color-dashboard-canvas: var(--murika-dashboard-canvas);
+  --color-dashboard-surface: var(--murika-dashboard-surface);
+  --color-border: var(--murika-border);
+  --color-border-subtle: var(--murika-border-subtle);
+  --color-subtle: var(--murika-border-subtle);
+  --color-text: var(--murika-text);
+  --color-text-secondary: var(--murika-text-secondary);
+  --color-text-muted: var(--murika-text-muted);
+  --color-brand-red: var(--murika-brand-red);
+  --color-brand-orange: var(--murika-brand-orange);
+  --color-murika-yellow: var(--murika-yellow);
+  --color-murika-lime: var(--murika-lime);
+  --color-murika-purple: var(--murika-purple);
+  --color-murika-deep-purple: var(--murika-deep-purple);
+  --color-murika-orange: var(--murika-orange);
 }
 
 /* smooth scroll */
@@ -139,6 +139,16 @@ h6 {
   letter-spacing: 0.08em !important;
 }
 
+.creative-public-profile .profile-section-heading {
+  text-transform: none !important;
+  letter-spacing: -0.04em !important;
+}
+
+.creative-public-profile .profile-meta-heading {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
 /* Dashboard uses a calmer, sentence-case type scale (app + marketing share h1-h6 rules) */
 .murika-dashboard h1,
 .murika-dashboard h2,
@@ -157,7 +167,7 @@ h6 {
 /* Slim, theme-aware scrollbars inside the dashboard */
 .murika-dashboard * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
+  scrollbar-color: var(--murika-border) transparent;
 }
 
 .murika-dashboard *::-webkit-scrollbar {
@@ -170,24 +180,28 @@ h6 {
 }
 
 .murika-dashboard *::-webkit-scrollbar-thumb {
-  background-color: var(--color-border);
+  background-color: var(--murika-border);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 .murika-dashboard *::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-text-muted);
+  background-color: var(--murika-text-muted);
 }
 
 /* ── Dashboard backdrop ──
    Light: flat near-white canvas (sidebar stays solid white).
    Dark: brand glow anchored to the right edge, matching the dark reference. */
 .murika-dashboard {
-  background: var(--color-dashboard-canvas);
+  background: var(--murika-dashboard-canvas);
 }
 
 .dark .murika-dashboard {
+  --color-border: rgba(255, 255, 255, 0.06);
+  --color-border-subtle: rgba(255, 255, 255, 0.035);
+  --murika-border: var(--color-border);
+  --murika-border-subtle: var(--color-border-subtle);
   background:
     radial-gradient(1200px 720px at 102% -12%, rgba(247, 24, 73, 0.32), transparent 60%),
     radial-gradient(1000px 680px at 104% 52%, rgba(152, 103, 246, 0.18), transparent 56%),
@@ -198,7 +212,7 @@ h6 {
 
 /* Sidebar rail: solid surface that separates from the canvas without a hard line */
 .dashboard-rail {
-  background: var(--color-background-card);
+  background: var(--murika-background-card);
 }
 
 .dark .dashboard-rail {
@@ -206,12 +220,12 @@ h6 {
   backdrop-filter: blur(14px);
 }
 
-/* Cards: borderless in light, faint edge in dark; visible through surface contrast */
+/* Shared dashboard surfaces use the quiet outlines in the live reference. */
 .dashboard-card {
   border-radius: 20px;
-  border: 1px solid transparent;
-  background: var(--color-background-card);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03), 0 14px 34px -30px rgba(16, 24, 40, 0.35);
+  border: 1px solid var(--murika-border);
+  background: var(--murika-background-card);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.025);
   transition: box-shadow 0.28s ease, transform 0.28s ease;
 }
 
@@ -231,12 +245,85 @@ h6 {
 
 .dashboard-card-flat {
   border-radius: 20px;
-  border: 1px solid transparent;
-  background: var(--color-background-card);
+  border: 1px solid var(--murika-border);
+  background: var(--murika-background-card);
 }
 
 .dark .dashboard-card-flat {
   border-color: rgba(255, 255, 255, 0.06);
+}
+
+.dashboard-shortcuts > div:first-child {
+  border-color: var(--murika-border);
+}
+
+.dark .dashboard-shortcuts > div:first-child {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.dashboard-shortcut-link {
+  min-height: 70px;
+  border-color: #d8d9e1;
+  background: transparent;
+}
+
+.dashboard-shortcut-link:hover {
+  background: var(--murika-background-elevated);
+}
+
+.dark .dashboard-shortcut-link {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+}
+
+.dark .dashboard-shortcut-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.murika-dashboard .dashboard-topbar-theme {
+  border-color: transparent;
+  background: transparent;
+}
+
+.murika-dashboard .dashboard-topbar-theme:hover {
+  border-color: transparent;
+  background: var(--murika-background-card);
+}
+
+.dashboard-primary-action {
+  background: var(--murika-primary);
+  box-shadow: 0 8px 20px -12px rgba(247, 24, 73, 0.5);
+}
+
+.dashboard-primary-action:hover {
+  background: #df143f;
+}
+
+.dark .dashboard-primary-action {
+  background: linear-gradient(135deg, rgba(17, 14, 19, 0.98), rgba(43, 9, 23, 0.96));
+  box-shadow: 0 12px 24px -12px rgba(247, 24, 73, 0.38);
+}
+
+.dark .dashboard-primary-action:hover {
+  background: linear-gradient(135deg, rgba(30, 16, 23, 0.98), rgba(61, 10, 30, 0.96));
+}
+
+.dashboard-secondary-action {
+  border-color: #d4d7e0;
+  background: #ffffff;
+}
+
+.dashboard-secondary-action:hover {
+  background: #f7f7f9;
+}
+
+.dark .dashboard-secondary-action {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+}
+
+.dark .dashboard-secondary-action:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* Soft hover shadow for interactive cards (no border changes) */
@@ -326,6 +413,8 @@ h6 {
   --color-text-secondary: #575762;
   --color-text-muted: #9494A1;
   color-scheme: light;
+  color: var(--color-text);
+  background-color: var(--color-background);
 }
 
 /* Dark theme */
@@ -355,6 +444,8 @@ h6 {
   --color-text-secondary: #A5A5B2;
   --color-text-muted: #71717E;
   color-scheme: dark;
+  color: var(--color-text);
+  background-color: var(--color-background);
 }
 
 /* Page-family theme locks.
@@ -404,6 +495,34 @@ h6 {
   background-color: var(--color-background);
 }
 
+:root,
+.shell-light,
+.dark,
+.shell-dark {
+  --murika-primary: var(--color-primary);
+  --murika-secondary: var(--color-secondary);
+  --murika-light-gray: var(--color-light-gray);
+  --murika-border-gray: var(--color-border-gray);
+  --murika-text-black: var(--color-text-black);
+  --murika-background: var(--color-background);
+  --murika-background-card: var(--color-background-card);
+  --murika-background-elevated: var(--color-background-elevated);
+  --murika-dashboard-canvas: var(--color-dashboard-canvas);
+  --murika-dashboard-surface: var(--color-dashboard-surface);
+  --murika-border: var(--color-border);
+  --murika-border-subtle: var(--color-border-subtle);
+  --murika-text: var(--color-text);
+  --murika-text-secondary: var(--color-text-secondary);
+  --murika-text-muted: var(--color-text-muted);
+  --murika-brand-red: var(--color-brand-red);
+  --murika-brand-orange: var(--color-brand-orange);
+  --murika-yellow: var(--color-murika-yellow);
+  --murika-lime: var(--color-murika-lime);
+  --murika-purple: var(--color-murika-purple);
+  --murika-deep-purple: var(--color-murika-deep-purple);
+  --murika-orange: var(--color-murika-orange);
+}
+
 /* Fallback utility classes for primary/secondary colors
    These ensure `text-primary` / `bg-primary` work even if
    Tailwind generation misses them. */.text-primary {
@@ -411,153 +530,153 @@ h6 {
 }
 
 .bg-primary {
-  background-color: var(--color-primary) !important;
+  background-color: var(--murika-primary) !important;
 }
 
 .text-secondary {
-  color: var(--color-secondary) !important;
+  color: var(--murika-secondary) !important;
 }
 
 .bg-secondary {
-  background-color: var(--color-secondary) !important;
+  background-color: var(--murika-secondary) !important;
 }
 
 .border-primary {
-  border-color: var(--color-primary) !important;
+  border-color: var(--murika-primary) !important;
 }
 
 .border-secondary {
-  border-color: var(--color-secondary) !important;
+  border-color: var(--murika-secondary) !important;
 }
 
 /* Brand color fallback utilities */
 .text-brand-red {
-  color: var(--color-brand-red) !important;
+  color: var(--murika-brand-red) !important;
 }
 
 .bg-brand-red {
-  background-color: var(--color-brand-red) !important;
+  background-color: var(--murika-brand-red) !important;
 }
 
 .border-brand-red {
-  border-color: var(--color-brand-red) !important;
+  border-color: var(--murika-brand-red) !important;
 }
 
 .ring-brand-red {
-  --tw-ring-color: var(--color-brand-red) !important;
+  --tw-ring-color: var(--murika-brand-red) !important;
 }
 
 .text-brand-orange {
-  color: var(--color-brand-orange) !important;
+  color: var(--murika-brand-orange) !important;
 }
 
 .bg-brand-orange {
-  background-color: var(--color-brand-orange) !important;
+  background-color: var(--murika-brand-orange) !important;
 }
 
 .border-brand-orange {
-  border-color: var(--color-brand-orange) !important;
+  border-color: var(--murika-brand-orange) !important;
 }
 
 .ring-brand-orange {
-  --tw-ring-color: var(--color-brand-orange) !important;
+  --tw-ring-color: var(--murika-brand-orange) !important;
 }
 
 .text-murika-yellow {
-  color: var(--color-murika-yellow) !important;
+  color: var(--murika-yellow) !important;
 }
 
 .bg-murika-yellow {
-  background-color: var(--color-murika-yellow) !important;
+  background-color: var(--murika-yellow) !important;
 }
 
 .border-murika-yellow {
-  border-color: var(--color-murika-yellow) !important;
+  border-color: var(--murika-yellow) !important;
 }
 
 .ring-murika-yellow {
-  --tw-ring-color: var(--color-murika-yellow) !important;
+  --tw-ring-color: var(--murika-yellow) !important;
 }
 
 .text-murika-lime {
-  color: var(--color-murika-lime) !important;
+  color: var(--murika-lime) !important;
 }
 
 .bg-murika-lime {
-  background-color: var(--color-murika-lime) !important;
+  background-color: var(--murika-lime) !important;
 }
 
 .border-murika-lime {
-  border-color: var(--color-murika-lime) !important;
+  border-color: var(--murika-lime) !important;
 }
 
 .ring-murika-lime {
-  --tw-ring-color: var(--color-murika-lime) !important;
+  --tw-ring-color: var(--murika-lime) !important;
 }
 
 .text-murika-purple {
-  color: var(--color-murika-purple) !important;
+  color: var(--murika-purple) !important;
 }
 
 .bg-murika-purple {
-  background-color: var(--color-murika-purple) !important;
+  background-color: var(--murika-purple) !important;
 }
 
 .border-murika-purple {
-  border-color: var(--color-murika-purple) !important;
+  border-color: var(--murika-purple) !important;
 }
 
 .ring-murika-purple {
-  --tw-ring-color: var(--color-murika-purple) !important;
+  --tw-ring-color: var(--murika-purple) !important;
 }
 
 .text-murika-deep-purple {
-  color: var(--color-murika-deep-purple) !important;
+  color: var(--murika-deep-purple) !important;
 }
 
 .bg-murika-deep-purple {
-  background-color: var(--color-murika-deep-purple) !important;
+  background-color: var(--murika-deep-purple) !important;
 }
 
 .border-murika-deep-purple {
-  border-color: var(--color-murika-deep-purple) !important;
+  border-color: var(--murika-deep-purple) !important;
 }
 
 .ring-murika-deep-purple {
-  --tw-ring-color: var(--color-murika-deep-purple) !important;
+  --tw-ring-color: var(--murika-deep-purple) !important;
 }
 
 .text-murika-orange {
-  color: var(--color-murika-orange) !important;
+  color: var(--murika-orange) !important;
 }
 
 .bg-murika-orange {
-  background-color: var(--color-murika-orange) !important;
+  background-color: var(--murika-orange) !important;
 }
 
 .border-murika-orange {
-  border-color: var(--color-murika-orange) !important;
+  border-color: var(--murika-orange) !important;
 }
 
 .ring-murika-orange {
-  --tw-ring-color: var(--color-murika-orange) !important;
+  --tw-ring-color: var(--murika-orange) !important;
 }
 
 /* Hover fallback utility classes for primary colors */
 .hover\:text-primary:hover {
-  color: var(--color-primary) !important;
+  color: var(--murika-primary) !important;
 }
 
 .hover\:bg-primary:hover {
-  background-color: var(--color-primary) !important;
+  background-color: var(--murika-primary) !important;
 }
 
 .hover\:border-primary:hover {
-  border-color: var(--color-primary) !important;
+  border-color: var(--murika-primary) !important;
 }
 
 .hover\:ring-primary:hover {
-  --tw-ring-color: var(--color-primary) !important;
+  --tw-ring-color: var(--murika-primary) !important;
 }
 
 /* Force app body font inside rendered resource HTML content */

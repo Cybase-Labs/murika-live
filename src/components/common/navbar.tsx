@@ -12,7 +12,6 @@ import {
   Radio,
   Clock3,
   Film,
-  RotateCcw,
   ExternalLink,
   Grid,
   CreditCard,
@@ -105,6 +104,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const [profileImageFilename, setProfileImageFilename] = useState<string | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [profileImageLoaded, setProfileImageLoaded] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [accountsSigninHref, setAccountsSigninHref] = useState(
     () => `/${locale}/signin`
   );
@@ -165,12 +165,6 @@ export default function Header({ forceShow = false }: HeaderProps) {
         path: '/browse/see-all/vod',
         icon: Film,
       },
-      {
-        key: 'replays',
-        label: 'Recent Replays',
-        path: '/browse/see-all/replays',
-        icon: RotateCcw,
-      },
     ],
     []
   );
@@ -178,6 +172,8 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const isHomePage = pathname === `/${locale}` || pathname === `/${locale}/`;
   const isBrowseExperienceRoute = /^\/[^/]+\/browse(\/|$)/.test(pathname || '');
   const isWatchHistoryRoute = pathname === `/${locale}/watch-history`;
+  const isCreativesRoute = /^\/[^/]+\/creatives(\/|$)/.test(pathname || '');
+  const isPublicCreativeProfileRoute = /^\/[^/]+\/creative\/[^/]+\/?$/.test(pathname || '');
 
   const isPlayerRoute =
     /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || '') ||
@@ -185,6 +181,17 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const useTransparentHeader = isHomePage || isBrowseExperienceRoute || isWatchHistoryRoute;
   const shouldHideSiteChrome = isPlayerRoute;
+
+  useEffect(() => {
+    const updateScrollState = () => {
+      setIsScrolled(window.scrollY > 24);
+    };
+
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+
+    return () => window.removeEventListener('scroll', updateScrollState);
+  }, [pathname]);
 
   // Theme toggle only affects pages that follow the theme (home + dashboards).
   // Other route families pin their own palette via .shell-light/.shell-dark.
@@ -558,8 +565,14 @@ export default function Header({ forceShow = false }: HeaderProps) {
   }
 
   const headerClassName = useTransparentHeader
-    ? 'absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-all duration-300 md:px-8 md:py-4 lg:px-16'
-    : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background-card p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
+    ? `absolute left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-transparent p-0 transition-opacity duration-300 md:px-8 md:py-4 lg:px-16 ${
+        isScrolled ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`
+    : isCreativesRoute
+      ? 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-[#0a0a0f] p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16'
+      : isPublicCreativeProfileRoute
+        ? 'relative left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-white p-0 transition-all duration-300 md:px-8 md:py-[19px] lg:px-16'
+        : 'sticky left-0 right-0 top-0 z-[1450] m-0 min-h-0 bg-background-card p-0 transition-all duration-300 md:px-8 md:py-3 lg:px-16 dark:bg-[#0a0a0f]';
 
   const desktopNavLinkClass = useTransparentHeader
     ? 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap leading-none text-white/75 text-[12px] font-black hover:text-primary hover:underline hover:underline-offset-2 hover:decoration-[#f71849] transition-colors xl:text-[13px] 2xl:text-sm'
@@ -575,7 +588,13 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
   const mobileButtonClass = useTransparentHeader
     ? 'flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur'
-    : 'flex h-11 w-11 items-center justify-center rounded-full border border-subtle bg-background text-text shadow-sm';
+    : isCreativesRoute
+      ? 'flex h-11 w-11 items-center justify-center rounded-full border border-white bg-white text-[#0a0a0f] shadow-sm'
+      : 'flex h-11 w-11 items-center justify-center rounded-full border border-subtle bg-background text-text shadow-sm';
+
+  const mobileMenuCloseButtonClass = isCreativesRoute
+    ? 'flex h-12 w-12 items-center justify-center rounded-full bg-[#24242d] text-white transition hover:bg-[#30303a]'
+    : 'flex h-12 w-12 items-center justify-center rounded-full bg-border-subtle text-text transition hover:bg-border dark:bg-white/10 dark:text-white dark:hover:bg-white/15';
 
   const mainSiteButtonClass = useTransparentHeader
     ? 'hidden items-center gap-2 uppercase font-medium rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex'
@@ -839,7 +858,11 @@ export default function Header({ forceShow = false }: HeaderProps) {
         >
           <div
             ref={mobileMenuRef}
-            className="absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col border-l border-border bg-background-card text-text shadow-2xl dark:border-white/10 dark:bg-[#08080f]/95 dark:text-white"
+            className={`absolute right-0 top-0 flex h-full w-[86%] max-w-sm flex-col border-l shadow-2xl ${
+              isCreativesRoute
+                ? 'border-white/10 bg-[#0a0a0f] text-white'
+                : 'border-border bg-background-card text-text dark:border-white/10 dark:bg-[#08080f]/95 dark:text-white'
+            }`}
           >
             <div className="flex items-center justify-between border-b border-subtle px-5 py-5">
               <Logo width={118} height={78} />
@@ -847,7 +870,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
               <button
                 type="button"
                 onClick={closeMobileMenu}
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-border-subtle text-text transition hover:bg-border dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                className={mobileMenuCloseButtonClass}
                 aria-label="Close menu"
               >
                 <X className="h-6 w-6" />

@@ -9,7 +9,7 @@ export default function PaymentsHeader() {
   return (
     <PageHeader
       eyebrow="Audience"
-      title="Payments"
+      title="Payments History"
       description="Review your purchases, payment status, and invoice numbers."
       action={
         <Link

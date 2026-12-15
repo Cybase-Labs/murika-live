@@ -1,5 +1,6 @@
 export type EventFormat = "in_person" | "virtual" | "hybrid";
 export type StreamAccessType = "free_for_everyone" | "paid_stream_access";
+export type StreamSource = "device" | "app";
 export type ReplayAvailability = "public" | "ticket_holders_only" | "paid_replay_access" | "private";
 export type ReplayExpiry = "none" | "7_days" | "14_days" | "30_days" | "custom";
 export type EventVisibility = "public" | "unlisted" | "private";
@@ -10,12 +11,11 @@ export type CreateEventFormState = {
   shortDescription: string;
   description: string;
   category: string;
-  eventTypeId: string;
+  eventTypeIds: string[];
   coverImage: string[];
   galleryImages: string[];
   date: string;
   startTime: string;
-  endTime: string;
   format: EventFormat | "";
   location: {
     venueName: string;
@@ -44,6 +44,7 @@ export type CreateEventFormState = {
   livestream: {
     enabled: boolean;
     accessType: StreamAccessType;
+    source: StreamSource;
     streamAmount: string;
     currency: string;
   };
@@ -68,12 +69,11 @@ export const defaultCreateEventState: CreateEventFormState = {
   shortDescription: "",
   description: "",
   category: "",
-  eventTypeId: "",
+  eventTypeIds: [],
   coverImage: [],
   galleryImages: [],
   date: "",
   startTime: "",
-  endTime: "",
   format: "virtual",
   location: {
     venueName: "",
@@ -102,6 +102,7 @@ export const defaultCreateEventState: CreateEventFormState = {
   livestream: {
     enabled: true,
     accessType: "paid_stream_access",
+    source: "app",
     streamAmount: "",
     currency: "RWF",
   },
@@ -127,12 +128,11 @@ export function createEventPayload(form: CreateEventFormState) {
     shortDescription: form.shortDescription,
     description: form.description,
     category: form.category,
-    typeIds: form.eventTypeId ? [form.eventTypeId] : [],
+    typeIds: form.eventTypeIds,
     coverImage: form.coverImage[0] ?? "",
     galleryImages: form.galleryImages,
     date: form.date,
     startTime: form.startTime,
-    endTime: form.endTime,
     format: form.format,
     location: hasLocation
       ? {

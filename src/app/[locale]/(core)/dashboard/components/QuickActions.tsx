@@ -20,9 +20,9 @@ export default function QuickActions() {
     <DataCard
       title="Shortcuts"
       description="Jump to the tasks you use most."
-      className="h-full"
+      className="dashboard-shortcuts h-full"
     >
-      <div className="grid gap-2.5">
+      <div className="grid gap-3">
         {actions.map((action) => {
           const Icon = action.icon;
 
@@ -30,9 +30,9 @@ export default function QuickActions() {
             <Link
               key={action.label}
               href={`/${locale}${action.href}`}
-              className="group flex items-center gap-3 rounded-2xl border border-border bg-background-elevated/70 px-3 py-3 transition hover:-translate-y-px hover:bg-background-elevated hover:shadow-[0_14px_30px_-22px_rgba(16,24,40,0.45)]"
+              className="dashboard-shortcut-link group flex items-center gap-4 rounded-2xl border px-5 py-3 transition hover:-translate-y-px hover:shadow-[0_14px_30px_-22px_rgba(16,24,40,0.3)]"
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white!">
+              <span className="grid h-9 w-7 shrink-0 place-items-center text-primary">
                 <Icon className="h-[17px] w-[17px]" />
               </span>
 

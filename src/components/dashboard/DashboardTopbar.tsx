@@ -97,7 +97,7 @@ export default function DashboardTopbar({
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-2 bg-dashboard-canvas/85 px-4 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-[80px] shrink-0 items-center gap-2 bg-dashboard-canvas/85 px-4 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
       <button
         type="button"
         onClick={onMenuClick}
@@ -113,12 +113,12 @@ export default function DashboardTopbar({
         className="flex min-w-0 shrink-0 items-center rounded-xl py-1"
         aria-label="Murika Live home"
       >
-        <Logo width={112} height={36} />
+        <Logo width={130} height={42} />
       </Link>
 
       {/* Search */}
       <form
-        className="ml-auto hidden w-full max-w-[380px] items-center gap-2.5 rounded-full bg-background-card px-4 py-2 text-text-muted transition focus-within:ring-4 focus-within:ring-primary/10 sm:flex"
+        className="ml-auto hidden w-full max-w-[420px] items-center gap-2.5 rounded-full bg-transparent px-2 py-2 text-text-secondary transition focus-within:ring-2 focus-within:ring-primary/25 sm:flex"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
@@ -136,7 +136,7 @@ export default function DashboardTopbar({
           className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-text-muted"
         />
 
-        <kbd className="hidden shrink-0 rounded-md bg-background-elevated px-1.5 py-0.5 text-[10px] font-semibold text-text-muted md:block">
+        <kbd className="hidden shrink-0 px-1 py-0.5 text-[10px] font-semibold text-text-muted md:block">
           ⌘K
         </kbd>
       </form>
@@ -193,14 +193,14 @@ export default function DashboardTopbar({
           <Settings className="h-[18px] w-[18px]" />
         </Link>
 
-        <ThemeToggle className="h-9 w-9 rounded-full border-transparent bg-transparent hover:border-border hover:bg-background-card" />
+        <ThemeToggle className="dashboard-topbar-theme h-10 w-10 rounded-full border-transparent bg-transparent hover:border-transparent hover:bg-background-card" />
 
         {/* Account Menu */}
         <div ref={menuRef} className="relative">
           <button
             type="button"
             onClick={() => setMenuOpen((current) => !current)}
-            className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-murika-orange text-[11px] font-bold text-white ring-2 ring-background-card transition hover:opacity-90"
+            className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-background-card text-[11px] font-bold text-text transition hover:opacity-90"
             aria-label="Open account menu"
             aria-expanded={menuOpen}
           >

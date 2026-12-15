@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 
 import { ChevronsUpDown, LogOut, PlusCircle } from "lucide-react";
 
-import ThemeToggle from "@/components/theme/ThemeToggle";
 import type { DashboardUser } from "@/lib/dashboard/auth";
 
 import {
@@ -81,7 +80,7 @@ function NavSection({
                 transition-all duration-200
                 ${
                   active
-                    ? "bg-background-elevated text-text"
+                    ? "text-text font-semibold"
                     : "text-text-secondary hover:bg-background-elevated/70 hover:text-text"
                 }
               `}
@@ -122,14 +121,14 @@ export default function DashboardSidebar({
   const roleLabel = isCreative ? "Creator studio" : "Audience";
 
   return (
-    <aside className="flex h-full flex-col px-3 py-4 sm:px-3.5">
+    <aside className="flex h-full flex-col px-4 py-7">
       {/* Account switcher — top of the rail, where the brand used to sit */}
       <Link
         href={settingsHref}
         onClick={onNavigate}
-        className="dashboard-hover mb-5 flex items-center gap-3 rounded-2xl bg-background-elevated/70 p-2.5"
+        className="dashboard-hover mb-9 flex items-center gap-3 rounded-2xl px-2 py-1.5"
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-murika-orange text-xs font-bold text-white shadow-[0_6px_16px_-8px_rgba(247,24,73,0.8)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-background-card text-xs font-bold text-text shadow-[0_6px_16px_-8px_rgba(247,24,73,0.45)]">
           {getInitials(currentUser?.name)}
         </span>
 
@@ -167,7 +166,7 @@ export default function DashboardSidebar({
       </div>
 
       {/* Promo */}
-      <div className="mt-3 shrink-0 rounded-2xl bg-background-elevated/70 p-4">
+      <div className="mt-3 shrink-0 px-3 py-3">
         <p className="text-[13px] font-semibold text-text">
           {isCreative ? "Ready for the next show?" : "Find your next stream"}
         </p>
@@ -184,7 +183,7 @@ export default function DashboardSidebar({
               : `/${locale}/browse`
           }
           onClick={onNavigate}
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-[12px] font-semibold text-white transition hover:bg-primary/90"
+          className="mt-3 inline-flex items-center justify-start gap-2 rounded-lg py-1 text-[12px] font-semibold text-text transition hover:text-primary"
         >
           <PlusCircle className="h-3.5 w-3.5" />
           {isCreative ? "Create livestream" : "Browse events"}
@@ -192,9 +191,7 @@ export default function DashboardSidebar({
       </div>
 
       {/* Footer */}
-      <div className="mt-3 flex shrink-0 items-center gap-2 border-t border-border-subtle pt-3">
-        <ThemeToggle />
-
+      <div className="mt-3 flex shrink-0 items-center border-t border-border-subtle pt-3">
         <button
           type="button"
           onClick={onLogout}

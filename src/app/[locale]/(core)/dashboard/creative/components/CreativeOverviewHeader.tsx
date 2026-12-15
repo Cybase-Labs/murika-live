@@ -2,13 +2,26 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
+import { useQuery } from "@tanstack/react-query";
 
 import { ExternalLink, PlusCircle } from "lucide-react";
 
 import { PageHeader } from "@/components/dashboard";
+import { getCurrentUserProfile } from "@/services/profile";
 
 export default function CreativeOverviewHeader() {
   const locale = useLocale();
+  const { data: profile } = useQuery({
+    queryKey: ["currentUserProfile"],
+    queryFn: async () => {
+      const response = await getCurrentUserProfile();
+      return response.data;
+    },
+    retry: false,
+  });
+  const publicProfilePath = profile?.username
+    ? `/${locale}/creative/${encodeURIComponent(profile.username)}`
+    : "";
 
   return (
     <PageHeader
@@ -24,13 +37,24 @@ export default function CreativeOverviewHeader() {
             Create livestream
           </Link>
 
-          <Link
-            href={`/${locale}/creators/me`}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-5 text-sm font-semibold text-text transition hover:bg-border-subtle"
-          >
-            <ExternalLink className="h-4 w-4 text-primary" />
-            View public profile
-          </Link>
+          {publicProfilePath ? (
+            <Link
+              href={publicProfilePath}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-5 text-sm font-semibold text-text transition hover:bg-border-subtle"
+            >
+              <ExternalLink className="h-4 w-4 text-primary" />
+              View public profile
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-5 text-sm font-semibold text-text-muted"
+            >
+              <ExternalLink className="h-4 w-4 text-primary" />
+              View public profile
+            </button>
+          )}
         </>
       }
     />

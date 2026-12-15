@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { AlertTriangle, Copy, ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Copy, ExternalLink, Loader2, Monitor, RefreshCw, Smartphone, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { getLivestreamEventInfo, regenerateStreamKey, syncStreamStatus } from "@/services/events";
+import DeviceStreamNotice from "./DeviceStreamNotice";
+
+type StreamSource = "device" | "app";
 
 type CredentialEvent = {
   id: string;
@@ -22,6 +25,7 @@ type StreamCredentials = {
 
 type StreamCredentialsModalProps = {
   event: CredentialEvent | null;
+  initialSource?: StreamSource;
   onClose: () => void;
 };
 
@@ -70,8 +74,13 @@ function CredentialRow({
   );
 }
 
-export default function StreamCredentialsModal({ event, onClose }: StreamCredentialsModalProps) {
+export default function StreamCredentialsModal({
+  event,
+  initialSource = "app",
+  onClose,
+}: StreamCredentialsModalProps) {
   const locale = useLocale();
+  const [source, setSource] = useState<StreamSource>(initialSource);
   const [credentials, setCredentials] = useState<StreamCredentials | null>(null);
   const [loading, setLoading] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
@@ -95,9 +104,18 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
   }, [event]);
 
   useEffect(() => {
+    setSource(initialSource);
+  }, [event?.id, initialSource]);
+
+  useEffect(() => {
     setCredentials(null);
-    void loadCredentials();
-  }, [loadCredentials]);
+    setError("");
+    if (source === "app") {
+      void loadCredentials();
+    } else {
+      setLoading(false);
+    }
+  }, [loadCredentials, source]);
 
   if (!event || typeof document === "undefined") return null;
 
@@ -181,13 +199,13 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-              Stream credentials
+              Go live
             </p>
             <h2 id="stream-credentials-title" className="mt-2 text-2xl font-semibold text-text">
               {event.title}
             </h2>
             <p className="mt-2 text-sm text-text-muted">
-              Copy the server URL and backend-generated key into OBS or another RTMP encoder.
+              Choose whether to broadcast from this device or use a streaming app.
             </p>
           </div>
           <button
@@ -200,6 +218,48 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           </button>
         </div>
 
+        <div className="mb-5 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Streaming method">
+          <button
+            type="button"
+            role="tab"
+            id="device-stream-tab"
+            aria-selected={source === "device"}
+            aria-controls="stream-source-panel"
+            onClick={() => setSource("device")}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${source === "device" ? "border-primary bg-primary/5" : "border-border bg-background-elevated hover:border-primary/40"}`}
+          >
+            <Monitor className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <span>
+              <span className="block text-sm font-semibold text-text">Use this device</span>
+              <span className="mt-1 block text-xs leading-5 text-text-muted">Unavailable with the current live-stream service.</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="app-stream-tab"
+            aria-selected={source === "app"}
+            aria-controls="stream-source-panel"
+            onClick={() => setSource("app")}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${source === "app" ? "border-primary bg-primary/5" : "border-border bg-background-elevated hover:border-primary/40"}`}
+          >
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <span>
+              <span className="block text-sm font-semibold text-text">Use another app</span>
+              <span className="mt-1 block text-xs leading-5 text-text-muted">Connect an RTMP streaming app with your credentials.</span>
+            </span>
+          </button>
+        </div>
+
+        <div
+          id="stream-source-panel"
+          role="tabpanel"
+          aria-labelledby={source === "device" ? "device-stream-tab" : "app-stream-tab"}
+        >
+          {source === "device" ? (
+            <DeviceStreamNotice />
+          ) : (
+            <>
         {credentials && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span
@@ -245,6 +305,11 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
         )}
 
         <div className="space-y-4">
+          <div className="rounded-2xl border border-border bg-background-elevated p-4">
+            <p className="text-sm font-semibold text-text">Apps you can use</p>
+            <p className="mt-1 text-sm leading-6 text-text-muted">OBS Studio, Streamlabs, Wirecast, XSplit, or vMix.</p>
+            <p className="mt-1 text-xs leading-5 text-text-muted">Choose RTMP/custom streaming in the app, then enter the server URL and stream key below.</p>
+          </div>
           <CredentialRow
             label="RTMP server URL"
             value={credentials?.rtmpUrl ?? ""}
@@ -272,6 +337,9 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
             </p>
           </div>
         </div>
+            </>
+          )}
+        </div>
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
@@ -281,7 +349,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
           >
             Close
           </button>
-          {credentials?.streamId && (
+          {source === "app" && credentials?.streamId && (
             <button
               type="button"
               onClick={handleRegenerate}
@@ -292,7 +360,7 @@ export default function StreamCredentialsModal({ event, onClose }: StreamCredent
               Regenerate stream key
             </button>
           )}
-          {isLiveStatus && (
+          {source === "app" && isLiveStatus && (
             <Link
               href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
               onClick={onClose}

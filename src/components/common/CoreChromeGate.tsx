@@ -9,7 +9,12 @@ type Props = {
   children: ReactNode
 }
 
-const DARK_DESIGN_ROUTES = new Set(['browse', 'my-shows', 'watch-history'])
+const DARK_DESIGN_ROUTES = new Set([
+  'browse',
+  'creatives',
+  'my-shows',
+  'watch-history',
+])
 const THEMED_ROUTES = new Set(['', 'dashboard', 'm'])
 
 export default function CoreChromeGate({ children }: Props) {

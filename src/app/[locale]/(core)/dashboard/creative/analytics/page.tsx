@@ -56,7 +56,7 @@ export default function CreativeAnalyticsPage() {
 
       {query.isPending ? (
         <div className="space-y-5">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 6 }, (_, index) => (
               <div key={index} className="h-32 animate-pulse rounded-[20px] border border-border bg-background-elevated" />
             ))}
@@ -72,13 +72,14 @@ export default function CreativeAnalyticsPage() {
         />
       ) : stats && financials ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               label="Total revenue"
               value={currency(stats.totalRevenue, stats.currency)}
               detail="Across all livestreams"
               icon={BadgeDollarSign}
               tone="primary"
+              compact
             />
             <MetricCard
               label="Revenue this month"
@@ -86,6 +87,7 @@ export default function CreativeAnalyticsPage() {
               detail="Gross this calendar month"
               icon={TrendingUp}
               tone="orange"
+              compact
             />
             <MetricCard
               label="Total viewers"
@@ -94,6 +96,7 @@ export default function CreativeAnalyticsPage() {
               icon={Eye}
               tone="purple"
               sparkline={events.map((event) => event.viewers)}
+              compact
             />
             <MetricCard
               label="Access sold"
@@ -101,6 +104,7 @@ export default function CreativeAnalyticsPage() {
               detail={`${stats.liveReady} streams ready to watch`}
               icon={Ticket}
               tone="lime"
+              compact
             />
             <MetricCard
               label="Refunded"
@@ -108,6 +112,7 @@ export default function CreativeAnalyticsPage() {
               detail="Payments returned"
               icon={Undo2}
               tone="neutral"
+              compact
             />
             <MetricCard
               label="Available gross"
@@ -115,6 +120,7 @@ export default function CreativeAnalyticsPage() {
               detail="Before fees and payout requests"
               icon={Wallet}
               tone="primary"
+              compact
             />
           </div>
 

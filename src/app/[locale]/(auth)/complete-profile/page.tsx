@@ -2414,7 +2414,7 @@ function CompleteProfilePage() {
                 <div className="w-full max-w-5xl mt-2 mx-auto">
                   <div
                     key={`step-content-${currentStep}`}
-                    className="animate-in fade-in-50 slide-in-from-right-1 duration-300"
+                    className="profile-completion-form animate-in fade-in-50 slide-in-from-right-1 duration-300"
                   >
                     {renderStepContent()}
 

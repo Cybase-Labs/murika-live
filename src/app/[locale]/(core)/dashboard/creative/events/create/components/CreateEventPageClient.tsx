@@ -18,12 +18,14 @@ import StreamCredentialsModal from "../../components/StreamCredentialsModal";
 import {
   type CreateEventErrors,
   type CreateEventFormState,
+  type StreamSource,
   createEventPayload,
   defaultCreateEventState,
 } from "./create-event-types";
 
 const EVENT_CREATE_DRAFT_KEY = "murika:event-create-draft";
 const APPLY_JOB_REDIRECT_KEY = "applyJobRedirect";
+const DEFAULT_EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
 
 function readStoredEventDraft(): CreateEventFormState | null {
   if (typeof window === "undefined") return null;
@@ -32,7 +34,19 @@ function readStoredEventDraft(): CreateEventFormState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object") {
-      return { ...defaultCreateEventState, ...parsed };
+      return {
+        ...defaultCreateEventState,
+        ...parsed,
+        eventTypeIds: Array.isArray(parsed.eventTypeIds)
+          ? parsed.eventTypeIds
+          : parsed.eventTypeId
+            ? [parsed.eventTypeId]
+            : [],
+        livestream: {
+          ...defaultCreateEventState.livestream,
+          ...parsed.livestream,
+        },
+      };
     }
   } catch {
     // ignore malformed drafts
@@ -52,7 +66,6 @@ function validateEvent(form: CreateEventFormState): CreateEventErrors {
   if (!form.title.trim()) errors.title = "Event title is required.";
   if (!form.date) errors.date = "Event date is required.";
   if (!form.startTime) errors.startTime = "Start time is required.";
-  if (!form.endTime) errors.endTime = "End time is required.";
   if (!form.format) errors.format = "Choose an event format.";
   if (
     form.livestream.accessType === "paid_stream_access" &&
@@ -60,10 +73,9 @@ function validateEvent(form: CreateEventFormState): CreateEventErrors {
   ) {
     errors.livestreamAmount = "Stream amount is required.";
   }
-  if (form.date && form.startTime && form.endTime) {
+  if (form.date && form.startTime) {
     const start = new Date(`${form.date}T${form.startTime}`);
-    const end = new Date(`${form.date}T${form.endTime}`);
-    if (end <= start) errors.endTime = "End time must be after start time.";
+    if (Number.isNaN(start.getTime())) errors.startTime = "Enter a valid start time.";
   }
   return errors;
 }
@@ -77,7 +89,11 @@ export default function CreateEventPageClient() {
   );
   const [errors, setErrors] = useState<CreateEventErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [credentialsEvent, setCredentialsEvent] = useState<{ id: string; title: string } | null>(null);
+  const [credentialsEvent, setCredentialsEvent] = useState<{
+    id: string;
+    title: string;
+    source: StreamSource;
+  } | null>(null);
   const [profileChecked, setProfileChecked] = useState(false);
   const formRef = useRef(form);
   formRef.current = form;
@@ -176,6 +192,8 @@ export default function CreateEventPageClient() {
     setSubmitting(true);
     try {
       const nextPayload = createEventPayload(nextForm);
+      const startAt = new Date(`${nextPayload.date}T${nextPayload.startTime}`);
+      const endAt = new Date(startAt.getTime() + DEFAULT_EVENT_DURATION_MS);
       const ticketOptions = [
         ...(nextForm.ticketing.isPaid && nextForm.ticketing.physicalTicket.enabled
           ? [{
@@ -201,8 +219,8 @@ export default function CreateEventPageClient() {
         description: [nextPayload.shortDescription, nextPayload.description]
           .filter(Boolean)
           .join("\n\n"),
-        startAt: new Date(`${nextPayload.date}T${nextPayload.startTime}`).toISOString(),
-        endAt: new Date(`${nextPayload.date}T${nextPayload.endTime}`).toISOString(),
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
         format:
           nextPayload.format === "in_person"
             ? "IN_PERSON"
@@ -253,7 +271,11 @@ export default function CreateEventPageClient() {
       await queryClient.invalidateQueries({ queryKey: ["creative-events"] });
       toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
       if (apiPayload.isLivestream) {
-        setCredentialsEvent({ id: createdEvent.id, title: createdEvent.title });
+        setCredentialsEvent({
+          id: createdEvent.id,
+          title: createdEvent.title,
+          source: nextForm.livestream.source,
+        });
       } else {
         router.push(`/${locale}/dashboard/creative/events`);
       }
@@ -356,6 +378,7 @@ export default function CreateEventPageClient() {
       </form>
       <StreamCredentialsModal
         event={credentialsEvent}
+        initialSource={credentialsEvent?.source ?? "app"}
         onClose={() => {
           setCredentialsEvent(null);
           router.push(`/${locale}/dashboard/creative/events`);
