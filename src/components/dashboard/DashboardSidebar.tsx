@@ -118,7 +118,7 @@ export default function DashboardSidebar({
   const items = isCreative ? creativeNavItems : audienceNavItems;
   const mainItems = items.filter((item) => !item.href.endsWith("/settings"));
   const settingsItem = items.find((item) => item.href.endsWith("/settings"));
-  const roleLabel = isCreative ? "Creator studio" : "Audience";
+  const roleLabel = isCreative ? "Creator & audience" : "Audience";
 
   return (
     <aside className="flex h-full flex-col px-4 py-7">
@@ -172,7 +172,7 @@ export default function DashboardSidebar({
         </p>
         <p className="mt-1 text-[11.5px] leading-4 text-text-muted">
           {isCreative
-            ? "Set up events, track attendees, and manage payouts from one workspace."
+            ? "Set up events, track earnings, and catch every stream from one workspace."
             : "Follow creators and keep every ticket and reminder in one place."}
         </p>
 

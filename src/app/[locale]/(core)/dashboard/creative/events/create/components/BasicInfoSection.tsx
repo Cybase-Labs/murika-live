@@ -30,7 +30,7 @@ const accessOptions = [
 ];
 
 const streamSourceOptions = [
-  { label: "Use this device", value: "device", description: "Not available with the current live-stream service." },
+  { label: "Use this device", value: "device", description: "Broadcast with your camera and microphone right from this browser." },
   { label: "Use another app", value: "app", description: "Use a streaming app such as OBS Studio, Streamlabs, Wirecast, XSplit, or vMix." },
 ];
 
@@ -68,7 +68,7 @@ function SearchableEventTypeSelect({
   }, []);
 
   return (
-    <div ref={rootRef} className="relative min-w-0">
+    <div ref={rootRef} className="relative min-w-0 md:col-span-2">
       <label htmlFor="event-type-search" className="mb-2 block text-sm font-semibold text-text-secondary">
         Event type
       </label>

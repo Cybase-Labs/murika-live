@@ -10,8 +10,8 @@ export default function MyTicketsHeader() {
 
   return (
     <PageHeader
-      eyebrow="Audience"
-      title="My Stream Access"
+      eyebrow="Payments"
+      title="Payments History"
       description="Your livestream access and purchase details, all in one place."
       action={
         <Link

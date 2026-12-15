@@ -74,13 +74,26 @@ export async function POST(request: Request) {
     }
 
     const upstream = await postWhipOffer(ingestUrl, sdp)
+    const rawLocation = upstream.headers?.location || upstream.headers?.Location || ''
+    let location = typeof rawLocation === 'string' ? rawLocation.trim() : ''
+    if (location.startsWith('/')) {
+      try {
+        location = new URL(location, ingestUrl).toString()
+      } catch {
+        location = ''
+      }
+    }
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/sdp; charset=utf-8',
+      'Cache-Control': 'no-store',
+    }
+    if (location.startsWith(ALLOWED_WHIP_PREFIX)) {
+      headers['X-Whip-Location'] = location
+    }
 
     return new NextResponse(upstream.data || '', {
       status: upstream.status,
-      headers: {
-        'Content-Type': 'application/sdp; charset=utf-8',
-        'Cache-Control': 'no-store',
-      },
+      headers,
     })
   } catch (error) {
     const err = error as any
@@ -96,5 +109,27 @@ export async function POST(request: Request) {
       },
       { status: 502 },
     )
+  }
+}
+
+
+export async function DELETE(request: Request) {
+  try {
+    const body = (await request.json()) as { resourceUrl?: string }
+    const resourceUrl = String(body?.resourceUrl || '')
+
+    if (!resourceUrl.startsWith(ALLOWED_WHIP_PREFIX)) {
+      return NextResponse.json({ message: 'Invalid WHIP resource URL.' }, { status: 400 })
+    }
+
+    await axios.delete(resourceUrl, {
+      timeout: 10_000,
+      validateStatus: () => true,
+      httpsAgent: IPV4_AGENT,
+    })
+
+    return NextResponse.json({ ok: true })
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 502 })
   }
 }

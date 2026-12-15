@@ -23,7 +23,6 @@ const staticEntries: SitemapEntry[] = [
   { path: "/browse/see-all/upcoming", changeFrequency: "daily", priority: 0.8 },
   { path: "/browse/see-all/recent-live", changeFrequency: "weekly", priority: 0.7 },
   { path: "/browse/see-all/vod", changeFrequency: "weekly", priority: 0.8 },
-  { path: "/browse/see-all/replays", changeFrequency: "weekly", priority: 0.7 },
   { path: "/browse/see-all/artists", changeFrequency: "weekly", priority: 0.7 },
   { path: "/creatives", changeFrequency: "weekly", priority: 0.8 },
   { path: "/creative-supporters", changeFrequency: "weekly", priority: 0.7 },

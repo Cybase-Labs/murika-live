@@ -49,7 +49,9 @@ const sectionLinks: { id: SectionId; label: string }[] = [
 ];
 
 function readableSocialName(link: SocialLink) {
-  if (link.platform?.platform_name) return link.platform.platform_name;
+  if (link.platform && typeof link.platform === "object" && link.platform.platform_name) {
+    return link.platform.platform_name;
+  }
   try {
     return new URL(link.profile_url).hostname.replace(/^www\./, "");
   } catch {

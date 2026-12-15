@@ -8,7 +8,7 @@ import { CalendarDays, Film, Loader2, Play, Radio, Sparkles, UserRound, Video } 
 import { getAuthToken } from '@/services/auth';
 import LoginModal from '@/components/auth/LoginModal';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
-import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
+import { getFeaturedArtistLivestreams, getLivestreams } from '@/services/events';
 import { isPaidVodVideo, listVodVideos } from '@/services/vod';
 import { isLivestreamLive } from '@/lib/livestreamStatus';
 import { getStreamUrl } from '@/utils/fileStreaming';
@@ -20,7 +20,7 @@ type Props = {
   section: string;
 };
 
-type SectionKey = 'live' | 'upcoming' | 'recent-live' | 'vod' | 'replays' | 'artists';
+type SectionKey = 'live' | 'upcoming' | 'recent-live' | 'vod' | 'artists';
 
 const PAGE_SIZE = 10;
 const FALLBACK_IMAGE = '/images/auth/122879.jpg.jpeg';
@@ -73,12 +73,6 @@ const SECTION_CONFIG: Record<
     eyebrow: 'Watch anytime',
     description: 'Browse all on-demand videos uploaded by creators.',
     icon: Film,
-  },
-  replays: {
-    title: 'Recent Replays',
-    eyebrow: 'Streamed before',
-    description: 'Catch up on events and livestreams you missed.',
-    icon: Video,
   },
   artists: {
     title: 'Featured Artists',
@@ -766,7 +760,7 @@ function getSectionKey(section: string): SectionKey {
   }
   if (normalized === 'vod' || normalized === 'videos-on-demand') return 'vod';
   if (normalized === 'replays' || normalized === 'recent-replays') {
-    return 'replays';
+    return 'recent-live';
   }
   if (normalized === 'artists' || normalized === 'featured-artists') {
     return 'artists';
@@ -874,19 +868,6 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const pendingAfterLoginActionRef = useRef<(() => void) | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [hasAuthToken, setHasAuthToken] = useState(false);
-
-  useEffect(() => {
-    const updateAuthState = () => setHasAuthToken(Boolean(getAuthToken()));
-    updateAuthState();
-    window.addEventListener('auth:changed', updateAuthState);
-    window.addEventListener('murika:auth-changed', updateAuthState);
-
-    return () => {
-      window.removeEventListener('auth:changed', updateAuthState);
-      window.removeEventListener('murika:auth-changed', updateAuthState);
-    };
-  }, []);
 
   const requireAuthAction = useCallback((action: () => void) => {
     if (getAuthToken()) {
@@ -950,14 +931,6 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
         });
       }
 
-      if (sectionKey === 'replays') {
-        return (getRecordedAssets as any)({
-          page,
-          limit: PAGE_SIZE,
-          status: 'ready',
-        });
-      }
-
       return (getFeaturedArtistLivestreams as any)({
         page,
         limit: PAGE_SIZE,
@@ -965,10 +938,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
     },
     getNextPageParam: (lastPage, allPages) =>
       resolveNextPageParam(lastPage, allPages, allPages.length),
-    enabled:
-      sectionKey === 'live' ||
-      hasAuthToken ||
-      !['live', 'upcoming', 'recent-live', 'replays'].includes(sectionKey),
+    enabled: true,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: retryBrowseQuery,
@@ -996,10 +966,6 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
 
     if (sectionKey === 'vod') {
       return dedupeItems(rawList.map((item: any) => mapVodToCard(item)));
-    }
-
-    if (sectionKey === 'replays') {
-      return dedupeItems(rawList.map((item: any) => mapReplayToCard(item)));
     }
 
     return dedupeItems(rawList.map((item: any) => mapArtistToCard(item)));

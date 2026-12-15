@@ -11,6 +11,7 @@ import {
   isPaidStream,
 } from '@/services/live-events';
 import MuxHlsVideo from './MuxHlsVideo';
+import CreatorMoreVideos from './CreatorMoreVideos';
 
 type Props = {
   locale: string;
@@ -178,6 +179,7 @@ export default function LivePlayerShell({
               </div>
             </div>
 
+            <div className="space-y-6">
             <aside className="rounded-[2rem] border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
               <p className="text-sm font-black uppercase tracking-[0.35em] text-[#f71849]">
                 {playback?.isLive ? 'Live on Murika' : 'Livestream'}
@@ -222,6 +224,9 @@ export default function LivePlayerShell({
                 </div>
               </div>
             </aside>
+
+            <CreatorMoreVideos locale={locale} stream={stream} />
+            </div>
           </div>
         </div>
       </section>
