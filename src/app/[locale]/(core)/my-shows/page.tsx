@@ -8,6 +8,7 @@ import { CalendarDays, Check, Loader2 } from 'lucide-react';
 
 import { getLivestreams, getRecordedAssets } from '@/services/events';
 import { getVodThumbnail, listVodVideos } from '@/services/vod';
+import { isLivestreamLive } from '@/lib/livestreamStatus';
 import { getStreamUrl } from '@/utils/fileStreaming';
 
 type MyShowItem = {
@@ -164,7 +165,7 @@ export default function MyShowsPage() {
       const title = getSourceTitle(stream, 'Live on Murika');
       const artist = getSourceArtist(stream);
       const image = getSourceImage(stream);
-      const isLive = stream?.status === 'active';
+      const isLive = isLivestreamLive(stream);
 
       collected.set(streamId, {
         id: streamId,

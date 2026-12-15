@@ -200,11 +200,7 @@ export default function WatchHistoryPage() {
 
         <div className="relative z-10 mx-auto flex min-h-[36vh] max-w-7xl flex-col justify-end">
           <div className="max-w-4xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-murika-yellow backdrop-blur">
-              <History className="h-4 w-4" />
-              Viewer Library
-            </div>
-
+            
             <h1 className="page-title mt-5 text-white">
               Watch History
             </h1>

@@ -10,6 +10,7 @@ import LoginModal from '@/components/auth/LoginModal';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
 import { isPaidVodVideo, listVodVideos } from '@/services/vod';
+import { isLivestreamLive } from '@/lib/livestreamStatus';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import BrowseSeeAllCard, { BrowseSeeAllCardItem } from '../../BrowseSeeAllCard';
 import LiveSoonEventCard from '../../LiveSoonEventCard';
@@ -456,7 +457,7 @@ function mapLivestreamToCard(ls: any): BrowseSeeAllCardItem {
     description: event?.description || ls?.description || '',
     image: getImageFromSource(ls),
     date: event?.startAt || event?.start_at || ls?.startAt || ls?.start_at || ls?.createdAt,
-    isLive: true,
+    isLive: isLivestreamLive(ls),
     playbackId: extractPlaybackId(ls),
     viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
     type: 'live',
@@ -487,7 +488,7 @@ function mapUpcomingToCard(ls: any): BrowseSeeAllCardItem {
     image: getImageFromSource(ls),
     date: scheduledAt,
     scheduledAt,
-    isLive: false,
+    isLive: isLivestreamLive(ls),
     playbackId: extractPlaybackId(ls),
     viewerCount: extractViewerCount(ls) ?? extractViewerCount(event),
     interestedCount: extractInterestedCount(ls) ?? extractInterestedCount(event),
@@ -922,7 +923,7 @@ export default function BrowseSeeAllPageClient({ locale, section }: Props) {
         return getLivestreams({
           page,
           limit: PAGE_SIZE,
-          status: 'active',
+          appStatus: 'live',
         });
       }
 
