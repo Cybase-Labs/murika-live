@@ -49,8 +49,6 @@ import { getCurrentUserProfile } from '@/services/profile';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { isTokenExpired } from '@/utils/tokenUtils';
 
-const MURIKA_MAIN_URL = process.env.NEXT_PUBLIC_MURIKA_MAIN_URL || 'https://murika.rw';
-
 const NAV_FONT_FAMILY = 'var(--font-body)';
 
 const isUnauthorizedError = (error: unknown): boolean => {
@@ -582,10 +580,6 @@ export default function Header({ forceShow = false }: HeaderProps) {
     ? 'text-white underline underline-offset-4 decoration-[#f71849]'
     : 'text-[#f71849] underline underline-offset-4 decoration-[#f71849]';
 
-  const signInClass = useTransparentHeader
-    ? 'px-6 py-2 cursor-pointer text-sm uppercase text-white hover:text-primary/90 font-bold transition-colors'
-    : 'px-5 py-2 font-black text-[#f71849] transition hover:text-[#d81440]';
-
   const mobileButtonClass = useTransparentHeader
     ? 'flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur'
     : isCreativesRoute
@@ -596,9 +590,9 @@ export default function Header({ forceShow = false }: HeaderProps) {
     ? 'flex h-12 w-12 items-center justify-center rounded-full bg-[#24242d] text-white transition hover:bg-[#30303a]'
     : 'flex h-12 w-12 items-center justify-center rounded-full bg-border-subtle text-text transition hover:bg-border dark:bg-white/10 dark:text-white dark:hover:bg-white/15';
 
-  const mainSiteButtonClass = useTransparentHeader
-    ? 'hidden items-center gap-2 uppercase font-medium rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642] xl:inline-flex'
-    : 'hidden items-center gap-2 rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-sm transition hover:bg-[#de1642] xl:inline-flex';
+  const loginButtonClass = useTransparentHeader
+    ? 'inline-flex items-center gap-2 uppercase rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-[0_16px_40px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642]'
+    : 'inline-flex items-center gap-2 uppercase rounded-full bg-[#f71849] px-4 py-2 text-xs font-black tracking-wide text-white shadow-sm transition hover:bg-[#de1642]';
 
   return (
     <>
@@ -629,16 +623,6 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
           <div className="flex shrink-0 items-center gap-3">
             {themeApplies && <ThemeToggle />}
-
-            <a
-              href={MURIKA_MAIN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={mainSiteButtonClass}
-            >
-              Murika
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
 
             <div className="relative" ref={dropdownRef}>
               {isAuthChecking ? (
@@ -684,7 +668,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                 </button>
               ) : (
                 <div className="hidden items-center gap-3 md:flex">
-                  <a href={accountsSigninHref} className={signInClass}>
+                  <a href={accountsSigninHref} className={loginButtonClass}>
                     Login
                   </a>
                 </div>
@@ -879,17 +863,6 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
             <nav className="flex-1 overflow-y-auto px-5 py-6">
               <div className="space-y-1">
-                <a
-                  href={MURIKA_MAIN_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={closeMobileMenu}
-                  className="flex items-center gap-4 rounded-2xl bg-[#f71849] px-4 py-4 text-base font-black text-white shadow-[0_18px_44px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642]"
-                >
-                  <ExternalLink className="h-5 w-5" />
-                  Murika
-                </a>
-
                 {browseNavItems.map(item => {
                   const Icon = item.icon;
 
@@ -1053,7 +1026,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
                   <a
                     href={accountsSigninHref}
                     onClick={closeMobileMenu}
-                    className="flex h-13 items-center justify-center rounded-full border border-border px-5 py-4 text-base font-black text-text dark:border-white/15 dark:text-white"
+                    className="flex h-13 items-center justify-center rounded-full bg-[#f71849] px-5 py-4 text-base font-black uppercase tracking-wide text-white shadow-[0_18px_44px_rgba(247,24,73,0.25)] transition hover:bg-[#de1642]"
                   >
                     Login
                   </a>

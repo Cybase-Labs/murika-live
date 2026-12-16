@@ -5,11 +5,6 @@ import { API_BASE_URL } from '@/config/api'
 
 export { API_BASE_URL }
 
-export const buildMuxWhipUrl = (streamKey?: string) => {
-  if (!streamKey) return ''
-  return `https://global-live.mux.com/webrtc/v1/whip/${streamKey}`
-}
-
 // Types
 export interface EventType {
   id: string
@@ -893,10 +888,7 @@ export const getStreamGoLiveConfig = async (id: string): Promise<any> => {
       ingest.ingestKey ||
       ingest.key ||
       ''
-    const webrtcUrl =
-      webrtc?.url && typeof webrtc.url === 'string' && !webrtc.url.startsWith('wss://')
-        ? webrtc.url
-        : buildMuxWhipUrl(streamKey)
+    const webrtcUrl = typeof webrtc?.url === 'string' ? webrtc.url : ''
 
     return {
       ...payload,

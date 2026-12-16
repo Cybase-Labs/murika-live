@@ -263,9 +263,9 @@ export default function StreamCredentialsModal({
               <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-600 dark:text-red-300">
                 {error}
               </p>
-            ) : credentials?.streamKey ? (
+            ) : credentials?.streamId ? (
               <DeviceStreamBroadcaster
-                streamKey={credentials.streamKey}
+                streamId={credentials.streamId}
                 onBroadcastingChange={setDeviceLive}
               />
             ) : (
