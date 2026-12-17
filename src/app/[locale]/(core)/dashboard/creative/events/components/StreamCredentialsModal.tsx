@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { AlertTriangle, Copy, ExternalLink, Loader2, Monitor, RefreshCw, Smartphone, X } from "lucide-react";
 import toast from "react-hot-toast";
-import { getLivestreamEventInfo, regenerateStreamKey, syncStreamStatus } from "@/services/events";
+import { getLivestreamEventInfo, regenerateStreamKey, setupLivestream, syncStreamStatus } from "@/services/events";
 import DeviceStreamBroadcaster from "./DeviceStreamBroadcaster";
 
 type StreamSource = "device" | "app";
@@ -93,9 +93,23 @@ export default function StreamCredentialsModal({
     setLoading(true);
     setError("");
     try {
-      const eventInfo = await getLivestreamEventInfo(event.id);
-      const stream = eventInfo?.livestream || eventInfo?.liveStream;
-      if (!stream) throw new Error("No livestream is configured for this event.");
+      let eventInfo = await getLivestreamEventInfo(event.id);
+      let stream = eventInfo?.livestream || eventInfo?.liveStream;
+      if (!stream) {
+        const setupResult = await setupLivestream(event.id);
+        const refreshedInfo = await getLivestreamEventInfo(event.id);
+        eventInfo = refreshedInfo || eventInfo;
+        stream =
+          eventInfo?.livestream ||
+          eventInfo?.liveStream ||
+          setupResult?.data?.data?.livestream ||
+          setupResult?.data?.livestream ||
+          setupResult?.livestream ||
+          setupResult?.data?.data ||
+          setupResult?.data ||
+          setupResult;
+      }
+      if (!stream) throw new Error("Could not prepare the livestream credentials.");
       setCredentials(readCredentials(stream));
     } catch (loadError) {
       setError(getErrorMessage(loadError));
@@ -377,7 +391,7 @@ export default function StreamCredentialsModal({
           )}
           {(source === "app" ? isLiveStatus : deviceLive) && (
             <Link
-              href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
+              href={`/${locale}/browse/streams/${credentials.streamId}/player?autoplay=1&eventId=${encodeURIComponent(event.id)}`}
               onClick={onClose}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle"
             >

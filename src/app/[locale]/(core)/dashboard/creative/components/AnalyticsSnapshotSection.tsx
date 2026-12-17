@@ -1,23 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useLocale } from "next-intl";
-import { BarChart3 } from "lucide-react";
 import { DataCard } from "@/components/dashboard";
 import type { AnalyticsSnapshot } from "@/lib/dashboard/mock-creative-overview";
 
 export default function AnalyticsSnapshotSection({ analytics }: { analytics: AnalyticsSnapshot }) {
-  const locale = useLocale();
-
   return (
     <DataCard
       title="Analytics Snapshot"
       description="Quick livestream performance signals."
-      action={
-        <Link href={`/${locale}/dashboard/creative/analytics`} className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-3 text-sm font-semibold text-text transition hover:bg-border-subtle">
-          <BarChart3 className="h-4 w-4" />View Analytics
-        </Link>
-      }
     >
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Best stream" value={analytics.bestPerformingEvent} />

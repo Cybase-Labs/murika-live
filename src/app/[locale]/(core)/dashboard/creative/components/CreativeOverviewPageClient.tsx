@@ -1,39 +1,27 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { DashboardSkeleton } from "@/components/dashboard";
 import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getAllMyEvents } from "@/services/events";
-import { getCreativeOverview } from "@/services/creative-dashboard";
-import {
-  followCreator,
-  getAudienceDashboardSummary,
-  getAudienceRecentPayments,
-  getAudienceTickets,
-  getCreatorSuggestions,
-  getFollowedCreators,
-  getRecommendedEvents,
-  unfollowCreator,
-} from "@/services/audience-dashboard";
+import { getCreativeAnalytics, getCreativeOverview } from "@/services/creative-dashboard";
+import { getAudienceDashboardSummary } from "@/services/audience-dashboard";
 
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 
-import AudienceHeroCard from "../../components/AudienceHeroCard";
-import AudienceSummaryCards from "../../components/AudienceSummaryCards";
-import FollowedCreatorsSection from "../../components/FollowedCreatorsSection";
-import QuickActions from "../../components/QuickActions";
-import RecentPaymentsSection from "../../components/RecentPaymentsSection";
-import RecommendedEventsSection from "../../components/RecommendedEventsSection";
-import SuggestedCreatorsSection from "../../components/SuggestedCreatorsSection";
 import CreativeHeroEventCard from "./CreativeHeroEventCard";
 import CreativeOverviewHeader from "./CreativeOverviewHeader";
 import CreativeSummaryCards from "./CreativeSummaryCards";
+import EventPerformanceBreakdown from "./EventPerformanceBreakdown";
+import CreativeViewersByEvent from "./CreativeViewersByEvent";
 import UpcomingStreamsSection from "./UpcomingStreamsSection";
+import StreamCredentialsModal from "../events/components/StreamCredentialsModal";
+import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
 export default function CreativeOverviewPageClient() {
-  const queryClient = useQueryClient();
+  const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["creative-events"],
     queryFn: async () => {
@@ -48,57 +36,14 @@ export default function CreativeOverviewPageClient() {
 
   const audienceQuery = useQuery({
     queryKey: ["audience-dashboard"],
-    queryFn: async () => {
-      const [
-        summary,
-        tickets,
-        recentPayments,
-        followedCreators,
-        recommendedEvents,
-        suggestedCreators,
-      ] = await Promise.all([
-        getAudienceDashboardSummary(),
-        getAudienceTickets(),
-        getAudienceRecentPayments(),
-        getFollowedCreators(),
-        getRecommendedEvents(),
-        getCreatorSuggestions(6).catch(() => []),
-      ]);
-
-      return {
-        summary,
-        tickets,
-        recentPayments,
-        followedCreators,
-        recommendedEvents,
-        suggestedCreators,
-      };
-    },
+    queryFn: getAudienceDashboardSummary,
     staleTime: 15_000,
     refetchInterval: 30_000,
   });
 
-  const refreshAudience = () =>
-    queryClient.invalidateQueries({ queryKey: ["audience-dashboard"] });
-
-  const followMutation = useMutation({
-    mutationFn: followCreator,
-    onSuccess: async () => {
-      toast.success("Creator followed.");
-      await refreshAudience();
-    },
-    onError: (e: any) =>
-      toast.error(e?.response?.data?.message || "Could not follow creator."),
-  });
-
-  const unfollowMutation = useMutation({
-    mutationFn: unfollowCreator,
-    onSuccess: async () => {
-      toast.success("Creator unfollowed.");
-      await refreshAudience();
-    },
-    onError: (e: any) =>
-      toast.error(e?.response?.data?.message || "Could not unfollow creator."),
+  const analyticsQuery = useQuery({
+    queryKey: ["creative-dashboard-analytics"],
+    queryFn: getCreativeAnalytics,
   });
 
   const events = (data?.events ?? []).map(toDashboardEvent);
@@ -113,46 +58,7 @@ export default function CreativeOverviewPageClient() {
     ? events.filter((event) => event.id !== nextEvent.id)
     : [];
 
-  const audienceData = audienceQuery.data;
-  const featuredStream =
-    audienceData?.tickets.find((ticket) => ticket.ticketStatus === "live_available") ??
-    audienceData?.tickets.find((ticket) => ticket.ticketStatus === "upcoming") ??
-    null;
-  const followedCreatorCards = (audienceData?.followedCreators || []).map((creator) => ({
-    id: creator.organiserUserId,
-    name: creator.name,
-    avatar: creator.avatarUrl || "/images/auth/122879.jpg.jpeg",
-    category: creator.location || "Livestream creator",
-    profileUrl: creator.username ? `/creative/${creator.username}` : "/creatives",
-  }));
-  const followedIds = new Set(followedCreatorCards.map((creator) => creator.id));
-  const suggestedCreatorCards = (audienceData?.suggestedCreators || [])
-    .filter((creator) => !followedIds.has(creator.userId))
-    .map((creator) => ({
-      id: creator.userId,
-      name: creator.name,
-      handle: creator.username,
-      avatar: creator.avatarUrl || "/images/auth/122879.jpg.jpeg",
-      detail: creator.location || "Livestream creator",
-      isVerified: creator.isVerified,
-      profileUrl: creator.username ? `/creative/${creator.username}` : "/creatives",
-    }));
-  const recommendedEventCards = (audienceData?.recommendedEvents || []).map((event) => ({
-    id: event.id,
-    title: event.title,
-    organizerName: event.creative_names || "Murika creator",
-    coverImage: event.coverImageUrl || "/images/auth/122879.jpg.jpeg",
-    category: event.isLivestream
-      ? "Livestream"
-      : event.format?.replaceAll("_", " ") || "Event",
-    eventDate: event.startAt || "",
-    priceLabel:
-      event.ticketMode === "PAID"
-        ? `RWF ${Number(event.streamPrice || 0).toLocaleString()} access`
-        : "Free access",
-    publicUrl: `/browse/events/${event.id}`,
-    organiserUserId: event.organiserUserId,
-  }));
+  const audienceSummary = audienceQuery.data;
 
   return (
     <section className="space-y-6">
@@ -182,64 +88,46 @@ export default function CreativeOverviewPageClient() {
               totalRevenue: data?.overview.stats.totalRevenue,
               liveReady: data?.overview.stats.liveReady,
               currency: data?.overview.stats.currency,
+              upcomingStreams: audienceSummary?.upcomingStreams,
+              totalSpent: audienceSummary?.totalSpent,
+              audienceCurrency: audienceSummary?.currency,
             }}
           />
 
-          <CreativeHeroEventCard event={nextEvent} />
+          <CreativeHeroEventCard event={nextEvent} onGoLive={setCredentialsEvent} />
 
           <UpcomingStreamsSection events={remainingEvents} />
-
-          <div className="pt-2">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-              Audience
-            </p>
-            <h2 className="mt-1 text-xl font-semibold text-text">
-              Your watchlist and activity
-            </h2>
-          </div>
-
-          {audienceQuery.isPending ? (
-            <DashboardSkeleton variant="cards" count={4} />
-          ) : audienceQuery.error ? (
+          {analyticsQuery.isPending ? (
+            <div className="space-y-5">
+              <div className="h-64 animate-pulse rounded-[20px] border border-border bg-background-elevated" />
+              <div className="h-48 animate-pulse rounded-[20px] border border-border bg-background-elevated" />
+            </div>
+          ) : analyticsQuery.error ? (
             <ApiErrorState
-              error={audienceQuery.error}
-              resource="your audience dashboard"
-              onRetry={() => void audienceQuery.refetch()}
-              retrying={audienceQuery.isFetching}
+              error={analyticsQuery.error}
+              resource="creative analytics"
+              onRetry={() => void analyticsQuery.refetch()}
+              retrying={analyticsQuery.isFetching}
             />
-          ) : audienceData ? (
+          ) : analyticsQuery.data ? (
             <>
-              <AudienceSummaryCards summary={audienceData.summary} />
-
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-                <AudienceHeroCard streamAccess={featuredStream} />
-                <QuickActions />
-              </div>
-
-              <RecentPaymentsSection payments={audienceData.recentPayments} />
-              <FollowedCreatorsSection
-                creators={followedCreatorCards}
-                onUnfollow={(id) => unfollowMutation.mutate(id)}
+              <CreativeViewersByEvent
+                events={analyticsQuery.data.eventBreakdown}
+                totalViewers={analyticsQuery.data.summary.totalViewers}
               />
-              <SuggestedCreatorsSection
-                creators={suggestedCreatorCards}
-                followingIds={followedIds}
-                onFollow={(id) => {
-                  if (followedIds.has(id)) toast("You already follow this creator.");
-                  else followMutation.mutate(id);
-                }}
-              />
-              <RecommendedEventsSection
-                events={recommendedEventCards}
-                onFollow={(id) => {
-                  if (followedIds.has(id)) toast("You already follow this creator.");
-                  else followMutation.mutate(id);
-                }}
+              <EventPerformanceBreakdown
+                events={analyticsQuery.data.eventBreakdown}
+                totalRevenue={analyticsQuery.data.summary.totalRevenue}
+                currencyCode={analyticsQuery.data.summary.currency}
               />
             </>
           ) : null}
         </>
       )}
+      <StreamCredentialsModal
+        event={credentialsEvent}
+        onClose={() => setCredentialsEvent(null)}
+      />
     </section>
   );
 }

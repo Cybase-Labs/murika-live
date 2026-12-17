@@ -9,6 +9,7 @@ import {
   isMikeKayihuraStream,
 } from '@/config/mikeKayihuraStream';
 import { FormEvent, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Bell,
   CalendarDays,
@@ -17,6 +18,7 @@ import {
   Gift,
   Heart,
   Loader2,
+  ListVideo,
   Lock,
   MessageCircle,
   Phone,
@@ -41,6 +43,12 @@ import {
 } from '@/components/payments/IremboPayCheckout';
 import { getAuthToken, getProfileData } from '@/services/auth';
 import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket';
+import { getLivestreams, type LiveStream } from '@/services/live-events';
+import {
+  getVodThumbnail,
+  listVodVideos,
+  type VodVideo,
+} from '@/services/vod';
 
 const RAW_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -3308,6 +3316,133 @@ function BroadcastWaitingOverlay({
   );
 }
 
+type PlayerRecommendation = {
+  id: string;
+  title: string;
+  creator: string;
+  thumbnail: string;
+  href: string;
+  kind: 'vod' | 'live';
+};
+
+function normalizeRecommendationVideos(response: any): VodVideo[] {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.data?.data)) return response.data.data;
+  if (Array.isArray(response?.items)) return response.items;
+  if (Array.isArray(response?.data?.items)) return response.data.items;
+  return [];
+}
+
+function getRecommendationCreatorName(source: any) {
+  const profile =
+    source?.creatorProfile ||
+    source?.creator_profile ||
+    source?.creator ||
+    source?.owner ||
+    source?.profile ||
+    {};
+  const directName = [
+    normalizeCreativeNames(source?.creative_names),
+    source?.creatorName,
+    source?.creator_name,
+    source?.artistName,
+    source?.artist_name,
+    source?.ownerName,
+    source?.owner_name,
+    profile?.displayName,
+    profile?.display_name,
+    profile?.fullName,
+    profile?.full_name,
+    profile?.name,
+    profile?.username,
+  ].find(value => typeof value === 'string' && value.trim());
+
+  if (directName) return String(directName).trim();
+
+  return 'Murika creator';
+}
+
+function getRecommendationCreatorKeys(source: any) {
+  const details = source?.event && typeof source.event === 'object' ? source.event : source;
+  const profile =
+    details?.organiserProfile ||
+    details?.organizerProfile ||
+    details?.creatorProfile ||
+    details?.creator_profile ||
+    details?.creator ||
+    details?.owner ||
+    details?.profile ||
+    {};
+  const idValues = [
+    details?.organiserUserId,
+    details?.organizerUserId,
+    details?.creative_profile_id,
+    details?.creativeProfileId,
+    details?.creatorProfileId,
+    details?.creator_profile_id,
+    details?.creatorId,
+    details?.creator_id,
+    details?.ownerId,
+    details?.owner_id,
+    details?.userId,
+    details?.user_id,
+    profile?.id,
+    profile?.userId,
+    profile?.user_id,
+  ];
+  const ids = idValues
+    .filter(value => value !== undefined && value !== null && String(value).trim())
+    .map(value => `id:${String(value).trim().toLowerCase()}`);
+  const names = [
+    normalizeCreativeNames(details?.creative_names),
+    details?.creatorName,
+    details?.creator_name,
+    details?.artistName,
+    details?.artist_name,
+    details?.ownerName,
+    details?.owner_name,
+    profile?.displayName,
+    profile?.display_name,
+    profile?.official_name,
+    profile?.stage_name,
+    profile?.fullName,
+    profile?.full_name,
+    profile?.name,
+    profile?.username,
+  ]
+    .filter(value => typeof value === 'string' && value.trim())
+    .map(value => String(value).trim().toLowerCase().replace(/\s+/g, ' '))
+    .filter(value => value !== 'murika' && value !== 'murika creator');
+
+  return {
+    ids: Array.from(new Set(ids)),
+    names: Array.from(new Set(names)),
+  };
+}
+
+function isSameRecommendationCreator(left: any, right: any) {
+  const leftKeys = getRecommendationCreatorKeys(left);
+  const rightKeys = getRecommendationCreatorKeys(right);
+
+  if (leftKeys.ids.length > 0 && rightKeys.ids.length > 0) {
+    if (leftKeys.ids.some(key => rightKeys.ids.includes(key))) return true;
+  }
+
+  return leftKeys.names.some(name => rightKeys.names.includes(name));
+}
+
+function isCurrentlyLive(stream: any) {
+  if (stream?.isLive === true || stream?.is_live === true) return true;
+
+  const statuses = [stream?.status, stream?.appStatus, stream?.event?.status]
+    .map(value => String(value || '').toLowerCase().replace(/[\s-]+/g, '_'));
+
+  return statuses.some(status =>
+    ['live', 'active', 'on_air', 'broadcasting', 'streaming'].includes(status)
+  );
+}
+
 function PlayerScreen({
   event,
   playbackUrl,
@@ -3317,6 +3452,7 @@ function PlayerScreen({
   playbackBlockedMessage,
   playerRenderKey,
   streamId,
+  locale,
   currency,
   isReplay = false,
   muxWaitingForBroadcast = false,
@@ -3331,6 +3467,7 @@ function PlayerScreen({
   playbackBlockedMessage?: string;
   playerRenderKey: number;
   streamId: string;
+  locale: string;
   currency: string;
   isReplay?: boolean;
   muxWaitingForBroadcast?: boolean;
@@ -3341,6 +3478,109 @@ function PlayerScreen({
   const muxPlaybackToken = getMuxPlaybackTokenFromUrl(playbackUrl);
   const shouldUsePlaybackId = Boolean(muxPlaybackId && !muxPlaybackToken);
   const viewerLabel = formatViewerCount(viewerCount);
+  const creatorName = getOrganizerName(event);
+
+  const vodRecommendationsQuery = useQuery({
+    queryKey: ['stream-player-vod-recommendations'],
+    queryFn: async () => normalizeRecommendationVideos(await listVodVideos({ page: 1, limit: 96 })),
+    enabled: playbackActive,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const liveRecommendationsQuery = useQuery({
+    queryKey: ['stream-player-live-recommendations'],
+    queryFn: async () => {
+      const response = await getLivestreams({ page: 1, limit: 60 });
+      return Array.isArray(response?.data) ? response.data : [];
+    },
+    enabled: playbackActive && !isReplay,
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const recommendationSelection = useMemo(() => {
+    const vodVideos = (vodRecommendationsQuery.data || []).filter(
+      candidate => String(candidate.id) !== String(streamId) && String(candidate.id) !== String(event.id)
+    );
+    const creatorVods = vodVideos.filter(candidate => isSameRecommendationCreator(candidate, event));
+    const liveStreams = (liveRecommendationsQuery.data || []).filter(
+      (candidate: LiveStream & { isLive?: boolean }) =>
+        String(candidate.id) !== String(streamId) &&
+        String(candidate.eventId || candidate.event?.id || '') !== String(event.id) &&
+        isCurrentlyLive(candidate)
+    );
+    const creatorLives = liveStreams.filter(candidate => isSameRecommendationCreator(candidate, event));
+
+    const creatorRecommendations: PlayerRecommendation[] = [
+      ...creatorVods.map(candidate => ({
+        id: String(candidate.id),
+        title: candidate.title || 'Video on demand',
+        creator: getRecommendationCreatorName(candidate),
+        thumbnail: getVodThumbnail(candidate),
+        href: `/${locale}/browse/videos/${candidate.id}`,
+        kind: 'vod' as const,
+      })),
+      ...creatorLives.map(candidate => ({
+        id: String(candidate.id),
+        title: candidate.event?.title || 'Livestream',
+        creator: getOrganizerName(candidate.event as EventDetails),
+        thumbnail: getEventCover(candidate.event as EventDetails),
+        href: `/${locale}/browse/streams/${candidate.id}/player?autoplay=1&eventId=${encodeURIComponent(candidate.eventId || candidate.event?.id || '')}`,
+        kind: 'live' as const,
+      })),
+    ];
+
+    if (creatorRecommendations.length > 0) {
+      return {
+        items: creatorRecommendations.slice(0, 8),
+        fromCreator: true,
+        loading: vodRecommendationsQuery.isPending,
+      };
+    }
+
+    if (vodRecommendationsQuery.isPending) {
+      return { items: [], fromCreator: false, loading: true };
+    }
+
+    if (isReplay) {
+      return {
+        items: vodVideos.slice(0, 8).map(candidate => ({
+          id: String(candidate.id),
+          title: candidate.title || 'Video on demand',
+          creator: getRecommendationCreatorName(candidate),
+          thumbnail: getVodThumbnail(candidate),
+          href: `/${locale}/browse/videos/${candidate.id}`,
+          kind: 'vod' as const,
+        })),
+        fromCreator: false,
+        loading: vodRecommendationsQuery.isPending,
+      };
+    }
+
+    return {
+      items: liveStreams.slice(0, 8).map(candidate => ({
+        id: String(candidate.id),
+        title: candidate.event?.title || 'Livestream',
+        creator: getOrganizerName(candidate.event as EventDetails),
+        thumbnail: getEventCover(candidate.event as EventDetails),
+        href: `/${locale}/browse/streams/${candidate.id}/player?autoplay=1&eventId=${encodeURIComponent(candidate.eventId || candidate.event?.id || '')}`,
+        kind: 'live' as const,
+      })),
+      fromCreator: false,
+      loading: vodRecommendationsQuery.isPending || liveRecommendationsQuery.isPending,
+    };
+  }, [
+    event,
+    isReplay,
+    liveRecommendationsQuery.data,
+    liveRecommendationsQuery.isPending,
+    locale,
+    streamId,
+    vodRecommendationsQuery.data,
+    vodRecommendationsQuery.isPending,
+  ]);
 
   if (!playbackActive || !playbackUrl) {
     return (
@@ -3354,43 +3594,138 @@ function PlayerScreen({
   }
 
   return (
-    <main className="fixed inset-0 z-[9999] h-[100dvh] w-screen overflow-hidden bg-black text-white">
-      <LiveStreamCaptureProtection className="h-full w-full">
-        <MuxPlayer
-          key={`${playerRenderKey}-${muxPlaybackId || 'mux-src'}-${
-            muxPlaybackToken ? 'signed' : 'public'
-          }`}
-          src={playbackUrl}
-          playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
-          muted={false}
-          autoPlay={autoplay}
-          streamType={isReplay ? 'on-demand' : 'live'}
-          onError={onPlaybackError}
-          onPlay={onPlaybackResumed}
-          onPlaying={onPlaybackResumed}
-          onCanPlay={onPlaybackResumed}
-          className="h-full w-full"
-          style={{
-            width: '100%',
-            height: '100%',
-            backgroundColor: 'black',
-            ['--media-object-fit' as any]: 'cover',
-          }}
-        />
-      </LiveStreamCaptureProtection>
+    <main className="min-h-screen bg-[#05050b] pb-16 pt-24 text-white md:pt-28">
+      <div className="mx-auto w-full max-w-[1600px] px-4 md:px-8">
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0">
+            <div className="relative">
+              <section className="relative aspect-video overflow-hidden rounded-2xl bg-black shadow-[0_30px_80px_rgba(0,0,0,0.45)]">
+                <LiveStreamCaptureProtection className="absolute inset-0">
+                  <MuxPlayer
+                    key={`${playerRenderKey}-${muxPlaybackId || 'mux-src'}-${
+                      muxPlaybackToken ? 'signed' : 'public'
+                    }`}
+                    src={playbackUrl}
+                    playbackId={shouldUsePlaybackId ? muxPlaybackId : undefined}
+                    poster={getEventCover(event)}
+                    muted={false}
+                    autoPlay={autoplay}
+                    controls
+                    accentColor="#f71749"
+                    streamType={isReplay ? 'on-demand' : 'live'}
+                    onError={onPlaybackError}
+                    onPlay={onPlaybackResumed}
+                    onPlaying={onPlaybackResumed}
+                    onCanPlay={onPlaybackResumed}
+                    className="h-full w-full"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      backgroundColor: 'black',
+                      ['--media-object-fit' as any]: 'contain',
+                    }}
+                  />
+                </LiveStreamCaptureProtection>
 
-      {!isReplay && viewerLabel && (
-        <div className="absolute right-5 top-5 z-20 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-2xl backdrop-blur md:right-8 md:top-8">
-          <Users className="h-4 w-4 text-[#f71849]" />
-          {viewerLabel}
+                {!isReplay && (
+                  <div className="pointer-events-none absolute left-4 top-4 z-20 inline-flex items-center gap-2 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-white backdrop-blur sm:left-6 sm:top-6">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#f71849]" />
+                    Live{viewerLabel ? ` · ${viewerLabel}` : ''}
+                  </div>
+                )}
+
+                {muxWaitingForBroadcast && !isReplay && (
+                  <BroadcastWaitingOverlay event={event} viewerCount={viewerCount} />
+                )}
+              </section>
+              {!isReplay && <StreamGiftButton streamId={streamId} currency={currency} />}
+            </div>
+
+            <div className="mt-5">
+              <h1 className="text-2xl font-black leading-tight md:text-3xl">
+                {event.title || 'Livestream'}
+              </h1>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-murika-orange text-xs font-black text-white">
+                    {getOrganiserProfileImage(event) ? (
+                      <img src={getOrganiserProfileImage(event)} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      getInitials(creatorName)
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-white">{creatorName}</p>
+                    <p className="text-xs text-white/50">{isReplay ? 'Replay' : 'Live on Murika'}</p>
+                  </div>
+                </div>
+                <div className="rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-bold text-white/65">
+                  {isReplay ? 'Replay' : 'LIVE'}
+                </div>
+              </div>
+              {getEventDescription(event) && (
+                <p className="mt-5 whitespace-pre-line text-sm leading-7 text-white/70">
+                  {getEventDescription(event)}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <aside className="min-w-0">
+            <div className="mb-4 flex items-center gap-2">
+              <ListVideo className="h-4 w-4 text-primary" />
+              <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white/65">
+                {recommendationSelection.fromCreator ? `More from ${creatorName}` : isReplay ? 'Up next' : 'Live now'}
+              </h2>
+            </div>
+
+            {recommendationSelection.loading && recommendationSelection.items.length === 0 ? (
+              <div className="rounded-xl bg-white/[0.04] px-4 py-6 text-sm text-white/50">
+                Loading recommendations…
+              </div>
+            ) : recommendationSelection.items.length === 0 ? (
+              <div className="rounded-xl bg-white/[0.04] px-4 py-6 text-sm text-white/50">
+                {isReplay ? 'No other videos available yet.' : 'No other live videos are available right now.'}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {recommendationSelection.items.map(item => (
+                  <Link
+                    key={`${item.kind}-${item.id}`}
+                    href={item.href}
+                    className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/[0.05]"
+                  >
+                    <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-black">
+                      <img
+                        src={item.thumbnail}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover transition group-hover:scale-105"
+                      />
+                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                        {item.kind === 'live' ? 'Live' : 'Video'}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1 py-0.5">
+                      <p className="line-clamp-2 text-sm font-bold leading-snug text-white transition group-hover:text-primary">
+                        {item.title}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-white/50">
+                        {item.kind === 'live' ? (
+                          <Radio className="h-3 w-3 shrink-0 text-primary" />
+                        ) : (
+                          <Video className="h-3 w-3 shrink-0" />
+                        )}
+                        {item.creator}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </aside>
         </div>
-      )}
-
-      {!isReplay && <StreamGiftButton streamId={streamId} currency={currency} />}
-
-      {muxWaitingForBroadcast && !isReplay && (
-        <BroadcastWaitingOverlay event={event} viewerCount={viewerCount} />
-      )}
+      </div>
     </main>
   );
 }
@@ -4681,6 +5016,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       playbackBlockedMessage={playbackBlockedMessage}
       playerRenderKey={playerRenderKey}
       streamId={effectiveStreamId}
+      locale={locale}
       currency={getCurrency(displayEvent)}
       isReplay={isReplayAssetRoute}
       muxWaitingForBroadcast={muxWaitingForBroadcast}

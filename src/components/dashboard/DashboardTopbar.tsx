@@ -9,9 +9,14 @@ import { Bell, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
 
 import Logo from "@/components/common/logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
-import type { DashboardUser } from "@/lib/dashboard/auth";
+import {
+  canAccessCreativeDashboard,
+  type DashboardUser,
+} from "@/lib/dashboard/auth";
+import type { DashboardMode } from "./dashboard-navigation";
 
 type DashboardTopbarProps = {
+  mode: DashboardMode;
   onMenuClick: () => void;
   onLogout?: () => void;
   settingsHref: string;
@@ -30,6 +35,7 @@ function getInitials(name?: string) {
 }
 
 export default function DashboardTopbar({
+  mode,
   onMenuClick,
   onLogout,
   settingsHref,
@@ -127,13 +133,15 @@ export default function DashboardTopbar({
 
       <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
 
-        <Link
-          href={`/${locale}/dashboard/reminders`}
-          className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
-          aria-label="Notifications and reminders"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-        </Link>
+        {mode === "audience" ? (
+          <Link
+            href={`/${locale}/dashboard/reminders`}
+            className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
+            aria-label="Notifications and reminders"
+          >
+            <Bell className="h-[18px] w-[18px]" />
+          </Link>
+        ) : null}
 
         <Link
           href={settingsHref}
@@ -165,7 +173,7 @@ export default function DashboardTopbar({
             <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-border bg-background-card py-1.5 shadow-[0_18px_50px_-18px_rgba(16,24,40,0.35)]">
               <div className="border-b border-border-subtle px-4 py-3">
                 <p className="truncate text-sm font-semibold text-text">
-                  {currentUser?.name || "Murika member"}
+                  {currentUser?.name || "Murika User"}
                 </p>
               </div>
 

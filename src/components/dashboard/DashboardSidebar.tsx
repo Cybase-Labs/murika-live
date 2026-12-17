@@ -133,7 +133,7 @@ export default function DashboardSidebar({
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-text">
-            {currentUser?.name || "Murika member"}
+            {currentUser?.name || "Murika User"}
           </span>
         </span>
 

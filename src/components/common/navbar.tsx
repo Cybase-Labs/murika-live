@@ -92,6 +92,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuToggleRef = useRef<HTMLButtonElement>(null);
+  const desktopMenuToggleRef = useRef<HTMLButtonElement>(null);
   const hasValidatedSessionRef = useRef(false);
   const hasHydratedAccountsSessionRef = useRef(false);
 
@@ -173,12 +174,12 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const isCreativesRoute = /^\/[^/]+\/creatives(\/|$)/.test(pathname || '');
   const isPublicCreativeProfileRoute = /^\/[^/]+\/creative\/[^/]+\/?$/.test(pathname || '');
 
-  const isPlayerRoute =
-    /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || '') ||
-    /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(pathname || '');
+  const isLegacyEventPlayerRoute = /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(
+    pathname || ''
+  );
 
   const useTransparentHeader = isHomePage || isBrowseExperienceRoute || isWatchHistoryRoute;
-  const shouldHideSiteChrome = isPlayerRoute;
+  const shouldHideSiteChrome = isLegacyEventPlayerRoute;
 
   useEffect(() => {
     const updateScrollState = () => {
@@ -518,7 +519,8 @@ export default function Header({ forceShow = false }: HeaderProps) {
       if (
         mobileMenuRef.current &&
         !mobileMenuRef.current.contains(target) &&
-        !mobileMenuToggleRef.current?.contains(target)
+        !mobileMenuToggleRef.current?.contains(target) &&
+        !desktopMenuToggleRef.current?.contains(target)
       ) {
         setShowMobileMenu(false);
       }
@@ -606,7 +608,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
             <Logo width={140} height={94} />
           </Link>
 
-          <nav className="hidden min-w-0 flex-1 flex-nowrap items-center justify-center gap-4 px-2 lg:flex xl:gap-5 2xl:gap-7">
+          <nav className="hidden min-w-0 flex-1 flex-nowrap items-center justify-center gap-4 px-2 2xl:flex 2xl:gap-7">
             {browseNavItems.map(item => (
               <Link
                 key={item.key}
@@ -622,6 +624,17 @@ export default function Header({ forceShow = false }: HeaderProps) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-3">
+            <button
+              ref={desktopMenuToggleRef}
+              type="button"
+              onClick={() => setShowMobileMenu(current => !current)}
+              className={`${mobileButtonClass} hidden md:flex 2xl:hidden`}
+              aria-label="Toggle navigation"
+              aria-expanded={showMobileMenu}
+            >
+              {showMobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+
             {themeApplies && <ThemeToggle />}
 
             <div className="relative" ref={dropdownRef}>
@@ -837,7 +850,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
 
       {showMobileMenu && (
         <div
-          className="fixed inset-0 z-[1600] bg-black/70 md:hidden"
+          className="fixed inset-0 z-[1600] bg-black/70 2xl:hidden"
           style={{ fontFamily: NAV_FONT_FAMILY }}
         >
           <div

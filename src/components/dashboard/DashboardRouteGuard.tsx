@@ -46,6 +46,7 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
   const [isResolved, setIsResolved] = useState(false);
   const [hasToken, setHasToken] = useState(false);
   const isCreativeRoute = useMemo(() => isCreativeDashboardPath(pathname), [pathname]);
+  const isRemindersRoute = pathname.replace(/\/$/, "") === `/${locale}/dashboard/reminders`;
 
   useEffect(() => {
     setHasToken(hasStoredToken());
@@ -127,6 +128,13 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
     }
   }, [isCreativeRoute, isResolved, locale, pathname, router, user]);
 
+  useEffect(() => {
+    if (!isResolved || !requireAuth(user) || !isRemindersRoute) return;
+    if (resolveDashboardMode(user, pathname) === "creative") {
+      router.replace(`/${locale}/dashboard/creative`);
+    }
+  }, [isRemindersRoute, isResolved, locale, pathname, router, user]);
+
   if (!isResolved) {
     return (
       <DashboardShell mode={isCreativeRoute ? "creative" : "audience"} currentUser={user}>
@@ -144,6 +152,10 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
   }
 
   const dashboardMode = resolveDashboardMode(user, pathname);
+
+  if (isRemindersRoute && dashboardMode === "creative") {
+    return <div className="min-h-screen bg-background" />;
+  }
 
   return (
     <DashboardShell mode={dashboardMode} currentUser={user}>
