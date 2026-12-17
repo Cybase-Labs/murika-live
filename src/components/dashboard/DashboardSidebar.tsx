@@ -118,7 +118,7 @@ export default function DashboardSidebar({
   const items = isCreative ? creativeNavItems : audienceNavItems;
   const mainItems = items.filter((item) => !item.href.endsWith("/settings"));
   const settingsItem = items.find((item) => item.href.endsWith("/settings"));
-  const roleLabel = isCreative ? "Creator studio" : "Audience";
+  const roleLabel = isCreative ? "Creator" : "Audience";
 
   return (
     <aside className="flex h-full flex-col px-4 py-7">
@@ -134,7 +134,7 @@ export default function DashboardSidebar({
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-text">
-            {currentUser?.name || "Murika member"}
+            {currentUser?.name || "Murika User"}
           </span>
           <span className="block truncate text-[11px] text-text-muted">{roleLabel}</span>
         </span>

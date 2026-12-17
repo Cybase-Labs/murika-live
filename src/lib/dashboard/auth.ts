@@ -148,6 +148,16 @@ export function getCurrentUser(): DashboardUser | null {
       storedProfile?.verificationStatus,
     role
   );
+  const storedName = String(
+    storedUser?.name ||
+      storedUser?.fullName ||
+      storedUser?.full_name ||
+      storedProfile?.name ||
+      storedProfile?.fullName ||
+      storedProfile?.full_name ||
+      "",
+  ).trim();
+  const name = !storedName || storedName.toLowerCase() === "murika user" ? "Murika User" : storedName;
 
   return {
     id:
@@ -156,14 +166,7 @@ export function getCurrentUser(): DashboardUser | null {
       storedProfile?.id ||
       storedProfile?.profileId ||
       "mock-dashboard-user",
-    name:
-      storedUser?.name ||
-      storedUser?.fullName ||
-      storedUser?.full_name ||
-      storedProfile?.name ||
-      storedProfile?.fullName ||
-      storedProfile?.full_name ||
-      "Murika user",
+    name,
     email: storedUser?.email || storedProfile?.email || readStorageValue("userEmail") || undefined,
     isAuthenticated: true,
     role,

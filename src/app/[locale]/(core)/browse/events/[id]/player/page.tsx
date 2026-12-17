@@ -32,7 +32,7 @@ import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/
 
 type Props = {
     params: Promise<{ locale: string; id: string }>
-    searchParams: Promise<{ autoplay?: string; source?: string }>
+    searchParams: Promise<{ autoplay?: string; source?: string; token?: string }>
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -936,6 +936,25 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
             },
         }
     }, [eventData, id, livestreamStatus])
+    const canonicalLiveStreamId =
+        event?.streamRouteId ||
+        event?.livestream?.id ||
+        event?.liveStream?.id ||
+        event?.livestreamId ||
+        event?.streamId
+
+    // Keep live viewing on the shared inline player page so it can show the
+    // standard video controls and the creator/live recommendations sidebar.
+    useEffect(() => {
+        if (isReplayAssetRoute || !event?.isLivestream || !canonicalLiveStreamId) return
+
+        const params = new URLSearchParams()
+        if (autoplay) params.set('autoplay', '1')
+        params.set('eventId', String(event.id || id))
+        if (query?.token) params.set('token', query.token)
+
+        router.replace(`/${locale}/browse/streams/${encodeURIComponent(String(canonicalLiveStreamId))}/player?${params.toString()}`)
+    }, [autoplay, canonicalLiveStreamId, event, id, isReplayAssetRoute, locale, query?.token, router])
 
     useEffect(() => {
         if (isReplayAssetRoute) return
@@ -1047,6 +1066,13 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
             'Access Denied',
             (eventError as any)?.response?.data?.message || (eventError as any)?.message || 'You do not have permission to view this content.',
             true,
+        )
+    }
+    if (!isReplayAssetRoute && event.isLivestream && canonicalLiveStreamId) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-[#05050b] px-4 pt-24 text-white">
+                <p className="text-sm font-semibold text-white/60">Opening the live player…</p>
+            </main>
         )
     }
     const streamAppStatus = String(event.livestream?.appStatus || '').toLowerCase()
