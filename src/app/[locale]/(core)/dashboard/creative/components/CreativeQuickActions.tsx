@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { BarChart3, CalendarDays, KeyRound, PlusCircle, WalletCards } from "lucide-react";
+import { CalendarDays, KeyRound, PlusCircle, WalletCards } from "lucide-react";
 import { DataCard } from "@/components/dashboard";
 import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
@@ -18,7 +18,6 @@ export default function CreativeQuickActions({ credentialsEvent, onCredentials }
     { label: "Manage Streams", href: "/dashboard/creative/events", icon: CalendarDays },
     // Removed: attendee management is hidden for now.
     // { label: "Stream Audience", href: "/dashboard/creative/attendees", icon: Users },
-    { label: "Analytics", href: "/dashboard/creative/analytics", icon: BarChart3 },
     { label: "My Earnings", href: "/dashboard/creative/payouts", icon: WalletCards },
   ];
 

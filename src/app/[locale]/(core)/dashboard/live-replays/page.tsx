@@ -265,7 +265,7 @@ export default function LiveReplaysPage() {
   return (
     <section className="space-y-5">
       <PageHeader
-        title="History"
+        title="Watch"
         description="Paid and watched livestreams and replays you can watch again."
       />
 
@@ -274,13 +274,13 @@ export default function LiveReplaysPage() {
       ) : query.error && items.length === 0 ? (
         <ApiErrorState
           error={query.error}
-          resource="your history"
+          resource="your watch list"
           onRetry={() => void query.refetch()}
           retrying={query.isFetching}
         />
       ) : items.length === 0 ? (
         <EmptyState
-          title="No history available"
+          title="Nothing to watch yet"
           description="Livestreams you pay for or watch will appear here."
         />
       ) : (

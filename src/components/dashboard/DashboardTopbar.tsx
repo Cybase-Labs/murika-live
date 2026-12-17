@@ -13,8 +13,10 @@ import {
   canAccessCreativeDashboard,
   type DashboardUser,
 } from "@/lib/dashboard/auth";
+import type { DashboardMode } from "./dashboard-navigation";
 
 type DashboardTopbarProps = {
+  mode: DashboardMode;
   onMenuClick: () => void;
   onLogout?: () => void;
   settingsHref: string;
@@ -33,6 +35,7 @@ function getInitials(name?: string) {
 }
 
 export default function DashboardTopbar({
+  mode,
   onMenuClick,
   onLogout,
   settingsHref,
@@ -130,13 +133,15 @@ export default function DashboardTopbar({
 
       <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
 
-        <Link
-          href={`/${locale}/dashboard/reminders`}
-          className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
-          aria-label="Notifications and reminders"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-        </Link>
+        {mode === "audience" ? (
+          <Link
+            href={`/${locale}/dashboard/reminders`}
+            className="hidden h-9 w-9 place-items-center rounded-full text-text-secondary transition hover:bg-background-card hover:text-text sm:grid"
+            aria-label="Notifications and reminders"
+          >
+            <Bell className="h-[18px] w-[18px]" />
+          </Link>
+        ) : null}
 
         <Link
           href={settingsHref}
