@@ -13,11 +13,11 @@ import {
   Loader2,
   MapPin,
   Save,
-  Tag,
   X,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { SearchableEventTypeSelect } from "@/components/dashboard";
 import {
   getAllEventTypes,
   getEventById,
@@ -39,7 +39,7 @@ type SectionId = "overview" | "schedule" | "location" | "access" | "media";
 type EventFormState = {
   title: string;
   description: string;
-  typeId: string;
+  typeIds: string[];
   startAt: string;
   endAt: string;
   format: EventFormat;
@@ -98,23 +98,32 @@ function toIso(value: string) {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-function resolveTypeId(event: any): string {
+function resolveTypeIds(event: any): string[] {
   if (Array.isArray(event?.eventTypes) && event.eventTypes.length > 0) {
-    const primary = event.eventTypes.find((item: any) => item?.isPrimary);
-    const first = primary ?? event.eventTypes[0];
-    return first?.type?.id || first?.typeId || "";
+    return Array.from(
+      new Set(
+        event.eventTypes
+          .map((item: any) => item?.type?.id || item?.typeId || "")
+          .filter(Boolean)
+      )
+    );
+  }
+  if (Array.isArray(event?.types) && event.types.length > 0) {
+    return Array.from(
+      new Set(event.types.map((item: any) => item?.id || item?.typeId || "").filter(Boolean))
+    );
   }
   if (Array.isArray(event?.typeIds) && event.typeIds.length > 0) {
-    return event.typeIds[0];
+    return event.typeIds.filter(Boolean);
   }
-  return event?.typeId || "";
+  return event?.typeId ? [event.typeId] : [];
 }
 
 function emptyForm(event: DashboardEvent): EventFormState {
   return {
     title: event.title || "",
     description: event.description || "",
-    typeId: "",
+    typeIds: [],
     startAt: event.startAt
       ? toDateTimeLocal(event.startAt)
       : event.date
@@ -142,7 +151,7 @@ function toForm(event: any): EventFormState {
   return {
     title: event?.title || "",
     description: event?.description || "",
-    typeId: resolveTypeId(event),
+    typeIds: resolveTypeIds(event),
     startAt: toDateTimeLocal(event?.startAt),
     endAt: toDateTimeLocal(event?.endAt),
     format: (event?.format as EventFormat) || "VIRTUAL",
@@ -194,7 +203,11 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
     staleTime: 15_000,
   });
 
-  const { data: eventTypes = [], isLoading: typesLoading } = useQuery({
+  const {
+    data: eventTypes = [],
+    isLoading: typesLoading,
+    error: typesError,
+  } = useQuery({
     queryKey: ["event-types"],
     queryFn: getAllEventTypes,
     staleTime: 10 * 60_000,
@@ -267,7 +280,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
     const payload: Partial<CreateEventPayload> = {
       title: form.title.trim(),
       description: form.description.trim(),
-      typeIds: form.typeId ? [form.typeId] : [],
+      typeIds: form.typeIds,
       startAt,
       endAt,
       format: form.format,
@@ -305,7 +318,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
         role="dialog"
         aria-modal="true"
         aria-label="Edit event"
-        className="drawer-panel-enter relative flex h-full w-full flex-col border-l border-border bg-background-card shadow-2xl sm:max-w-[720px] lg:max-w-[880px] xl:max-w-[960px]"
+        className="drawer-panel-enter relative flex h-full w-full flex-col border-l border-border bg-background-card shadow-2xl sm:max-w-[560px] lg:max-w-[640px] xl:max-w-[720px]"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 px-5 pb-4 pt-5 md:px-6">
           <div className="min-w-0">
@@ -412,23 +425,13 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                     placeholder="Describe what attendees can expect"
                   />
                 </Field>
-                <Field label="Event type">
-                  <div className="relative">
-                    <Tag className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-                    <select
-                      value={form.typeId}
-                      onChange={(e) => set("typeId", e.target.value)}
-                      className={`${inputClass} pl-10`}
-                    >
-                      <option value="">{typesLoading ? "Loading types..." : "Select type"}</option>
-                      {eventTypes.map((type) => (
-                        <option key={type.id} value={type.id}>
-                          {type.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </Field>
+                <SearchableEventTypeSelect
+                  options={eventTypes}
+                  values={form.typeIds}
+                  loading={typesLoading}
+                  loadError={Boolean(typesError)}
+                  onChange={(typeIds) => set("typeIds", typeIds)}
+                />
                 <Field label="Categories" hint="Comma separated — e.g. Music, Dance">
                   <input
                     type="text"

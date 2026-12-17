@@ -1300,6 +1300,26 @@ function isPaymentRequiredError(error: any) {
   );
 }
 
+function isStreamNotLiveYetError(error: any) {
+  const status = Number(getApiErrorStatus(error));
+  const message = String(getApiErrorMessage(error)).toLowerCase();
+
+  if (!message) return false;
+
+  const notLiveMessage =
+    message.includes('not available for watching') ||
+    message.includes('not available for viewing') ||
+    message.includes('has not started') ||
+    message.includes('not started yet') ||
+    message.includes('not live yet') ||
+    message.includes('not currently live') ||
+    message.includes('not currently streaming');
+
+  if (!notLiveMessage) return false;
+
+  return !Number.isFinite(status) || status === 400 || status === 404 || status === 409;
+}
+
 function isUnauthorizedError(error: any) {
   const status = Number(getApiErrorStatus(error));
   const message = String(getApiErrorMessage(error)).toLowerCase();
@@ -3128,11 +3148,13 @@ function PlaybackStatusScreen({
   viewerCount,
   blockedMessage,
   isBlocked,
+  liveStarting = false,
 }: {
   event: EventDetails;
   viewerCount?: number;
   blockedMessage?: string;
   isBlocked?: boolean;
+  liveStarting?: boolean;
 }) {
   const poster = getEventCover(event || null);
   const title = event?.title || 'Livestream';
@@ -3164,26 +3186,34 @@ function PlaybackStatusScreen({
             <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/10 shadow-2xl backdrop-blur-md">
               {isBlocked ? (
                 <Lock className="h-10 w-10 text-[#f71849]" />
+              ) : liveStarting ? (
+                <Radio className="h-10 w-10 animate-pulse text-[#f71849]" />
               ) : (
                 <Loader2 className="h-10 w-10 animate-spin text-[#f71849]" />
               )}
             </div>
 
             <p className="mb-4 text-xs font-black uppercase tracking-[0.45em] text-[#f71849] sm:text-sm">
-              {isBlocked ? 'Playback stopped' : 'Checking access'}
+              {isBlocked ? 'Playback stopped' : liveStarting ? 'Going live' : 'Checking access'}
             </p>
 
             <h1
               className="max-w-4xl text-left text-xl uppercase leading-[0.95] text-white sm:text-2xl md:text-3xl lg:text-4xl"
               style={{ fontFamily: 'var(--font-body)' }}
             >
-              {isBlocked ? 'This session is not active' : 'Confirming playback session'}
+              {isBlocked
+                ? 'This session is not active'
+                : liveStarting
+                  ? 'The broadcast is starting'
+                  : 'Confirming playback session'}
             </h1>
 
             <p className="mt-6 max-w-xl text-left text-lg font-semibold leading-8 text-white/80 sm:text-xl">
               {isBlocked
                 ? blockedMessage || 'Playback was stopped. Please refresh and try again.'
-                : 'Please wait while we validate your stream access.'}
+                : liveStarting
+                  ? "You're in the right place. Playback will begin automatically as soon as the stream is ready."
+                  : 'Please wait while we validate your stream access.'}
             </p>
 
             {title && (
@@ -3526,6 +3556,23 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   }, []);
 
   useEffect(() => {
+    // media-chrome can reject an async attribute update after a player remount
+    // when the state receiver is already detached; it is harmless teardown noise.
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      if (
+        reason instanceof TypeError &&
+        String(reason.message || '').includes("reading 'isConnected'")
+      ) {
+        event.preventDefault();
+      }
+    };
+
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    return () => window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+  }, []);
+
+  useEffect(() => {
     if (isReplayAssetRoute || !streamId) return;
 
     const socket = io(getLivestreamSocketUrl());
@@ -3545,6 +3592,14 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
       }
 
       setRemoteLivestreamStatus(payload);
+
+      const nextStatus = String(payload.appStatus || payload.status || '').toLowerCase();
+
+      if (nextStatus === 'active' || nextStatus === 'live' || nextStatus === 'streaming') {
+        void queryClient.invalidateQueries({
+          queryKey: ['stream-watch-payment-access', streamId],
+        });
+      }
     };
 
     socket.on('connect', subscribe);
@@ -3553,7 +3608,7 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     return () => {
       socket.disconnect();
     };
-  }, [initialEventId, isReplayAssetRoute, streamId]);
+  }, [initialEventId, isReplayAssetRoute, queryClient, streamId]);
 
   const watchQuery = useQuery({
     queryKey: [
@@ -3581,14 +3636,45 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     enabled:
       Boolean(streamId) &&
       isAuthenticated &&
-      (!isUpcomingRoute || remoteLivestreamStatus?.appStatus === 'live'),
+      (!isUpcomingRoute ||
+        hasEventStarted ||
+        remoteLivestreamStatus?.appStatus === 'live'),
     retry: false,
-    staleTime: Infinity,
+    staleTime: 0,
     gcTime: 5 * 60 * 1000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    refetchInterval: false,
+    refetchInterval: query => {
+      if (!streamId || !isAuthenticated || isReplayAssetRoute) return false;
+      if (getPlaybackUrl(paidWatchData)) return false;
+
+      const data = query.state.data as StreamWatchResponse | undefined;
+      const error = query.state.error;
+
+      if (
+        error &&
+        !isStreamNotLiveYetError(error) &&
+        !isPaymentRequiredError(error) &&
+        !isUnauthorizedError(error)
+      ) {
+        return false;
+      }
+
+      if (isPaymentRequiredError(error) || isUnauthorizedError(error)) return false;
+
+      const queryIsLive =
+        remoteLivestreamStatus?.appStatus === 'live' || isStreamLive(data);
+      const queryPlaybackUrl = getPlaybackUrl(data);
+
+      if (queryIsLive && queryPlaybackUrl) return false;
+      if (queryPlaybackUrl && !error) return false;
+
+      const liveStarted = hasEventStarted || queryIsLive;
+      if (!liveStarted) return false;
+
+      return 4000;
+    },
   });
 
   const watchData = paidWatchData || watchQuery.data;
@@ -3855,13 +3941,17 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     void fetchSignedPlaybackUrl('player-error');
   }, [fetchSignedPlaybackUrl, isAuthenticated, isReplayAssetRoute, streamId]);
 
+  const muxWaitingRef = useRef(false);
+
   const handleMuxPlayerError = useCallback(
     (error: any) => {
       if (isMuxBroadcastNotReadyError(error)) {
+        muxWaitingRef.current = true;
         setMuxWaitingForBroadcast(true);
         return;
       }
 
+      muxWaitingRef.current = false;
       setMuxWaitingForBroadcast(false);
       refreshSignedPlaybackAfterPlayerError();
     },
@@ -3869,19 +3959,24 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
   );
 
   const handleMuxPlaybackResumed = useCallback(() => {
+    muxWaitingRef.current = false;
     setMuxWaitingForBroadcast(false);
   }, []);
 
   useEffect(() => {
+    if (!muxWaitingRef.current) return;
+
+    muxWaitingRef.current = false;
     setMuxWaitingForBroadcast(false);
-  }, [playerPlaybackUrl]);
+    setPlayerRenderKey(current => current + 1);
+  }, [playerPlaybackUrl, isLive]);
 
   useEffect(() => {
     if (!muxWaitingForBroadcast) return;
 
     const timer = window.setInterval(() => {
       setPlayerRenderKey(current => current + 1);
-    }, 60_000);
+    }, 12_000);
 
     return () => window.clearInterval(timer);
   }, [muxWaitingForBroadcast]);
@@ -4515,7 +4610,9 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (watchQuery.isError && !paidWatchData && !isStreamOwner) {
+  const watchErrorIsNotLiveYet = isStreamNotLiveYetError(watchQuery.error);
+
+  if (watchQuery.isError && !paidWatchData && !isStreamOwner && !watchErrorIsNotLiveYet) {
     return (
       <StreamUnavailableHero
         event={displayEvent}
@@ -4542,11 +4639,17 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     );
   }
 
-  if (!isReplayAssetRoute && isStreamOwner && isLive && !playerPlaybackUrl) {
-    return <PlaybackStatusScreen event={displayEvent} viewerCount={resolvedViewerCount} />;
+  if (!isReplayAssetRoute && isLive && !playerPlaybackUrl) {
+    return (
+      <PlaybackStatusScreen
+        event={displayEvent}
+        viewerCount={resolvedViewerCount}
+        liveStarting
+      />
+    );
   }
 
-  if (!isReplayAssetRoute && (!isLive || !playerPlaybackUrl)) {
+  if (!isReplayAssetRoute && !isLive) {
     const liveAtLabel = formatDate(displayEvent?.startAt);
     const waitingForObs =
       hasEventStarted &&
@@ -4555,11 +4658,13 @@ export default function StreamPlayerPage({ params, searchParams }: Props) {
     return (
       <StreamUnavailableHero
         event={displayEvent}
-        badge="Not live yet"
+        badge={hasEventStarted ? 'Going live soon' : 'Not live yet'}
         description={
           waitingForObs
             ? 'Murika has not received an OBS signal yet. Confirm the RTMP server URL and stream key in OBS, then start streaming.'
-            : 'The broadcast has not started yet. Check back at the scheduled time.'
+            : hasEventStarted
+              ? 'The broadcast is about to begin. This page will start playing automatically as soon as the creator goes live.'
+              : 'The broadcast has not started yet. This page will start playing automatically at the scheduled time.'
         }
         actionLabel={liveAtLabel}
       />

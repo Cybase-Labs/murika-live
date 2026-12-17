@@ -882,6 +882,7 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
     const autoplay = query?.autoplay === '1'
     const [viewerUserId, setViewerUserId] = useState<string | null>(null)
     const [livestreamStatus, setLivestreamStatus] = useState<LivestreamStatusUpdate | null>(null)
+    const [hasEventStarted, setHasEventStarted] = useState(false)
 
     useEffect(() => {
         const token = getAuthToken()
@@ -927,6 +928,29 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
         }
     }, [eventData, id, livestreamStatus])
 
+    const eventStartAt = String(
+        (event as any)?.startAt ||
+        (event as any)?.startTime ||
+        (event as any)?.scheduledAt ||
+        ''
+    )
+    useEffect(() => {
+        const startsAt = Date.parse(eventStartAt)
+        if (!Number.isFinite(startsAt)) {
+            setHasEventStarted(false)
+            return
+        }
+
+        const updateStartedState = () => setHasEventStarted(startsAt <= Date.now())
+        updateStartedState()
+
+        const timer = window.setTimeout(
+            updateStartedState,
+            Math.max(0, startsAt - Date.now() + 1)
+        )
+        return () => window.clearTimeout(timer)
+    }, [eventStartAt])
+
     useEffect(() => {
         if (isReplayAssetRoute) return
 
@@ -951,6 +975,15 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
     // Playback URL
     const streamWatchId = event?.streamRouteId || id
     const streamId = event?.livestream?.id || event?.liveStream?.id || event?.livestreamId || event?.streamId || null
+    const currentStreamAppStatus = String(event?.livestream?.appStatus || '').toLowerCase()
+    const canFetchLivestreamPlayback =
+        Boolean(event?.isLivestream) &&
+        !event?.isAssetOnly &&
+        currentStreamAppStatus !== 'ended' &&
+        (currentStreamAppStatus === 'live' ||
+            currentStreamAppStatus === 'active' ||
+            hasEventStarted)
+
     const { data: playback, isLoading: isLoadingPlayback, error: playbackError } = useQuery({
         queryKey: ['playback', id, streamWatchId, streamId],
         queryFn: async () => {
@@ -972,20 +1005,27 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
             !!event &&
             (Boolean(event.isAssetOnly) ||
                 !event.isLivestream ||
-                String(event.livestream?.appStatus || '').toLowerCase() === 'live'),
+                canFetchLivestreamPlayback),
         retry: 0,
         staleTime: 0,
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
         refetchInterval: (query) => {
-            const appStatus = String(event?.livestream?.appStatus || '').toLowerCase()
-            const attempts = Math.max(query.state.dataUpdateCount, query.state.fetchFailureCount)
-            return event?.isLivestream &&
-                appStatus === 'live' &&
-                !query.state.data?.playbackUrl &&
-                attempts < 12
-                ? 5_000
-                : false
+            if (!event?.isLivestream || event.isAssetOnly) return false
+            if (query.state.data?.playbackUrl) return false
+
+            const appStatus = String(event.livestream?.appStatus || '').toLowerCase()
+            if (appStatus === 'ended') return false
+
+            const errorStatus = Number(
+                (query.state.error as any)?.response?.status ??
+                (query.state.error as any)?.status
+            )
+            if (errorStatus === 401 || errorStatus === 403) return false
+
+            if (!hasEventStarted && appStatus !== 'live' && appStatus !== 'active') return false
+
+            return 4_000
         },
     })
 
@@ -1040,25 +1080,41 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
         )
     }
     const streamAppStatus = String(event.livestream?.appStatus || '').toLowerCase()
+    if (event.isLivestream && streamAppStatus === 'ended') {
+        return renderError('Stream Ended', 'This livestream has ended.', false)
+    }
+
     const playbackErrorStatus =
         (playbackError as any)?.response?.status ?? (playbackError as any)?.status
+    const playbackErrorMessage = String(
+        (playbackError as any)?.response?.data?.message ||
+        (playbackError as any)?.message ||
+        ''
+    ).toLowerCase()
+    const isNotLiveYetPlaybackError =
+        event.isLivestream &&
+        [400, 404, 408, 409, 425, 429].includes(Number(playbackErrorStatus)) &&
+        (playbackErrorMessage.includes('not available for watching') ||
+            playbackErrorMessage.includes('not available for viewing') ||
+            playbackErrorMessage.includes('has not started') ||
+            playbackErrorMessage.includes('not started') ||
+            playbackErrorMessage.includes('not live') ||
+            playbackErrorMessage.includes('not currently live') ||
+            playbackErrorMessage.includes('not currently streaming'))
     const isPendingPlaybackError =
         !playbackErrorStatus ||
         [400, 404, 408, 409, 425, 429].includes(playbackErrorStatus) ||
         playbackErrorStatus >= 500
     const isWaitingForLivePlayback =
         event.isLivestream &&
-        streamAppStatus === 'live' &&
-        (!playbackError || isPendingPlaybackError)
+        streamAppStatus !== 'ended' &&
+        (!playbackError || isPendingPlaybackError || isNotLiveYetPlaybackError)
     if (playbackError && !isWaitingForLivePlayback) {
         const msg = (playbackError as any)?.response?.data?.message || (playbackError as any)?.message || 'Playback is temporarily unavailable.'
         return renderError('Stream Unavailable', msg, playbackErrorStatus === 401)
     }
 
     const playbackUrl = playback?.playbackUrl || ''
-    if (event.isLivestream && streamAppStatus === 'ended') {
-        return renderError('Stream Ended', 'This livestream has ended.', false)
-    }
     const isIdle = event.isLivestream && !playbackUrl
 
     // Pre-live idle screen
@@ -1075,7 +1131,14 @@ export default function EventPlayerPage({ params, searchParams }: Props) {
                     </div>
                     <p className="max-w-3xl text-3xl md:text-5xl font-black uppercase tracking-tighter">{event.title}</p>
                     <p className="mt-4 text-sm font-bold tracking-[0.25em] text-white/40 uppercase">
-                        {streamAppStatus === 'live' ? 'Connecting to the live stream' : 'Broadcasting Soon'}
+                        {streamAppStatus === 'live' || hasEventStarted
+                            ? 'Going live — playback will start automatically'
+                            : 'Broadcasting Soon'}
+                    </p>
+                    <p className="mt-3 max-w-md text-sm text-white/50">
+                        {streamAppStatus === 'live' || hasEventStarted
+                            ? 'Stay on this page. The stream will begin playing as soon as it is ready.'
+                            : 'This page will start playing automatically when the broadcast begins.'}
                     </p>
 
                     {isOwnerViewer && !!streamId && (

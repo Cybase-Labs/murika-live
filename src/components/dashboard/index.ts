@@ -29,6 +29,7 @@ export { default as FormSection } from "./FormSection";
 export { default as ImageUpload } from "./ImageUpload";
 export { default as RadioCardGroup } from "./RadioCardGroup";
 export { default as SearchInput } from "./SearchInput";
+export { default as SearchableEventTypeSelect } from "./SearchableEventTypeSelect";
 export { default as SelectInput } from "./SelectInput";
 export { default as TextArea } from "./TextArea";
 export { default as TextInput } from "./TextInput";

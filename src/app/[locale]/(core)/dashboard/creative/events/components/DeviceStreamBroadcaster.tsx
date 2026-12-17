@@ -7,7 +7,14 @@ import toast from "react-hot-toast";
 import { getAuthToken } from "@/services/auth";
 import { getDeviceBroadcastSocketUrl } from "@/services/device-broadcast-socket";
 
-type BroadcasterState = "idle" | "requesting" | "connecting" | "live" | "stopping" | "error";
+type BroadcasterState =
+  | "idle"
+  | "requesting"
+  | "connecting"
+  | "live"
+  | "reconnecting"
+  | "stopping"
+  | "error";
 
 type DeviceStreamBroadcasterProps = {
   streamId: string;
@@ -44,6 +51,14 @@ function describeMediaError(error: any) {
   return error?.message || "Could not start the broadcast. Please try again.";
 }
 
+function createFatalRelayError(message: string) {
+  return Object.assign(new Error(message), { fatal: true });
+}
+
+function createRetryableRelayError(message: string) {
+  return Object.assign(new Error(message), { retryable: true });
+}
+
 function waitForSocketConnect(socket: Socket) {
   return new Promise<void>((resolve, reject) => {
     if (socket.connected) {
@@ -54,23 +69,30 @@ function waitForSocketConnect(socket: Socket) {
     const finish = (error?: Error) => {
       window.clearTimeout(timer);
       socket.off("connect", handleConnect);
-      socket.off("connect_error", handleError);
+      socket.off("device-broadcast:error", handleError);
       error ? reject(error) : resolve();
     };
     const handleConnect = () => finish();
-    const handleError = () =>
-      finish(new Error("Could not reach the Murika streaming relay. Check your connection and try again."));
+    const handleError = (payload?: { message?: string }) =>
+      finish(
+        createFatalRelayError(payload?.message || "The streaming relay could not start."),
+      );
     const timer = window.setTimeout(
-      () => finish(new Error("Connecting to the streaming relay timed out. Please try again.")),
-      15000,
+      () =>
+        finish(
+          new Error(
+            "Could not reach the Murika streaming relay. Check your connection and try again.",
+          ),
+        ),
+      30000,
     );
 
     socket.once("connect", handleConnect);
-    socket.once("connect_error", handleError);
+    socket.once("device-broadcast:error", handleError);
   });
 }
 
-function waitForBroadcastStart(socket: Socket, streamId: string) {
+function waitForBroadcastStart(socket: Socket, streamId: string, mimeType: string) {
   return new Promise<void>((resolve, reject) => {
     const finish = (error?: Error) => {
       window.clearTimeout(timer);
@@ -84,18 +106,27 @@ function waitForBroadcastStart(socket: Socket, streamId: string) {
       finish();
     };
     const handleError = (payload?: { message?: string }) =>
-      finish(new Error(payload?.message || "The streaming relay could not start."));
+      finish(
+        createFatalRelayError(payload?.message || "The streaming relay could not start."),
+      );
     const handleDisconnect = () =>
-      finish(new Error("The streaming relay disconnected before the broadcast started."));
+      finish(
+        createRetryableRelayError(
+          "The streaming relay disconnected before the broadcast started.",
+        ),
+      );
     const timer = window.setTimeout(
-      () => finish(new Error("The streaming relay did not respond. Please try again.")),
+      () =>
+        finish(
+          createRetryableRelayError("The streaming relay did not respond. Retrying…"),
+        ),
       20000,
     );
 
     socket.on("device-broadcast:started", handleStarted);
     socket.on("device-broadcast:error", handleError);
     socket.on("disconnect", handleDisconnect);
-    socket.emit("device-broadcast:start", { streamId });
+    socket.emit("device-broadcast:start", { streamId, mimeType });
   });
 }
 
@@ -103,7 +134,7 @@ export default function DeviceStreamBroadcaster({
   streamId,
   onBroadcastingChange,
 }: DeviceStreamBroadcasterProps) {
-  const [state, setState] = useState<BroadcasterState>("idle");
+  const [state, setState] = useState<BroadcasterState>("requesting");
   const [error, setError] = useState("");
   const previewRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -112,11 +143,21 @@ export default function DeviceStreamBroadcaster({
   const chunkQueueRef = useRef<Promise<void>>(Promise.resolve());
   const failureHandledRef = useRef(false);
   const stoppingRef = useRef(false);
+  const broadcastActiveRef = useRef(false);
+  const hasStartedRef = useRef(false);
+  const recorderGenerationRef = useRef(0);
+  const reconnectTimerRef = useRef<number | null>(null);
   const onBroadcastingChangeRef = useRef(onBroadcastingChange);
 
   useEffect(() => {
     onBroadcastingChangeRef.current = onBroadcastingChange;
   }, [onBroadcastingChange]);
+
+  const clearReconnectTimer = useCallback(() => {
+    if (reconnectTimerRef.current === null) return;
+    window.clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = null;
+  }, []);
 
   const releaseMedia = useCallback(() => {
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -125,6 +166,29 @@ export default function DeviceStreamBroadcaster({
     if (previewRef.current) {
       previewRef.current.srcObject = null;
     }
+  }, []);
+
+  const prepareMediaStream = useCallback(async () => {
+    const mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30 },
+        facingMode: "user",
+      },
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+      },
+    });
+    mediaStreamRef.current = mediaStream;
+
+    if (previewRef.current) {
+      previewRef.current.srcObject = mediaStream;
+      await previewRef.current.play().catch(() => undefined);
+    }
+
+    return mediaStream;
   }, []);
 
   const stopRecorder = useCallback(async () => {
@@ -146,11 +210,26 @@ export default function DeviceStreamBroadcaster({
     await chunkQueueRef.current.catch(() => undefined);
   }, []);
 
+  const pauseRecorder = useCallback(() => {
+    recorderGenerationRef.current += 1;
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        // Ignore stop errors during reconnect.
+      }
+    }
+    chunkQueueRef.current = Promise.resolve();
+  }, []);
+
   const disconnectSocket = useCallback(() => {
     const socket = socketRef.current;
     socketRef.current = null;
     if (!socket) return;
     socket.removeAllListeners();
+    socket.io.removeAllListeners();
     socket.disconnect();
   }, []);
 
@@ -159,6 +238,9 @@ export default function DeviceStreamBroadcaster({
       if (failureHandledRef.current) return;
       failureHandledRef.current = true;
       stoppingRef.current = true;
+      broadcastActiveRef.current = false;
+      hasStartedRef.current = false;
+      clearReconnectTimer();
       await stopRecorder();
       disconnectSocket();
       releaseMedia();
@@ -167,17 +249,55 @@ export default function DeviceStreamBroadcaster({
       setState("error");
       stoppingRef.current = false;
     },
-    [disconnectSocket, releaseMedia, stopRecorder],
+    [clearReconnectTimer, disconnectSocket, releaseMedia, stopRecorder],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setState("idle");
+      return;
+    }
+
+    setError("");
+    setState("requesting");
+
+    prepareMediaStream()
+      .then((stream) => {
+        if (cancelled) {
+          if (mediaStreamRef.current === stream) {
+            mediaStreamRef.current = null;
+            if (previewRef.current) previewRef.current.srcObject = null;
+          }
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        setState("idle");
+      })
+      .catch((permissionError) => {
+        if (cancelled) return;
+        setError(describeMediaError(permissionError));
+        setState("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [prepareMediaStream]);
 
   useEffect(() => {
     return () => {
       stoppingRef.current = true;
+      broadcastActiveRef.current = false;
+      hasStartedRef.current = false;
+      clearReconnectTimer();
       const socket = socketRef.current;
       socketRef.current = null;
       if (socket) {
-        socket.emit("device-broadcast:stop");
+        if (socket.connected) socket.emit("device-broadcast:stop");
         socket.removeAllListeners();
+        socket.io.removeAllListeners();
         socket.disconnect();
       }
       const recorder = recorderRef.current;
@@ -192,11 +312,13 @@ export default function DeviceStreamBroadcaster({
       releaseMedia();
       onBroadcastingChangeRef.current?.(false);
     };
-  }, [releaseMedia]);
+  }, [clearReconnectTimer, releaseMedia]);
 
   const startBroadcast = async () => {
     if (!streamId) {
-      setError("This event does not have a livestream yet. Sync stream status or set up the livestream first.");
+      setError(
+        "This event does not have a livestream yet. Sync stream status or set up the livestream first.",
+      );
       setState("error");
       return;
     }
@@ -225,45 +347,57 @@ export default function DeviceStreamBroadcaster({
     setError("");
     failureHandledRef.current = false;
     stoppingRef.current = false;
+    broadcastActiveRef.current = true;
+    hasStartedRef.current = false;
+    clearReconnectTimer();
     chunkQueueRef.current = Promise.resolve();
-    setState("requesting");
 
-    let mediaStream: MediaStream | null = null;
+    const existingMedia = mediaStreamRef.current;
+    const hasLiveMedia = Boolean(
+      existingMedia?.getTracks().some((track) => track.readyState === "live"),
+    );
 
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 },
-          facingMode: "user",
-        },
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-        },
-      });
-      mediaStreamRef.current = mediaStream;
+    if (!hasLiveMedia) {
+      setState("requesting");
+      try {
+        await prepareMediaStream();
+      } catch (mediaError) {
+        await handleFatalError(describeMediaError(mediaError));
+        return;
+      }
+    }
 
-      if (previewRef.current) {
-        previewRef.current.srcObject = mediaStream;
-        await previewRef.current.play().catch(() => undefined);
+    setState("connecting");
+
+    const socket = io(getDeviceBroadcastSocketUrl(), {
+      transports: ["websocket", "polling"],
+      auth: { token },
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 8000,
+      randomizationFactor: 0.5,
+      timeout: 20000,
+    });
+    socketRef.current = socket;
+
+    let sessionStarting = false;
+
+    const haltRecorder = () => {
+      pauseRecorder();
+    };
+
+    const startFreshRecorder = (activeSocket: Socket) => {
+      const activeMedia = mediaStreamRef.current;
+      if (!activeMedia) {
+        throw new Error("The camera stream is no longer available.");
       }
 
-      setState("connecting");
+      haltRecorder();
+      recorderGenerationRef.current += 1;
+      const generation = recorderGenerationRef.current;
 
-      const socket = io(getDeviceBroadcastSocketUrl(), {
-        transports: ["websocket"],
-        auth: { token },
-        reconnection: false,
-        timeout: 15000,
-      });
-      socketRef.current = socket;
-
-      await waitForSocketConnect(socket);
-      await waitForBroadcastStart(socket, streamId);
-
-      const recorder = new MediaRecorder(mediaStream, {
+      const recorder = new MediaRecorder(activeMedia, {
         mimeType,
         videoBitsPerSecond: 2_500_000,
         audioBitsPerSecond: 128_000,
@@ -272,45 +406,133 @@ export default function DeviceStreamBroadcaster({
 
       recorder.ondataavailable = (event) => {
         if (!event.data?.size) return;
+        const blob = event.data;
         chunkQueueRef.current = chunkQueueRef.current
           .then(async () => {
-            const activeSocket = socketRef.current;
-            if (!activeSocket?.connected) return;
-            activeSocket.emit("device-broadcast:chunk", await event.data.arrayBuffer());
+            if (generation !== recorderGenerationRef.current) return;
+            const active = socketRef.current;
+            if (!active?.connected) return;
+            active.volatile.emit("device-broadcast:chunk", await blob.arrayBuffer());
           })
           .catch(() => undefined);
       };
 
       recorder.onerror = () => {
-        void handleFatalError("The browser stopped recording. Check your camera and start again.");
+        void handleFatalError(
+          "The browser stopped recording. Check your camera and start again.",
+        );
       };
 
-      socket.on("device-broadcast:error", (payload?: { message?: string }) => {
-        if (stoppingRef.current) return;
-        void handleFatalError(payload?.message || "The streaming relay reported an error.");
-      });
-
-      socket.on("disconnect", (reason) => {
-        if (stoppingRef.current) return;
-        void handleFatalError(
-          reason === "io server disconnect"
-            ? "The streaming relay closed your session. Sign in and start again."
-            : "The connection to the streaming relay was lost. Check your network and start again.",
-        );
-      });
-
       recorder.start(1000);
-      setState("live");
-      onBroadcastingChangeRef.current?.(true);
-      toast.success("You're live!");
-    } catch (startError) {
-      await handleFatalError(describeMediaError(startError));
+    };
+
+    const scheduleRetry = (activeSocket: Socket) => {
+      if (reconnectTimerRef.current !== null) return;
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        if (stoppingRef.current || !broadcastActiveRef.current) return;
+        if (socketRef.current !== activeSocket || !activeSocket.connected) return;
+        void establishSession(activeSocket, hasStartedRef.current);
+      }, 1500);
+    };
+
+    const establishSession = async (activeSocket: Socket, isReconnect: boolean) => {
+      if (
+        stoppingRef.current ||
+        !broadcastActiveRef.current ||
+        sessionStarting ||
+        socketRef.current !== activeSocket
+      ) {
+        return;
+      }
+
+      sessionStarting = true;
+      clearReconnectTimer();
+
+      try {
+        await waitForBroadcastStart(activeSocket, streamId, mimeType);
+        if (
+          stoppingRef.current ||
+          !broadcastActiveRef.current ||
+          socketRef.current !== activeSocket
+        ) {
+          return;
+        }
+
+        startFreshRecorder(activeSocket);
+        hasStartedRef.current = true;
+        setState("live");
+        onBroadcastingChangeRef.current?.(true);
+        toast.success(isReconnect ? "Reconnected — you're back live." : "You're live!");
+      } catch (startError: any) {
+        if (
+          stoppingRef.current ||
+          !broadcastActiveRef.current ||
+          socketRef.current !== activeSocket
+        ) {
+          return;
+        }
+
+        if (!startError?.retryable) {
+          await handleFatalError(
+            startError?.message || "The streaming relay could not start.",
+          );
+          return;
+        }
+
+        setState("reconnecting");
+        if (activeSocket.connected) {
+          scheduleRetry(activeSocket);
+        }
+      } finally {
+        sessionStarting = false;
+      }
+    };
+
+    socket.on("device-broadcast:error", (payload?: { message?: string }) => {
+      if (stoppingRef.current || !broadcastActiveRef.current) return;
+      clearReconnectTimer();
+      void handleFatalError(payload?.message || "The streaming relay reported an error.");
+    });
+
+    socket.on("disconnect", (reason) => {
+      if (stoppingRef.current || !broadcastActiveRef.current) return;
+      clearReconnectTimer();
+
+      if (reason === "io server disconnect") {
+        void handleFatalError(
+          "The streaming relay closed your session. Sign in and start again.",
+        );
+        return;
+      }
+
+      pauseRecorder();
+      setState("reconnecting");
+    });
+
+    socket.on("connect", () => {
+      if (stoppingRef.current || !broadcastActiveRef.current) return;
+      if (hasStartedRef.current) {
+        setState("reconnecting");
+      }
+      void establishSession(socket, hasStartedRef.current);
+    });
+
+    try {
+      await waitForSocketConnect(socket);
+      await establishSession(socket, false);
+    } catch (connectError) {
+      await handleFatalError(describeMediaError(connectError));
     }
   };
 
   const stopBroadcast = async () => {
     setState("stopping");
     stoppingRef.current = true;
+    broadcastActiveRef.current = false;
+    hasStartedRef.current = false;
+    clearReconnectTimer();
+
     await stopRecorder();
     const socket = socketRef.current;
     if (socket?.connected) {
@@ -328,8 +550,11 @@ export default function DeviceStreamBroadcaster({
 
   const busy = state === "requesting" || state === "connecting" || state === "stopping";
   const live = state === "live";
+  const reconnecting = state === "reconnecting";
   const stopping = state === "stopping";
-  const showStopButton = live || stopping;
+  const showStopButton = live || stopping || reconnecting;
+  const showPreview =
+    live || reconnecting || state === "connecting" || state === "idle";
 
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-background-elevated p-4">
@@ -352,13 +577,15 @@ export default function DeviceStreamBroadcaster({
           muted
           autoPlay
           playsInline
-          className={`h-full w-full object-cover ${live || state === "connecting" ? "opacity-100" : "opacity-0"}`}
+          className={`h-full w-full object-cover ${showPreview ? "opacity-100" : "opacity-0"}`}
         />
-        {!live && state !== "connecting" && (
+        {!showPreview && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/60">
             <Camera className="h-9 w-9" />
             <p className="text-sm font-semibold">
-              {state === "requesting" ? "Waiting for camera permission…" : "Camera preview appears here"}
+              {state === "requesting"
+                ? "Waiting for camera permission…"
+                : "Camera preview appears here"}
             </p>
           </div>
         )}
@@ -368,7 +595,23 @@ export default function DeviceStreamBroadcaster({
             Live
           </span>
         )}
+        {reconnecting && (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white shadow-lg">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Reconnecting…
+          </span>
+        )}
       </div>
+
+      {reconnecting && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-amber-700 dark:text-amber-300"
+        >
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+          Connection interrupted. Reconnecting automatically — keep this page open.
+        </p>
+      )}
 
       {error && (
         <p
@@ -381,8 +624,8 @@ export default function DeviceStreamBroadcaster({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-text-muted">
-          Allow camera and microphone access when prompted. Keep this tab open on a stable connection while
-          broadcasting.
+          Camera and microphone access is requested automatically when you open this panel. Keep this tab open while
+          broadcasting — Murika will reconnect automatically if your network drops.
         </p>
         {showStopButton ? (
           <button

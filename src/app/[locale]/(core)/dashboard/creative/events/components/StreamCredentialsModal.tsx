@@ -76,7 +76,7 @@ function CredentialRow({
 
 export default function StreamCredentialsModal({
   event,
-  initialSource = "app",
+  initialSource = "device",
   onClose,
 }: StreamCredentialsModalProps) {
   const locale = useLocale();
