@@ -4,7 +4,6 @@ export type StreamSource = "device" | "app";
 export type ReplayAvailability = "public" | "ticket_holders_only" | "paid_replay_access" | "private";
 export type ReplayExpiry = "none" | "7_days" | "14_days" | "30_days" | "custom";
 export type EventVisibility = "public" | "unlisted" | "private";
-export type PublishingStatus = "draft" | "published";
 
 export type CreateEventFormState = {
   title: string;
@@ -16,6 +15,8 @@ export type CreateEventFormState = {
   galleryImages: string[];
   date: string;
   startTime: string;
+  endDate: string;
+  endTime: string;
   format: EventFormat | "";
   location: {
     venueName: string;
@@ -58,7 +59,6 @@ export type CreateEventFormState = {
   };
   publishing: {
     visibility: EventVisibility;
-    status: PublishingStatus;
   };
 };
 
@@ -74,6 +74,8 @@ export const defaultCreateEventState: CreateEventFormState = {
   galleryImages: [],
   date: "",
   startTime: "",
+  endDate: "",
+  endTime: "",
   format: "virtual",
   location: {
     venueName: "",
@@ -116,7 +118,6 @@ export const defaultCreateEventState: CreateEventFormState = {
   },
   publishing: {
     visibility: "public",
-    status: "draft",
   },
 };
 
@@ -133,6 +134,8 @@ export function createEventPayload(form: CreateEventFormState) {
     galleryImages: form.galleryImages,
     date: form.date,
     startTime: form.startTime,
+    endDate: form.endDate || form.date,
+    endTime: form.endTime,
     format: form.format,
     location: hasLocation
       ? {
@@ -181,7 +184,6 @@ export function createEventPayload(form: CreateEventFormState) {
     },
     publishing: {
       visibility: form.publishing.visibility,
-      status: form.publishing.status,
     },
   };
 }

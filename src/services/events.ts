@@ -5,11 +5,6 @@ import { API_BASE_URL } from '@/config/api'
 
 export { API_BASE_URL }
 
-const buildMuxWhipUrl = (streamKey?: string) => {
-  if (!streamKey) return ''
-  return `https://global-live.mux.com/webrtc/v1/whip/${streamKey}`
-}
-
 // Types
 export interface EventType {
   id: string
@@ -441,7 +436,7 @@ export const createEvent = async (data: CreateEventPayload): Promise<Event> => {
     if (!token) throw new Error('Authentication required to create an event')
     const payload: CreateEventPayload = {
       ...data,
-      status: data.status ?? 'DRAFT',
+      status: data.status ?? 'PUBLISHED',
     }
     const response = await axios.post(
       `${API_BASE_URL}/v1/events`,
@@ -641,7 +636,7 @@ export const getLivestreams = async (params?: {
     console.error('Failed to fetch livestreams:', error)
     // Return structured error
     if (error?.response?.status === 401) {
-      throw new Error('Authentication required to fetch livestreams')
+      throw new Error('Could not load livestreams')
     } else if (error?.response?.status === 403) {
       throw new Error('Access denied to livestreams')
     } else if (error?.response?.status === 404) {
@@ -893,10 +888,7 @@ export const getStreamGoLiveConfig = async (id: string): Promise<any> => {
       ingest.ingestKey ||
       ingest.key ||
       ''
-    const webrtcUrl =
-      webrtc?.url && typeof webrtc.url === 'string' && !webrtc.url.startsWith('wss://')
-        ? webrtc.url
-        : buildMuxWhipUrl(streamKey)
+    const webrtcUrl = typeof webrtc?.url === 'string' ? webrtc.url : ''
 
     return {
       ...payload,

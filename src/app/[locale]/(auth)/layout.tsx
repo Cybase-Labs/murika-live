@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import "../../globals.css";
 import { NextIntlClientProvider } from 'next-intl'
 import { notFound } from 'next/navigation'
 import { locales } from '@/i18n/config'
@@ -9,8 +8,8 @@ import { Providers } from "@/app/providers";
 import AuthExpiryWatcher from '@/components/auth/AuthExpiryWatcher'
 
 export const metadata: Metadata = {
-  title: "Murika",
-  description: "Murika by Cybase Labs",
+  title: "Account",
+  robots: { index: false, follow: false },
 };
 
 export function generateStaticParams() {

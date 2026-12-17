@@ -20,6 +20,7 @@ import {
     type LiveStream,
 } from "@/services/live-events";
 import MuxHlsVideo from "./MuxHlsVideo";
+import { isLivestreamEnded, isLivestreamLive } from "@/lib/livestreamStatus";
 import type { HoverPosition } from "./LiveEventTypes";
 
 type Props = {
@@ -77,11 +78,8 @@ function getPreviewUrl(stream: LiveStream) {
 }
 
 function getStatusLabel(stream: LiveStream) {
-    const appStatus = String(stream.appStatus || "").toLowerCase();
-    const status = String(stream.status || "").toLowerCase();
-
-    if (appStatus === "live" || status === "active") return "LIVE";
-    if (appStatus === "ended") return "REPLAY";
+    if (isLivestreamLive(stream)) return "LIVE";
+    if (isLivestreamEnded(stream)) return "REPLAY";
     return "UPCOMING";
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CalendarClock,
@@ -39,7 +39,6 @@ type SectionId = "overview" | "schedule" | "location" | "access" | "media";
 type EventFormState = {
   title: string;
   description: string;
-  status: string;
   typeId: string;
   startAt: string;
   endAt: string;
@@ -77,7 +76,7 @@ const STEPS: Array<{ label: string; icon: typeof Info; sections: SectionId[] }> 
 const inputClass =
   "w-full rounded-xl border border-border bg-background-card px-4 py-2.5 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20";
 const areaClass =
-  "w-full rounded-xl border border-border bg-background-card px-4 py-3 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 resize-y";
+  "w-full rounded-xl border border-border bg-background-card px-4 py-3 text-sm text-text outline-none transition placeholder:text-text-muted hover:border-text-muted/50 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 resize-none overflow-hidden";
 const labelClass =
   "mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-text-secondary";
 const secondaryBtnClass =
@@ -115,10 +114,13 @@ function emptyForm(event: DashboardEvent): EventFormState {
   return {
     title: event.title || "",
     description: event.description || "",
-    status: event.status === "draft" ? "DRAFT" : "PUBLISHED",
     typeId: "",
-    startAt: event.date ? `${event.date}T${event.time || "00:00"}` : "",
-    endAt: "",
+    startAt: event.startAt
+      ? toDateTimeLocal(event.startAt)
+      : event.date
+        ? `${event.date}T${event.time || "00:00"}`
+        : "",
+    endAt: toDateTimeLocal(event.endAt),
     format: event.type === "in_person" ? "IN_PERSON" : event.type === "hybrid" ? "HYBRID" : "VIRTUAL",
     location: "",
     onlineLink: "",
@@ -140,7 +142,6 @@ function toForm(event: any): EventFormState {
   return {
     title: event?.title || "",
     description: event?.description || "",
-    status: event?.status === "DRAFT" ? "DRAFT" : "PUBLISHED",
     typeId: resolveTypeId(event),
     startAt: toDateTimeLocal(event?.startAt),
     endAt: toDateTimeLocal(event?.endAt),
@@ -174,6 +175,16 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<EventFormState | null>(() => (event ? emptyForm(event) : null));
   const [initial, setInitial] = useState<string>("");
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (step !== 0) return;
+    const textarea = descriptionRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 480)}px`;
+    textarea.style.overflowY = textarea.scrollHeight > 480 ? "auto" : "hidden";
+  }, [form?.description, step]);
 
   const { data: eventDetail, isLoading, isError, refetch } = useQuery({
     queryKey: ["creative-event-edit", event?.id],
@@ -242,7 +253,12 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
     }
     const startAt = toIso(form.startAt);
     const endAt = toIso(form.endAt);
-    if (startAt && endAt && new Date(endAt) < new Date(startAt)) {
+    if (!startAt || !endAt) {
+      setStep(1);
+      toast.error("Start and end times are required.");
+      return;
+    }
+    if (new Date(endAt) <= new Date(startAt)) {
       setStep(1);
       toast.error("End time must be after the start time.");
       return;
@@ -251,7 +267,6 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
     const payload: Partial<CreateEventPayload> = {
       title: form.title.trim(),
       description: form.description.trim(),
-      status: form.status as CreateEventPayload["status"],
       typeIds: form.typeId ? [form.typeId] : [],
       startAt,
       endAt,
@@ -315,7 +330,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
         {/* Wizard steps */}
         <nav
           aria-label="Event editor steps"
-          className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border-subtle px-3 py-2.5 sm:px-5"
+          className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border-subtle px-4 py-2.5 sm:px-6"
         >
           {STEPS.map((item, index) => {
             const Icon = item.icon;
@@ -369,7 +384,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
               </button>
             </div>
           ) : form ? (
-            <div className="mx-auto max-w-3xl space-y-4">
+            <div className="space-y-4">
               {step === 0 && (
               <SectionCard meta={SECTIONS[0]}>
                 <Field label="Event title">
@@ -383,42 +398,37 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                 </Field>
                 <Field label="Description">
                   <textarea
+                    ref={descriptionRef}
                     value={form.description}
-                    onChange={(e) => set("description", e.target.value)}
+                    onChange={(e) => {
+                      set("description", e.target.value);
+                      e.currentTarget.style.height = "auto";
+                      e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 480)}px`;
+                      e.currentTarget.style.overflowY =
+                        e.currentTarget.scrollHeight > 480 ? "auto" : "hidden";
+                    }}
                     rows={5}
                     className={areaClass}
                     placeholder="Describe what attendees can expect"
                   />
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Status">
+                <Field label="Event type">
+                  <div className="relative">
+                    <Tag className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
                     <select
-                      value={form.status}
-                      onChange={(e) => set("status", e.target.value)}
-                      className={inputClass}
+                      value={form.typeId}
+                      onChange={(e) => set("typeId", e.target.value)}
+                      className={`${inputClass} pl-10`}
                     >
-                      <option value="DRAFT">Draft</option>
-                      <option value="PUBLISHED">Published</option>
+                      <option value="">{typesLoading ? "Loading types..." : "Select type"}</option>
+                      {eventTypes.map((type) => (
+                        <option key={type.id} value={type.id}>
+                          {type.name}
+                        </option>
+                      ))}
                     </select>
-                  </Field>
-                  <Field label="Event type">
-                    <div className="relative">
-                      <Tag className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-                      <select
-                        value={form.typeId}
-                        onChange={(e) => set("typeId", e.target.value)}
-                        className={`${inputClass} pl-10`}
-                      >
-                        <option value="">{typesLoading ? "Loading types..." : "Select type"}</option>
-                        {eventTypes.map((type) => (
-                          <option key={type.id} value={type.id}>
-                            {type.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </Field>
-                </div>
+                  </div>
+                </Field>
                 <Field label="Categories" hint="Comma separated — e.g. Music, Dance">
                   <input
                     type="text"
@@ -453,8 +463,8 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                   </Field>
                 </div>
                 <p className="rounded-2xl border border-border-subtle bg-background-elevated px-4 py-3 text-xs leading-5 text-text-muted">
-                  Times are shown in your local timezone and saved in UTC. Reminders are sent to
-                  attendees before the start time.
+                  Times are shown in your local timezone and saved in UTC. You can edit times even
+                  after an event closes; its status stays unchanged until you publish it again.
                 </p>
               </SectionCard>
 
@@ -575,16 +585,18 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
                           <option value="signed">Signed (paid access)</option>
                         </select>
                       </Field>
-                      <Field label="Livestream price (RWF)" hint="Used for paid watch access">
-                        <input
-                          type="number"
-                          min={0}
-                          value={form.streamPrice}
-                          onChange={(e) => set("streamPrice", e.target.value)}
-                          className={inputClass}
-                          placeholder="0"
-                        />
-                      </Field>
+                      <div className="w-full md:w-[45%]">
+                        <Field label="Livestream price (RWF)" hint="Used for paid watch access">
+                          <input
+                            type="number"
+                            min={0}
+                            value={form.streamPrice}
+                            onChange={(e) => set("streamPrice", e.target.value)}
+                            className={inputClass}
+                            placeholder="0"
+                          />
+                        </Field>
+                      </div>
                     </>
                   )}
                   <ToggleRow

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { BarChart3, CalendarDays, KeyRound, PlusCircle, Users, WalletCards } from "lucide-react";
+import { BarChart3, CalendarDays, KeyRound, PlusCircle, WalletCards } from "lucide-react";
 import { DataCard } from "@/components/dashboard";
 import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
@@ -16,14 +16,15 @@ export default function CreativeQuickActions({ credentialsEvent, onCredentials }
   const actions = [
     { label: "Create Livestream", href: "/dashboard/creative/events/create", icon: PlusCircle },
     { label: "Manage Streams", href: "/dashboard/creative/events", icon: CalendarDays },
-    { label: "Stream Audience", href: "/dashboard/creative/attendees", icon: Users },
+    // Removed: attendee management is hidden for now.
+    // { label: "Stream Audience", href: "/dashboard/creative/attendees", icon: Users },
     { label: "Analytics", href: "/dashboard/creative/analytics", icon: BarChart3 },
     { label: "My Earnings", href: "/dashboard/creative/payouts", icon: WalletCards },
   ];
 
   return (
     <DataCard title="Quick Actions" description="Fast links for livestream operations.">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {actions.map((action) => {
           const Icon = action.icon;
           return (

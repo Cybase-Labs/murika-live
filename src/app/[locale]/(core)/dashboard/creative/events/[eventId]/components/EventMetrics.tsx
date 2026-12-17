@@ -4,7 +4,7 @@ import { formatCurrency, type ManagedEvent } from "@/lib/dashboard/mock-managed-
 
 export default function EventMetrics({ event }: { event: ManagedEvent }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <MetricCard label="Stream viewers" value={event.attendees.stream.toLocaleString()} icon={Users} />
       <MetricCard label="Stream access sold" value={event.ticketing.streamAccessSold.toLocaleString()} icon={Radio} />
       <MetricCard label="Pending payments" value={event.ticketing.pendingPayments.toLocaleString()} icon={Clock3} />

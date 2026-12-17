@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import { getStreamUrl } from '@/utils/fileStreaming'
+import { isLivestreamEnded, isLivestreamLive } from '@/lib/livestreamStatus'
 
 type Props = {
   event: any // Using any to support the enriched API object
@@ -58,7 +59,13 @@ export default function EventDetailsSection({ event }: Props) {
   const organiserImageUrl = getOrganiserImageUrl(event)
   const organiserName = getOrganiserName(event)
   const livestream = event?.livestream || null
-  const liveStatus = livestream?.appStatus || livestream?.status || null
+  const liveStatus = livestream
+    ? isLivestreamLive(livestream)
+      ? 'live'
+      : isLivestreamEnded(livestream)
+        ? 'ended'
+        : livestream.appStatus || 'scheduled'
+    : null
   const playbackPolicy = livestream?.playbackPolicy || null
   const streamIdentifier = livestream?.muxLiveStreamId || event?.muxLiveStreamId || event?.streamRouteId || null
   

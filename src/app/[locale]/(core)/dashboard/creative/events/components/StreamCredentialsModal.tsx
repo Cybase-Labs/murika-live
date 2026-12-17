@@ -7,7 +7,7 @@ import { useLocale } from "next-intl";
 import { AlertTriangle, Copy, ExternalLink, Loader2, Monitor, RefreshCw, Smartphone, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { getLivestreamEventInfo, regenerateStreamKey, syncStreamStatus } from "@/services/events";
-import DeviceStreamNotice from "./DeviceStreamNotice";
+import DeviceStreamBroadcaster from "./DeviceStreamBroadcaster";
 
 type StreamSource = "device" | "app";
 
@@ -86,6 +86,7 @@ export default function StreamCredentialsModal({
   const [regenerating, setRegenerating] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
+  const [deviceLive, setDeviceLive] = useState(false);
 
   const loadCredentials = useCallback(async () => {
     if (!event) return;
@@ -110,12 +111,8 @@ export default function StreamCredentialsModal({
   useEffect(() => {
     setCredentials(null);
     setError("");
-    if (source === "app") {
-      void loadCredentials();
-    } else {
-      setLoading(false);
-    }
-  }, [loadCredentials, source]);
+    void loadCredentials();
+  }, [loadCredentials]);
 
   if (!event || typeof document === "undefined") return null;
 
@@ -182,7 +179,7 @@ export default function StreamCredentialsModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/75 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/75 backdrop-blur-md">
       <button
         type="button"
         aria-label="Close stream credentials"
@@ -231,7 +228,7 @@ export default function StreamCredentialsModal({
             <Monitor className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <span>
               <span className="block text-sm font-semibold text-text">Use this device</span>
-              <span className="mt-1 block text-xs leading-5 text-text-muted">Unavailable with the current live-stream service.</span>
+              <span className="mt-1 block text-xs leading-5 text-text-muted">Broadcast with your camera and microphone right from this browser.</span>
             </span>
           </button>
           <button
@@ -257,7 +254,25 @@ export default function StreamCredentialsModal({
           aria-labelledby={source === "device" ? "device-stream-tab" : "app-stream-tab"}
         >
           {source === "device" ? (
-            <DeviceStreamNotice />
+            loading && !credentials ? (
+              <p className="flex items-center gap-2 rounded-2xl border border-border bg-background-elevated p-4 text-sm text-text-muted">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Preparing your stream…
+              </p>
+            ) : error ? (
+              <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-600 dark:text-red-300">
+                {error}
+              </p>
+            ) : credentials?.streamId ? (
+              <DeviceStreamBroadcaster
+                streamId={credentials.streamId}
+                onBroadcastingChange={setDeviceLive}
+              />
+            ) : (
+              <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-600 dark:text-red-300">
+                This event does not have a stream key yet. Sync stream status or set up the livestream before broadcasting.
+              </p>
+            )
           ) : (
             <>
         {credentials && (
@@ -349,7 +364,7 @@ export default function StreamCredentialsModal({
           >
             Close
           </button>
-          {source === "app" && credentials?.streamId && (
+          {credentials?.streamId && !deviceLive && (
             <button
               type="button"
               onClick={handleRegenerate}
@@ -360,7 +375,7 @@ export default function StreamCredentialsModal({
               Regenerate stream key
             </button>
           )}
-          {source === "app" && isLiveStatus && (
+          {(source === "app" ? isLiveStatus : deviceLive) && (
             <Link
               href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
               onClick={onClose}

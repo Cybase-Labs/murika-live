@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Save, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { ActionButton, PageHeader, StatusBadge } from "@/components/dashboard";
 import { createEvent, type CreateEventPayload } from "@/services/events";
 import { getCurrentUserProfile } from "@/services/profile";
@@ -25,7 +25,6 @@ import {
 
 const EVENT_CREATE_DRAFT_KEY = "murika:event-create-draft";
 const APPLY_JOB_REDIRECT_KEY = "applyJobRedirect";
-const DEFAULT_EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
 
 function readStoredEventDraft(): CreateEventFormState | null {
   if (typeof window === "undefined") return null;
@@ -45,6 +44,11 @@ function readStoredEventDraft(): CreateEventFormState | null {
         livestream: {
           ...defaultCreateEventState.livestream,
           ...parsed.livestream,
+        },
+        publishing: {
+          visibility:
+            parsed.publishing?.visibility ??
+            defaultCreateEventState.publishing.visibility,
         },
       };
     }
@@ -66,6 +70,8 @@ function validateEvent(form: CreateEventFormState): CreateEventErrors {
   if (!form.title.trim()) errors.title = "Event title is required.";
   if (!form.date) errors.date = "Event date is required.";
   if (!form.startTime) errors.startTime = "Start time is required.";
+  if (!form.endDate) errors.endDate = "End date is required.";
+  if (!form.endTime) errors.endTime = "End time is required.";
   if (!form.format) errors.format = "Choose an event format.";
   if (
     form.livestream.accessType === "paid_stream_access" &&
@@ -73,9 +79,20 @@ function validateEvent(form: CreateEventFormState): CreateEventErrors {
   ) {
     errors.livestreamAmount = "Stream amount is required.";
   }
-  if (form.date && form.startTime) {
-    const start = new Date(`${form.date}T${form.startTime}`);
-    if (Number.isNaN(start.getTime())) errors.startTime = "Enter a valid start time.";
+
+  const start =
+    form.date && form.startTime ? new Date(`${form.date}T${form.startTime}`) : null;
+  const end =
+    form.endDate && form.endTime ? new Date(`${form.endDate}T${form.endTime}`) : null;
+
+  if (start && Number.isNaN(start.getTime())) {
+    errors.startTime = "Enter a valid start time.";
+  }
+  if (end && Number.isNaN(end.getTime())) {
+    errors.endTime = "Enter a valid end time.";
+  }
+  if (start && end && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end <= start) {
+    errors.endTime = "End time must be after the start time.";
   }
   return errors;
 }
@@ -135,9 +152,6 @@ export default function CreateEventPageClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale, router]);
 
-  const statusTone = form.publishing.status === "published" ? "green" : "yellow";
-  const statusLabel = form.publishing.status === "published" ? "Published" : "Draft";
-
   const update = (patch: Partial<CreateEventFormState>) => {
     setForm((current) => ({ ...current, ...patch }));
   };
@@ -172,16 +186,8 @@ export default function CreateEventPageClient() {
 
   const payload = useMemo(() => createEventPayload(form), [form]);
 
-  const submitEvent = async (status: "draft" | "published") => {
-    const nextForm = {
-      ...form,
-      publishing: {
-        ...form.publishing,
-        status,
-      },
-    };
-    const nextErrors = validateEvent(nextForm);
-    setForm(nextForm);
+  const submitEvent = async () => {
+    const nextErrors = validateEvent(form);
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -191,26 +197,28 @@ export default function CreateEventPageClient() {
 
     setSubmitting(true);
     try {
-      const nextPayload = createEventPayload(nextForm);
+      const nextPayload = createEventPayload(form);
       const startAt = new Date(`${nextPayload.date}T${nextPayload.startTime}`);
-      const endAt = new Date(startAt.getTime() + DEFAULT_EVENT_DURATION_MS);
+      const endAt = new Date(
+        `${nextPayload.endDate || nextPayload.date}T${nextPayload.endTime}`,
+      );
       const ticketOptions = [
-        ...(nextForm.ticketing.isPaid && nextForm.ticketing.physicalTicket.enabled
+        ...(form.ticketing.isPaid && form.ticketing.physicalTicket.enabled
           ? [{
-              name: nextForm.ticketing.physicalTicket.name,
-              price: nextForm.ticketing.physicalTicket.amount || "0",
-              currency: nextForm.ticketing.currency,
-              seatsLimit: Number(nextForm.ticketing.physicalTicket.quantity) || 0,
+              name: form.ticketing.physicalTicket.name,
+              price: form.ticketing.physicalTicket.amount || "0",
+              currency: form.ticketing.currency,
+              seatsLimit: Number(form.ticketing.physicalTicket.quantity) || 0,
             }]
           : []),
-        ...(nextForm.ticketing.isPaid &&
-        nextForm.ticketing.streamAccess.enabled &&
-        nextForm.livestream.accessType === "paid_stream_access"
+        ...(form.ticketing.isPaid &&
+        form.ticketing.streamAccess.enabled &&
+        form.livestream.accessType === "paid_stream_access"
           ? [{
               name: "Livestream Access",
-              price: nextForm.ticketing.streamAccess.amount || nextForm.livestream.streamAmount || "0",
-              currency: nextForm.ticketing.currency,
-              seatsLimit: Number(nextForm.ticketing.streamAccess.limit) || 0,
+              price: form.ticketing.streamAccess.amount || form.livestream.streamAmount || "0",
+              currency: form.ticketing.currency,
+              seatsLimit: Number(form.ticketing.streamAccess.limit) || 0,
             }]
           : []),
       ];
@@ -238,7 +246,7 @@ export default function CreateEventPageClient() {
               ]
                 .filter(Boolean)
                 .join(", "),
-        isLivestream: nextForm.livestream.enabled,
+        isLivestream: form.livestream.enabled,
         livestreamPlaybackPolicy: ticketOptions.some((option) => option.name === "Livestream Access")
           ? "signed"
           : "public",
@@ -247,8 +255,8 @@ export default function CreateEventPageClient() {
           ? `${API_BASE_URL}/v1/files/stream/id/${extractCoverFileId(nextPayload.coverImage)}`
           : undefined,
         capacity:
-          Number(nextForm.location.capacity) ||
-          Number(nextForm.ticketing.streamAccess.limit) ||
+          Number(form.location.capacity) ||
+          Number(form.ticketing.streamAccess.limit) ||
           0,
         ticketMode: ticketOptions.length > 0 ? "PAID" : "FREE",
         ticketOptions,
@@ -256,32 +264,32 @@ export default function CreateEventPageClient() {
           ? Number(ticketOptions.find((option) => option.name === "Livestream Access")?.price) || 0
           : undefined,
         visibility:
-          nextForm.publishing.visibility === "public"
+          form.publishing.visibility === "public"
             ? "PUBLIC"
-            : nextForm.publishing.visibility === "unlisted"
+            : form.publishing.visibility === "unlisted"
               ? "PRIVATE_LINK"
               : "MEMBERS_ONLY",
         disciplines: nextPayload.category ? [nextPayload.category] : [],
-        status: status === "published" ? "PUBLISHED" : "DRAFT",
+        status: "PUBLISHED",
       };
 
       const createdEvent = await createEvent(apiPayload);
       if (!createdEvent.id) throw new Error("The event was created without an event ID.");
       sessionStorage.removeItem(EVENT_CREATE_DRAFT_KEY);
       await queryClient.invalidateQueries({ queryKey: ["creative-events"] });
-      toast.success(status === "draft" ? "Draft saved successfully." : "Event published successfully.");
+      toast.success("Event published successfully.");
       if (apiPayload.isLivestream) {
         setCredentialsEvent({
           id: createdEvent.id,
           title: createdEvent.title,
-          source: nextForm.livestream.source,
+          source: form.livestream.source,
         });
       } else {
         router.push(`/${locale}/dashboard/creative/events`);
       }
     } catch (error) {
       if (isMissingProfileError(error)) {
-        stashDraftAndRedirect(nextForm);
+        stashDraftAndRedirect(form);
         return;
       }
       toast.error(getApiErrorMessage(error, "Could not create the event. Please try again."));
@@ -299,32 +307,16 @@ export default function CreateEventPageClient() {
       <PageHeader
         eyebrow="Creative"
         title="Create Livestream"
-        description="Set up your livestream details, access, cover image, and publishing options."
+        description="Set up your livestream details, access, cover image, and visibility."
         action={
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <ActionButton
-              type="button"
-              variant="secondary"
-              disabled={submitting}
-              onClick={() => submitEvent("draft")}
-            >
-              <Save className="h-4 w-4" />
-              Save Draft
-            </ActionButton>
-            <ActionButton
-              type="button"
-              disabled={submitting}
-              onClick={() => submitEvent("published")}
-            >
-              <Send className="h-4 w-4" />
-              Publish Event
-            </ActionButton>
-          </div>
+          <ActionButton type="button" disabled={submitting} onClick={() => submitEvent()}>
+            <Send className="h-4 w-4" />
+            Publish Event
+          </ActionButton>
         }
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <StatusBadge label={statusLabel} tone={statusTone} />
         <StatusBadge label={form.format ? form.format.replace("_", "-") : "No format"} tone="gray" />
       </div>
 
@@ -332,7 +324,7 @@ export default function CreateEventPageClient() {
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          submitEvent(form.publishing.status);
+          void submitEvent();
         }}
       >
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
@@ -352,27 +344,12 @@ export default function CreateEventPageClient() {
         <div className="dashboard-card sticky bottom-4 z-10 p-3 backdrop-blur-xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-text-muted">
-              {payload.title || "Untitled event"} · {statusLabel}
+              {payload.title || "Untitled event"}
             </p>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <ActionButton
-                type="button"
-                variant="secondary"
-                disabled={submitting}
-                onClick={() => submitEvent("draft")}
-              >
-                <Save className="h-4 w-4" />
-                Save Draft
-              </ActionButton>
-              <ActionButton
-                type="button"
-                disabled={submitting}
-                onClick={() => submitEvent("published")}
-              >
-                <Send className="h-4 w-4" />
-                Publish Event
-              </ActionButton>
-            </div>
+            <ActionButton type="button" disabled={submitting} onClick={() => submitEvent()}>
+              <Send className="h-4 w-4" />
+              Publish Event
+            </ActionButton>
           </div>
         </div>
       </form>

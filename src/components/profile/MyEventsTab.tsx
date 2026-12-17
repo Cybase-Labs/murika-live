@@ -8,12 +8,13 @@ import Link from 'next/link'
 import {
   Calendar, MapPin, Users, Plus, Loader2,
   Edit2, Trash2, X, AlertTriangle,
-  CheckCircle, Clock, Eye, Globe, Lock, Radio, Copy, ExternalLink, MonitorUp, Mic, Camera, Smartphone, CircleOff, Volume2, Sparkles, ShieldCheck, Zap
+  CheckCircle, Clock, Eye, EyeOff, Globe, Lock, Radio, Copy, ExternalLink, MonitorUp, Mic, Camera, Smartphone, CircleOff, Volume2, Sparkles, ShieldCheck, Zap
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { getStreamUrl } from '@/utils/fileStreaming'
-import { getLivestreamEventInfo } from '@/services/events'
+import { getLivestreamEventInfo, updateEvent } from '@/services/events'
 import { isViewerEventOwner } from '@/lib/eventOwnership'
+import { isLivestreamLive } from '@/lib/livestreamStatus'
 import Modal from '@/components/ui/Modal'
 
 const EVENTS_PAGE_SIZE = 8
@@ -253,6 +254,21 @@ const statusConfig: Record<string, { label: string; classes: string; icon: React
     classes: 'bg-green-100 text-green-700',
     icon: <CheckCircle className="w-3 h-3" />,
   },
+  CLOSED: {
+    label: 'Closed',
+    classes: 'bg-blue-100 text-blue-700',
+    icon: <Clock className="w-3 h-3" />,
+  },
+  SUBMITTED: {
+    label: 'Submitted',
+    classes: 'bg-yellow-100 text-yellow-700',
+    icon: <Clock className="w-3 h-3" />,
+  },
+  REJECTED: {
+    label: 'Rejected',
+    classes: 'bg-red-100 text-red-700',
+    icon: <X className="w-3 h-3" />,
+  },
   CANCELLED: {
     label: 'Cancelled',
     classes: 'bg-red-100 text-red-700',
@@ -279,6 +295,7 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
   const [goLiveTarget, setGoLiveTarget] = useState<any | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
@@ -319,6 +336,43 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
       setDeleteError(err?.message || 'Failed to delete event. Please try again.')
     } finally {
       setIsDeleting(false)
+    }
+  }
+
+  const handleToggleEventStatus = async (event: any) => {
+    const current = String(event?.status || '').toUpperCase()
+    const nextStatus =
+      current === 'PUBLISHED' ? 'DRAFT' : current === 'DRAFT' || current === 'CLOSED' ? 'PUBLISHED' : null
+    if (!nextStatus || statusUpdatingId) return
+
+    if (nextStatus === 'PUBLISHED') {
+      const deadline = event.endAt || event.startAt
+      if (deadline && new Date(deadline).getTime() <= Date.now()) {
+        setDeleteError('Update the event end time to the future before publishing it again.')
+        return
+      }
+    }
+
+    setDeleteError(null)
+    setStatusUpdatingId(event.id)
+    try {
+      await updateEvent(event.id, { status: nextStatus })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['myEvents'] }),
+        queryClient.invalidateQueries({ queryKey: ['myEventStats'] }),
+        queryClient.invalidateQueries({ queryKey: ['creative-events'] }),
+        queryClient.invalidateQueries({ queryKey: ['creative-event-list'] }),
+      ])
+      setSuccessMsg(
+        nextStatus === 'PUBLISHED'
+          ? `"${event.title}" has been published.`
+          : `"${event.title}" has been unpublished.`
+      )
+      setTimeout(() => setSuccessMsg(null), 3000)
+    } catch (err: unknown) {
+      setDeleteError(extractErrorMessage(err))
+    } finally {
+      setStatusUpdatingId(null)
     }
   }
 
@@ -402,7 +456,8 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
                     ? getStreamUrl(event.coverImageFileId)
                     : event.coverImageUrl || null
 
-                  const status = statusConfig[event.status] ?? statusConfig.DRAFT
+                  const rawEventStatus = String(event.status || '').toUpperCase()
+                  const status = statusConfig[rawEventStatus] ?? statusConfig.DRAFT
 
                   return (
                     <div key={event.id} className="group relative rounded-2xl overflow-hidden bg-white border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200">
@@ -440,7 +495,7 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
                         </div>
 
                         {/* button if the event is live */}
-                        {event?.livestream?.status === 'active' && (
+                        {isLivestreamLive(event?.livestream) && (
                           <button className="bg-red-500 absolute top-3 right-16 text-white px-2 py-1 rounded-xl text-xs font-bold">
                             LIVE
                           </button>
@@ -450,7 +505,7 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
                         <div className="absolute top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-200 translate-x-2 group-hover:translate-x-0">
                           {isViewerEventOwner(event) && (
                             <>
-                              {/* Edit — only if DRAFT (API restriction) */}
+                              {/* Edit */}
                               <Link href={`/${locale}/events/${event.id}/edit`}>
                                 <button
                                   title="Edit event"
@@ -459,6 +514,26 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
                               </Link>
+
+                              {['DRAFT', 'PUBLISHED', 'CLOSED'].includes(rawEventStatus) && (
+                                <button
+                                  title={rawEventStatus === 'PUBLISHED' ? 'Unpublish event' : 'Publish event'}
+                                  disabled={statusUpdatingId === event.id}
+                                  onClick={(e) => {
+                                    e.preventDefault()
+                                    void handleToggleEventStatus(event)
+                                  }}
+                                  className="w-8 h-8 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:bg-emerald-50 hover:text-emerald-600 transition-colors text-gray-600 disabled:opacity-50"
+                                >
+                                  {statusUpdatingId === event.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : rawEventStatus === 'PUBLISHED' ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <CheckCircle className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
 
                               {/* Delete */}
                               <button

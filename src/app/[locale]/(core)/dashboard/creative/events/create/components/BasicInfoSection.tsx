@@ -30,7 +30,7 @@ const accessOptions = [
 ];
 
 const streamSourceOptions = [
-  { label: "Use this device", value: "device", description: "Not available with the current live-stream service." },
+  { label: "Use this device", value: "device", description: "Broadcast with your camera and microphone right from this browser." },
   { label: "Use another app", value: "app", description: "Use a streaming app such as OBS Studio, Streamlabs, Wirecast, XSplit, or vMix." },
 ];
 
@@ -68,7 +68,7 @@ function SearchableEventTypeSelect({
   }, []);
 
   return (
-    <div ref={rootRef} className="relative min-w-0">
+    <div ref={rootRef} className="relative min-w-0 md:col-span-2">
       <label htmlFor="event-type-search" className="mb-2 block text-sm font-semibold text-text-secondary">
         Event type
       </label>
@@ -203,19 +203,37 @@ export default function BasicInfoSection({
           label="Livestream date"
           type="date"
           value={form.date}
-          onChange={(event) => update({ date: event.target.value })}
+          onChange={(event) => {
+            const date = event.target.value;
+            update({
+              date,
+              ...(!form.endDate || form.endDate === form.date ? { endDate: date } : {}),
+            });
+          }}
           error={errors.date}
         />
-        <div>
-          <TextInput
-            label="Start time"
-            type="time"
-            value={form.startTime}
-            onChange={(event) => update({ startTime: event.target.value })}
-            error={errors.startTime}
-          />
-          <p className="mt-2 text-xs text-text-muted">Events use a default 2-hour duration.</p>
-        </div>
+        <TextInput
+          label="Start time"
+          type="time"
+          value={form.startTime}
+          onChange={(event) => update({ startTime: event.target.value })}
+          error={errors.startTime}
+        />
+        <TextInput
+          label="End date"
+          type="date"
+          value={form.endDate}
+          min={form.date || undefined}
+          onChange={(event) => update({ endDate: event.target.value })}
+          error={errors.endDate}
+        />
+        <TextInput
+          label="End time"
+          type="time"
+          value={form.endTime}
+          onChange={(event) => update({ endTime: event.target.value })}
+          error={errors.endTime}
+        />
         <TextArea
           label="Full description"
           className="md:col-span-2"

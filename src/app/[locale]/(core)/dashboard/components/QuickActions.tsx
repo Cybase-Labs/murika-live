@@ -7,7 +7,7 @@ import { DataCard } from "@/components/dashboard";
 
 const actions = [
   { label: "Stream access", href: "/dashboard/tickets", icon: Radio },
-  { label: "Live & replays", href: "/dashboard/live-replays", icon: PlayCircle },
+  { label: "History", href: "/dashboard/live-replays", icon: PlayCircle },
   { label: "Payments & receipts", href: "/dashboard/payments", icon: CreditCard },
   { label: "Followed creators", href: "/dashboard/subscriptions", icon: Heart },
   { label: "Explore livestreams", href: "/events", icon: Search },

@@ -7,11 +7,11 @@ import { useQuery } from "@tanstack/react-query";
 import {
   canAccessCreativeDashboard,
   getCurrentUser,
+  isAudienceHomePath,
   isCreativeDashboardPath,
   isCreativeProfileType,
   requireAuth,
   resolveDashboardMode,
-  storeDashboardMode,
   type DashboardUser,
 } from "@/lib/dashboard/auth";
 import { getCurrentUserProfile } from "@/services/profile";
@@ -123,10 +123,10 @@ export default function DashboardRouteGuard({ children }: DashboardRouteGuardPro
       return;
     }
 
-    if (isCreativeRoute) {
-      storeDashboardMode("creative");
+    if (!isCreativeRoute && canAccessCreativeDashboard(user) && isAudienceHomePath(pathname)) {
+      router.replace(`/${locale}/dashboard/creative`);
     }
-  }, [isCreativeRoute, isResolved, locale, router, user]);
+  }, [isCreativeRoute, isResolved, locale, pathname, router, user]);
 
   useEffect(() => {
     if (!isResolved || !requireAuth(user) || !isRemindersRoute) return;

@@ -27,6 +27,7 @@ import toast from 'react-hot-toast'
 import Hls from 'hls.js'
 import LiveStreamCaptureProtection from '@/components/media/LiveStreamCaptureProtection'
 import { getLivestreamSocketUrl, type LivestreamStatusUpdate } from '@/services/livestream-socket'
+import { isLivestreamLive } from '@/lib/livestreamStatus'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -841,14 +842,7 @@ async function fetchEventData(id: string, isReplayAssetRoute: boolean) {
         const res = await getLivestreams({ page: 1, limit: 12, eventId })
         const streams = Array.isArray(res?.data) ? res.data : []
         if (!streams.length) return null
-        return (
-            streams.find((s: any) =>
-                [s?.appStatus, s?.status].some((status) =>
-                    ['live', 'active'].includes(String(status || '').toLowerCase()),
-                ),
-            ) ||
-            streams[0]
-        )
+        return streams.find((s: any) => isLivestreamLive(s)) || streams[0]
     }
 
     if (isReplayAssetRoute) {
@@ -856,17 +850,13 @@ async function fetchEventData(id: string, isReplayAssetRoute: boolean) {
         catch { return buildFallback(id, isReplayAssetRoute) }
     }
 
-    if (getAuthToken()) {
-        try {
-            const resolved = await resolveStreamFromEventId(id)
-            if (resolved) {
-                return buildStreamEvent(resolved, resolved.id, isReplayAssetRoute)
-            }
-        } catch (error: any) {
-            if (error?.message !== 'Authentication required to fetch livestreams') {
-                throw error
-            }
+    try {
+        const resolved = await resolveStreamFromEventId(id)
+        if (resolved) {
+            return buildStreamEvent(resolved, resolved.id, isReplayAssetRoute)
         }
+    } catch {
+        // Fall back to public event details below.
     }
 
     const event = await getEventById(id)

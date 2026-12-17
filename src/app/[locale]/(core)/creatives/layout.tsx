@@ -1,47 +1,50 @@
 import type { Metadata } from "next";
 import React from "react";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { staticPageJsonLd } from "@/lib/event-seo";
+import { buildPageMetadata } from "@/lib/seo";
 
 type Props = {
   params: Promise<{ locale: string }>;
   children: React.ReactNode;
 };
 
+const TITLE = "Find Creatives in Rwanda – Designers, Photographers & More";
+const DESCRIPTION =
+  "Browse verified creatives in Rwanda. Hire graphic designers, videographers, musicians and photographers through Murika Live.";
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
 
-  const title = "Find Creatives in Rwanda | Designers, Photographers & More | Murika";
-  const description =
-    "Browse verified creatives in Rwanda. Hire graphic designers, videographers, musicians and photographers through Murika.";
-  const url = `https://murika.live/${locale}/creatives`;
-
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    robots: { index: true, follow: true },
-    openGraph: {
-      title: "Find Creatives in Rwanda | Murika",
-      description: "Browse and hire Rwanda's creative talent.",
-      url,
-      siteName: "Murika",
-      type: "website",
-      images: [{ 
-        url: "https://murika.live/images/fc385047272e93c3.png", 
-        width: 1200, 
-        height: 630, 
-        alt: "Find Creatives" 
-      }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Find Creatives in Rwanda | Murika",
-      description: "Browse and hire Rwanda's creative talent.",
-      images: ["https://murika.live/images/fc385047272e93c3.png"],
-    },
-  };
+  return buildPageMetadata({
+    locale,
+    path: "/creatives",
+    title: TITLE,
+    description: DESCRIPTION,
+    keywords: [
+      "Rwanda creatives",
+      "hire creatives Rwanda",
+      "Rwandan designers",
+      "Rwandan artists",
+      "Murika Live",
+    ],
+  });
 }
 
-export default function CreativesLayout({ children }: Props) {
-  return <>{children}</>;
-}
+export default async function CreativesLayout({ children, params }: Props) {
+  const { locale } = await params;
 
+  return (
+    <>
+      <JsonLd
+        data={staticPageJsonLd({
+          locale,
+          path: "/creatives",
+          name: TITLE,
+          description: DESCRIPTION,
+        })}
+      />
+      {children}
+    </>
+  );
+}

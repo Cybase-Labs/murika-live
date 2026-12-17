@@ -19,6 +19,7 @@ import {
 
 import LivePaymentModal from "@/components/browse/live/LivePaymentModal";
 import LivePlayerShell from "@/components/browse/live/LivePlayerShell";
+import { isLivestreamLive } from "@/lib/livestreamStatus";
 
 type Props = {
     locale: string;
@@ -55,13 +56,7 @@ function isAuthError(error: unknown) {
 }
 
 function pickPreferredStream(streams: LiveStream[]) {
-    return (
-        streams.find((s) =>
-            ["live", "active"].includes(
-                String(s.appStatus || s.status || "").toLowerCase()
-            )
-        ) || streams[0]
-    );
+    return streams.find((s) => isLivestreamLive(s)) || streams[0];
 }
 
 /**

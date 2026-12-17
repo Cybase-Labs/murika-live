@@ -36,6 +36,29 @@ export type LiveEvent = {
     coverImageFileId?: string | null;
     creative_profile_id?: string;
     creative_names?: string | string[];
+    organiserUserId?: string;
+    organizerUserId?: string;
+    organiserProfile?: {
+        displayName?: string;
+        display_name?: string;
+        name?: string;
+        official_name?: string;
+        stage_name?: string;
+        profile_image_file_id?: string;
+        profileImageFileId?: string;
+        [key: string]: any;
+    } | null;
+    organizerProfile?: {
+        displayName?: string;
+        display_name?: string;
+        name?: string;
+        official_name?: string;
+        stage_name?: string;
+        profile_image_file_id?: string;
+        profileImageFileId?: string;
+        [key: string]: any;
+    } | null;
+    streamPrice?: string | number;
     startAt?: string;
     endAt?: string;
     status?: string;

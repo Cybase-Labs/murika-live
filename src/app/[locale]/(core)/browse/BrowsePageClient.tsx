@@ -51,6 +51,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { getFeaturedArtistLivestreams, getLivestreams, getRecordedAssets } from '@/services/events';
 import { isPaidVodVideo, listVodVideos } from '@/services/vod';
+import { isLivestreamLive } from '@/lib/livestreamStatus';
 import BrowseCartOverlay from '@/components/BrowseCartOverlay';
 import VideosOnDemandSection from '@/components/browse/VideosOnDemandSection';
 import StreamNotifyButton, { isStreamReminderSaved } from '@/components/browse/StreamNotifyButton';
@@ -2684,8 +2685,8 @@ function mapLivestreamToShowCard(ls: any): ShowCard {
     ownerImage: getOrganiserProfileImage(ls),
     category,
     image,
-    badge: ls?.status === 'active' ? 'Live' : 'Upcoming',
-    isLive: ls?.status === 'active',
+    badge: isLivestreamLive(ls) ? 'Live' : 'Upcoming',
+    isLive: isLivestreamLive(ls),
     date: event.startAt
       ? new Date(event.startAt).toLocaleDateString('en-US', {
           month: 'short',
@@ -2822,10 +2823,7 @@ function mapUpcomingToShowCard(ls: any): ShowCard {
     '/images/hero-image.png';
 
   const startAt = event.startAt ? new Date(event.startAt) : null;
-  const streamStatus = String(
-    ls?.status || ls?.streamStatus || ls?.stream_status || ls?.appStatus || ''
-  ).toLowerCase();
-  const isActuallyLive = ['active', 'live', 'streaming'].includes(streamStatus);
+  const isActuallyLive = isLivestreamLive(ls);
   const viewerCount = extractViewerCount(ls) ?? extractViewerCount(event);
   const category =
     extractLiveCategory(event) || extractLiveCategory(ls) || extractLiveCategory(ls?.owner);
@@ -3215,7 +3213,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     hasNextPage: hasNextLivePage,
     isFetchingNextPage: isFetchingNextLivePage,
   } = useInfiniteQuery({
-    queryKey: ['livestreams', 'active', LIVE_PAGE_SIZE],
+    queryKey: ['livestreams', 'live', LIVE_PAGE_SIZE],
     initialPageParam: 1,
     queryFn: ({ pageParam }) => {
       const page = Number(pageParam) || 1;
@@ -3223,7 +3221,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       return (getLivestreams as any)({
         page,
         limit: LIVE_PAGE_SIZE,
-        status: 'active',
+        appStatus: 'live',
       });
     },
     getNextPageParam: (lastPage, allPages) =>
@@ -3288,7 +3286,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
+    enabled: true,
     staleTime: 600000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,
@@ -3317,7 +3315,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     },
     getNextPageParam: (lastPage, allPages) =>
       getNextReplayPageParam(lastPage, allPages, allPages.length),
-    enabled: hasAuthToken,
+    enabled: true,
     staleTime: 600000,
     gcTime: 15 * 60_000,
     retry: retryLivestreamQuery,
@@ -3673,7 +3671,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
     socket.on('livestream:status', (payload: LivestreamStatusUpdate) => {
       const queryKeys = [
-        ['livestreams', 'active', LIVE_PAGE_SIZE],
+        ['livestreams', 'live', LIVE_PAGE_SIZE],
         ['livestreams', 'ended', RECENT_LIVE_PAGE_SIZE],
         ['upcomingEvents', 'scheduled', UPCOMING_PAGE_SIZE],
       ];
@@ -4120,7 +4118,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
               message="Check back soon or browse upcoming events below."
               onRetry={() =>
                 queryClient.invalidateQueries({
-                  queryKey: ['livestreams', 'active', LIVE_PAGE_SIZE],
+                  queryKey: ['livestreams', 'live', LIVE_PAGE_SIZE],
                 })
               }
             />

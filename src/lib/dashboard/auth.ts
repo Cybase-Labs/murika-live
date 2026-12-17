@@ -236,5 +236,5 @@ export function resolveDashboardMode(
   if (isCreativeDashboardPath(pathname)) return "creative";
   if (!canAccessCreativeDashboard(user)) return "audience";
 
-  return getStoredDashboardMode() ?? "creative";
+  return "creative";
 }
