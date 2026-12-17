@@ -9,10 +9,7 @@ import { Bell, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
 
 import Logo from "@/components/common/logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
-import {
-  canAccessCreativeDashboard,
-  type DashboardUser,
-} from "@/lib/dashboard/auth";
+import type { DashboardUser } from "@/lib/dashboard/auth";
 import type { DashboardMode } from "./dashboard-navigation";
 
 type DashboardTopbarProps = {

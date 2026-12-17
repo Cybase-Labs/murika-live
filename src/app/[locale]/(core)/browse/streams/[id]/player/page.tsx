@@ -3610,7 +3610,6 @@ function PlayerScreen({
                     poster={getEventCover(event)}
                     muted={false}
                     autoPlay={autoplay}
-                    controls
                     accentColor="#f71749"
                     streamType={isReplay ? 'on-demand' : 'live'}
                     onError={onPlaybackError}

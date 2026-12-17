@@ -83,7 +83,7 @@ export default function EventPayersDialog({ event, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-payers-title"
-        className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[24px] border border-border bg-background-card text-text shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[24px] border border-border bg-background-card text-text shadow-2xl"
       >
         <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6">
           <div className="min-w-0">
@@ -133,40 +133,40 @@ export default function EventPayersDialog({ event, onClose }: Props) {
               />
             </div>
           ) : attendees.length ? (
-            <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[740px] border-collapse text-left text-sm">
               <thead className="sticky top-0 z-10 bg-background-card text-[11px] uppercase tracking-wide text-text-muted">
                 <tr className="border-b border-border-subtle">
-                  <th scope="col" className="px-5 py-3 font-semibold sm:px-6">Name</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Phone</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Email</th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">Total paid</th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">Payments</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Last payment</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Method</th>
+                  <th scope="col" className="px-4 py-3 font-semibold sm:px-5">Name</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Phone</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Email</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Total paid</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">Payments</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Last payment</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">Method</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {attendees.map((attendee) => (
                   <tr key={attendee.id} className="transition-colors hover:bg-background-elevated/50">
-                    <td className="max-w-[210px] truncate px-5 py-3.5 font-medium text-text sm:px-6">
+                    <td className="max-w-[170px] truncate px-4 py-3.5 font-medium text-text sm:px-5">
                       {attendee.user?.names || "Audience member"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-text-secondary">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-text-secondary">
                       {attendee.user?.phone || attendee.phone || "—"}
                     </td>
-                    <td className="max-w-[230px] truncate px-4 py-3.5 text-text-secondary">
+                    <td className="max-w-[170px] truncate px-3 py-3.5 text-text-secondary">
                       {attendee.user?.email || "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-text">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-right font-semibold text-text">
                       {formatCurrency(attendee.totalPaid, attendee.currency)}
                     </td>
-                    <td className="px-4 py-3.5 text-right text-text-secondary">
+                    <td className="px-3 py-3.5 text-right text-text-secondary">
                       {attendee.successfulPayments.toLocaleString()}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-text-secondary">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-text-secondary">
                       {formatDate(attendee.latestPayment?.paidAt)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-text-secondary">
+                    <td className="whitespace-nowrap px-3 py-3.5 text-text-secondary">
                       {attendee.latestPayment?.paymentMethod || attendee.latestPayment?.provider || "—"}
                     </td>
                   </tr>
