@@ -36,7 +36,7 @@ export const creativeNavItems: DashboardNavItem[] = [
   { label: "My Events", href: "/dashboard/creative/events", icon: CalendarDays },
   { label: "Payments History", href: "/dashboard/tickets", icon: Receipt },
   { label: "Reminders", href: "/dashboard/reminders", icon: Bell },
-  { label: "Following", href: "/dashboard/subscriptions", icon: Heart },
+  { label: "Followers", href: "/dashboard/creative/followers", icon: Heart },
   { label: "Analytics", href: "/dashboard/creative/analytics", icon: ListChecks },
   { label: "My Earnings", href: "/dashboard/creative/payouts", icon: WalletCards },
   { label: "History", href: "/dashboard/live-replays", icon: PlayCircle },

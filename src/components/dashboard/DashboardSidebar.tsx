@@ -118,7 +118,6 @@ export default function DashboardSidebar({
   const items = isCreative ? creativeNavItems : audienceNavItems;
   const mainItems = items.filter((item) => !item.href.endsWith("/settings"));
   const settingsItem = items.find((item) => item.href.endsWith("/settings"));
-  const roleLabel = isCreative ? "Creator & audience" : "Audience";
 
   return (
     <aside className="flex h-full flex-col px-4 py-7">
@@ -136,7 +135,6 @@ export default function DashboardSidebar({
           <span className="block truncate text-[13px] font-semibold text-text">
             {currentUser?.name || "Murika member"}
           </span>
-          <span className="block truncate text-[11px] text-text-muted">{roleLabel}</span>
         </span>
 
         <ChevronsUpDown className="h-4 w-4 shrink-0 text-text-muted" />

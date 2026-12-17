@@ -89,6 +89,20 @@ export type FollowedCreatorRecord = {
   followedAt: string;
 };
 
+export type FollowerRecord = {
+  id: string;
+  followerUserId: string;
+  profileId?: string | null;
+  name: string;
+  username?: string | null;
+  stageName?: string | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  isVerified?: boolean;
+  followedAt: string;
+};
+
 export type CreatorSuggestionRecord = {
   userId: string;
   profileId: string;
@@ -140,6 +154,11 @@ export type RecommendedBackendEvent = {
 
 export async function getFollowedCreators(): Promise<FollowedCreatorRecord[]> {
   const response = await apiClient.get<{ data: FollowedCreatorRecord[] }>("/events/audience/followed-creators");
+  return Array.isArray(response.data.data) ? response.data.data : [];
+}
+
+export async function getFollowers(): Promise<FollowerRecord[]> {
+  const response = await apiClient.get<{ data: FollowerRecord[] }>("/events/audience/followers");
   return Array.isArray(response.data.data) ? response.data.data : [];
 }
 

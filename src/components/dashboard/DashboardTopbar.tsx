@@ -9,10 +9,7 @@ import { Bell, LogOut, Menu, Search, Settings, UserCircle } from "lucide-react";
 
 import Logo from "@/components/common/logo";
 import ThemeToggle from "@/components/theme/ThemeToggle";
-import {
-  canAccessCreativeDashboard,
-  type DashboardUser,
-} from "@/lib/dashboard/auth";
+import type { DashboardUser } from "@/lib/dashboard/auth";
 
 type DashboardTopbarProps = {
   onMenuClick: () => void;
@@ -169,9 +166,6 @@ export default function DashboardTopbar({
               <div className="border-b border-border-subtle px-4 py-3">
                 <p className="truncate text-sm font-semibold text-text">
                   {currentUser?.name || "Murika member"}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-text-muted">
-                  {canAccessCreativeDashboard(currentUser ?? null) ? "Creator & audience" : "Audience"}
                 </p>
               </div>
 
