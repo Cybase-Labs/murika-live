@@ -203,19 +203,37 @@ export default function BasicInfoSection({
           label="Livestream date"
           type="date"
           value={form.date}
-          onChange={(event) => update({ date: event.target.value })}
+          onChange={(event) => {
+            const date = event.target.value;
+            update({
+              date,
+              ...(!form.endDate || form.endDate === form.date ? { endDate: date } : {}),
+            });
+          }}
           error={errors.date}
         />
-        <div>
-          <TextInput
-            label="Start time"
-            type="time"
-            value={form.startTime}
-            onChange={(event) => update({ startTime: event.target.value })}
-            error={errors.startTime}
-          />
-          <p className="mt-2 text-xs text-text-muted">Events use a default 2-hour duration.</p>
-        </div>
+        <TextInput
+          label="Start time"
+          type="time"
+          value={form.startTime}
+          onChange={(event) => update({ startTime: event.target.value })}
+          error={errors.startTime}
+        />
+        <TextInput
+          label="End date"
+          type="date"
+          value={form.endDate}
+          min={form.date || undefined}
+          onChange={(event) => update({ endDate: event.target.value })}
+          error={errors.endDate}
+        />
+        <TextInput
+          label="End time"
+          type="time"
+          value={form.endTime}
+          onChange={(event) => update({ endTime: event.target.value })}
+          error={errors.endTime}
+        />
         <TextArea
           label="Full description"
           className="md:col-span-2"

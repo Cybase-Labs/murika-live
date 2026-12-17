@@ -1,9 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { CalendarDays, Edit, Settings2 } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import {
+  CalendarDays,
+  Edit,
+  EyeOff,
+  Loader2,
+  MoreVertical,
+  Send,
+  Settings2,
+} from "lucide-react";
+import { updateEvent } from "@/services/events";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { type DashboardEvent } from "@/lib/dashboard/mock-events";
 import EventEditDrawer from "./EventEditDrawer";
 
@@ -39,13 +51,89 @@ const statusDot: Record<DashboardEvent["status"], string> = {
   completed: "bg-text-muted",
 };
 
+const rawStatusLabel: Record<string, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+  SUBMITTED: "Submitted",
+  REJECTED: "Rejected",
+};
+
 export default function EventCard({ event, onCredentials }: EventCardProps) {
   const locale = useLocale();
+  const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const rawStatus = String(event.rawStatus || "").toUpperCase();
+  const publishTarget: "PUBLISHED" | "DRAFT" | null =
+    rawStatus === "DRAFT" || rawStatus === "CLOSED"
+      ? "PUBLISHED"
+      : rawStatus === "PUBLISHED"
+        ? "DRAFT"
+        : !rawStatus
+          ? event.status === "draft"
+            ? "PUBLISHED"
+            : event.status === "upcoming"
+              ? "DRAFT"
+              : null
+          : null;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeMenu = (clickEvent: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(clickEvent.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", closeMenu);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeMenu);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
+
+  const statusMutation = useMutation({
+    mutationFn: (status: "PUBLISHED" | "DRAFT") => updateEvent(event.id, { status }),
+    onSuccess: async (_, status) => {
+      setMenuOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["creative-event-list"] }),
+        queryClient.invalidateQueries({ queryKey: ["creative-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["creative-event-edit", event.id] }),
+        queryClient.invalidateQueries({ queryKey: ["creative-event-livestream", event.id] }),
+        queryClient.invalidateQueries({ queryKey: ["myEvents"] }),
+      ]);
+      toast.success(status === "PUBLISHED" ? "Event published." : "Event unpublished.");
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Could not update event status."));
+    },
+  });
+
+  const handleStatusAction = () => {
+    if (!publishTarget) return;
+    if (publishTarget === "PUBLISHED") {
+      const deadline = event.endAt || event.startAt;
+      if (deadline && new Date(deadline).getTime() <= Date.now()) {
+        toast.error("Update the event end time to the future before publishing it again.");
+        return;
+      }
+    }
+    statusMutation.mutate(publishTarget);
+  };
+
+  const badgeLabel = rawStatusLabel[rawStatus] || statusLabel[event.status];
 
   return (
     <>
-      <article className="dashboard-card dashboard-card-hover group flex flex-col overflow-hidden">
+      <article className="dashboard-card dashboard-card-hover group relative flex flex-col overflow-hidden">
         <Link
           href={`/${locale}/dashboard/creative/events/${event.id}`}
           className="relative block aspect-[16/9] overflow-hidden bg-background-elevated"
@@ -64,9 +152,42 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
           )}
           <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
             <span className={`h-1.5 w-1.5 rounded-full ${statusDot[event.status]}`} />
-            {statusLabel[event.status]}
+            {badgeLabel}
           </span>
         </Link>
+
+        {publishTarget && (
+          <div ref={menuRef} className="absolute right-3 top-3 z-20">
+            <button
+              type="button"
+              aria-label="Event options"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+              className="grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/75"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-border bg-background-card p-1.5 shadow-xl">
+                <button
+                  type="button"
+                  disabled={statusMutation.isPending}
+                  onClick={handleStatusAction}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-text transition hover:bg-background-elevated disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {statusMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  ) : publishTarget === "PUBLISHED" ? (
+                    <Send className="h-4 w-4 text-primary" />
+                  ) : (
+                    <EyeOff className="h-4 w-4 text-text-muted" />
+                  )}
+                  {publishTarget === "PUBLISHED" ? "Publish event" : "Unpublish event"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-1 flex-col p-4">
           <h2 className="line-clamp-1 text-base font-semibold text-text">
