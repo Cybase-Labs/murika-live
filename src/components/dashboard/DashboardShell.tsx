@@ -84,6 +84,7 @@ export default function DashboardShell({
         {/* Main workspace: topbar fixed, only content scrolls */}
         <div className="flex min-w-0 flex-col lg:h-screen lg:overflow-hidden">
           <DashboardTopbar
+            mode={mode}
             currentUser={currentUser}
             settingsHref={settingsHref}
             onMenuClick={() => setSidebarOpen(true)}

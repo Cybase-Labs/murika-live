@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { AlertTriangle, Copy, ExternalLink, Loader2, Monitor, RefreshCw, Smartphone, X } from "lucide-react";
 import toast from "react-hot-toast";
-import { getLivestreamEventInfo, regenerateStreamKey, syncStreamStatus } from "@/services/events";
+import { getLivestreamEventInfo, regenerateStreamKey, setupLivestream, syncStreamStatus } from "@/services/events";
 import DeviceStreamBroadcaster from "./DeviceStreamBroadcaster";
 
 type StreamSource = "device" | "app";
@@ -93,9 +93,23 @@ export default function StreamCredentialsModal({
     setLoading(true);
     setError("");
     try {
-      const eventInfo = await getLivestreamEventInfo(event.id);
-      const stream = eventInfo?.livestream || eventInfo?.liveStream;
-      if (!stream) throw new Error("No livestream is configured for this event.");
+      let eventInfo = await getLivestreamEventInfo(event.id);
+      let stream = eventInfo?.livestream || eventInfo?.liveStream;
+      if (!stream) {
+        const setupResult = await setupLivestream(event.id);
+        const refreshedInfo = await getLivestreamEventInfo(event.id);
+        eventInfo = refreshedInfo || eventInfo;
+        stream =
+          eventInfo?.livestream ||
+          eventInfo?.liveStream ||
+          setupResult?.data?.data?.livestream ||
+          setupResult?.data?.livestream ||
+          setupResult?.livestream ||
+          setupResult?.data?.data ||
+          setupResult?.data ||
+          setupResult;
+      }
+      if (!stream) throw new Error("Could not prepare the livestream credentials.");
       setCredentials(readCredentials(stream));
     } catch (loadError) {
       setError(getErrorMessage(loadError));
@@ -191,19 +205,16 @@ export default function StreamCredentialsModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="stream-credentials-title"
-          className="relative my-auto w-full max-w-2xl rounded-[24px] border border-border bg-background-card p-5 shadow-[0_24px_70px_-24px_rgba(16,24,40,0.55)] md:p-6"
+          className="relative my-auto w-full max-w-xl rounded-[24px] border border-border bg-background-card p-4 shadow-[0_24px_70px_-24px_rgba(16,24,40,0.55)] md:p-5"
         >
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
               Go live
             </p>
-            <h2 id="stream-credentials-title" className="mt-2 text-2xl font-semibold text-text">
+            <h2 id="stream-credentials-title" className="mt-1.5 text-xl font-semibold text-text">
               {event.title}
             </h2>
-            <p className="mt-2 text-sm text-text-muted">
-              Choose whether to broadcast from this device or use a streaming app.
-            </p>
           </div>
           <button
             type="button"
@@ -215,7 +226,7 @@ export default function StreamCredentialsModal({
           </button>
         </div>
 
-        <div className="mb-5 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Streaming method">
+        <div className="mb-4 grid gap-2 sm:grid-cols-2" role="tablist" aria-label="Streaming method">
           <button
             type="button"
             role="tab"
@@ -223,13 +234,10 @@ export default function StreamCredentialsModal({
             aria-selected={source === "device"}
             aria-controls="stream-source-panel"
             onClick={() => setSource("device")}
-            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${source === "device" ? "border-primary bg-primary/5" : "border-border bg-background-elevated hover:border-primary/40"}`}
+            className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold transition ${source === "device" ? "border-primary bg-primary/5 text-text" : "border-border bg-background-elevated text-text-muted hover:border-primary/40 hover:text-text"}`}
           >
-            <Monitor className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-            <span>
-              <span className="block text-sm font-semibold text-text">Use this device</span>
-              <span className="mt-1 block text-xs leading-5 text-text-muted">Broadcast with your camera and microphone right from this browser.</span>
-            </span>
+            <Monitor className="h-4 w-4 shrink-0 text-primary" />
+            Use this device
           </button>
           <button
             type="button"
@@ -238,13 +246,10 @@ export default function StreamCredentialsModal({
             aria-selected={source === "app"}
             aria-controls="stream-source-panel"
             onClick={() => setSource("app")}
-            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${source === "app" ? "border-primary bg-primary/5" : "border-border bg-background-elevated hover:border-primary/40"}`}
+            className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold transition ${source === "app" ? "border-primary bg-primary/5 text-text" : "border-border bg-background-elevated text-text-muted hover:border-primary/40 hover:text-text"}`}
           >
-            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-            <span>
-              <span className="block text-sm font-semibold text-text">Use another app</span>
-              <span className="mt-1 block text-xs leading-5 text-text-muted">Connect an RTMP streaming app with your credentials.</span>
-            </span>
+            <Smartphone className="h-4 w-4 shrink-0 text-primary" />
+            Use another app
           </button>
         </div>
 
@@ -356,7 +361,7 @@ export default function StreamCredentialsModal({
           )}
         </div>
 
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
@@ -369,15 +374,15 @@ export default function StreamCredentialsModal({
               type="button"
               onClick={handleRegenerate}
               disabled={regenerating || loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-red to-murika-orange px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Regenerate stream key
             </button>
           )}
-          {(source === "app" ? isLiveStatus : deviceLive) && (
+          {credentials?.streamId && (source === "app" ? isLiveStatus : deviceLive) && (
             <Link
-              href={`/${locale}/browse/events/${event.id}/player?autoplay=1`}
+              href={`/${locale}/browse/streams/${credentials.streamId}/player?autoplay=1&eventId=${encodeURIComponent(event.id)}`}
               onClick={onClose}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background-elevated px-4 py-2.5 text-sm font-semibold text-text transition hover:bg-border-subtle"
             >

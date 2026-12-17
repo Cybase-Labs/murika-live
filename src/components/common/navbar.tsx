@@ -173,12 +173,12 @@ export default function Header({ forceShow = false }: HeaderProps) {
   const isCreativesRoute = /^\/[^/]+\/creatives(\/|$)/.test(pathname || '');
   const isPublicCreativeProfileRoute = /^\/[^/]+\/creative\/[^/]+\/?$/.test(pathname || '');
 
-  const isPlayerRoute =
-    /^\/[^/]+\/browse\/streams\/[^/]+\/player(\/|$)/.test(pathname || '') ||
-    /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(pathname || '');
+  const isLegacyEventPlayerRoute = /^\/[^/]+\/browse\/events\/[^/]+\/player(\/|$)/.test(
+    pathname || ''
+  );
 
   const useTransparentHeader = isHomePage || isBrowseExperienceRoute || isWatchHistoryRoute;
-  const shouldHideSiteChrome = isPlayerRoute;
+  const shouldHideSiteChrome = isLegacyEventPlayerRoute;
 
   useEffect(() => {
     const updateScrollState = () => {

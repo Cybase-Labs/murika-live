@@ -3868,7 +3868,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           pointer-events: none !important;
         }
       `}</style>
-      <section className="relative z-10 h-screen w-screen overflow-hidden bg-black">
+      <section className="relative z-10 min-h-[100svh] w-full overflow-hidden bg-black">
         {heroBackgroundVideoUrl ? (
           <>
             {heroUsesImage && (
@@ -3918,10 +3918,9 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
           </button>
         )}
 
-        <div className="absolute inset-0 z-20 flex items-center">
-          <div className="w-full px-[var(--page-gutter)]">
-            <div className="w-full">
-              <div className="max-w-4xl">
+        <div className="relative z-20 flex min-h-[100svh] flex-col px-[var(--page-gutter)] pb-8 pt-28 sm:pt-32 lg:pt-36">
+          <div className="flex flex-1 items-center py-6">
+            <div className="w-full max-w-4xl">
                 {heroIsVod && (
                   <div className="mb-5 inline-flex items-center gap-2 rounded-sm bg-primary px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-white">
                     <Clapperboard className="h-3.5 w-3.5" />
@@ -4031,14 +4030,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                     </button>
                   )}
                 </div>
-              </div>
             </div>
           </div>
-        </div>
 
         {carouselItems.length > 0 && (
-          <div className="absolute bottom-8 left-0 right-0 z-30 px-[var(--page-gutter)]">
-            <div className="w-full">
+          <div className="mt-auto w-full pt-8 sm:pt-10">
+            <div className="w-full max-w-4xl">
               <p className="mb-3 text-xs font-black uppercase tracking-[0.24em] text-white/78">
                 {hasVodHeroItems ? 'Videos on Demand' : 'Featured now'}
               </p>
@@ -4096,6 +4093,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
             </div>
           </div>
         )}
+        </div>
       </section>
 
       <div className="landing-content relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">

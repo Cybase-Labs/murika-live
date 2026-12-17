@@ -12,7 +12,6 @@ import {
   Loader2,
   MoreVertical,
   Send,
-  Settings2,
 } from "lucide-react";
 import { updateEvent } from "@/services/events";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -130,31 +129,45 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
   };
 
   const badgeLabel = rawStatusLabel[rawStatus] || statusLabel[event.status];
+  const eventDetailsHref = `/${locale}/dashboard/creative/events/${event.id}`;
+  const artwork = (
+    <>
+      {event.coverImage ? (
+        <img
+          src={event.coverImage}
+          alt={event.title}
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      ) : (
+        <div className="h-full w-full bg-[radial-gradient(circle_at_30%_20%,rgba(152,103,246,0.25),transparent_55%),linear-gradient(135deg,#1a1622,#0d0d14)]" />
+      )}
+      <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+        <span className={`h-1.5 w-1.5 rounded-full ${statusDot[event.status]}`} />
+        {badgeLabel}
+      </span>
+    </>
+  );
 
   return (
     <>
       <article className="dashboard-card dashboard-card-hover group relative flex flex-col overflow-hidden">
-        <Link
-          href={`/${locale}/dashboard/creative/events/${event.id}`}
-          className="relative block aspect-[16/9] overflow-hidden bg-background-elevated"
-        >
-          {event.coverImage ? (
-            <img
-              src={event.coverImage}
-              alt={event.title}
-              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          ) : (
-            <div className="h-full w-full bg-[radial-gradient(circle_at_30%_20%,rgba(152,103,246,0.25),transparent_55%),linear-gradient(135deg,#1a1622,#0d0d14)]" />
-          )}
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-            <span className={`h-1.5 w-1.5 rounded-full ${statusDot[event.status]}`} />
-            {badgeLabel}
-          </span>
-        </Link>
+        {event.isLivestream ? (
+          <button
+            type="button"
+            onClick={() => onCredentials(event)}
+            aria-label={`Go live for ${event.title}`}
+            className="relative block aspect-[16/9] overflow-hidden bg-background-elevated text-left"
+          >
+            {artwork}
+          </button>
+        ) : (
+          <Link href={eventDetailsHref} className="relative block aspect-[16/9] overflow-hidden bg-background-elevated">
+            {artwork}
+          </Link>
+        )}
 
         {publishTarget && (
           <div ref={menuRef} className="absolute right-3 top-3 z-20">
@@ -190,9 +203,19 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
         )}
 
         <div className="flex flex-1 flex-col p-4">
-          <h2 className="line-clamp-1 text-base font-semibold text-text">
-            {event.title}
-          </h2>
+          {event.isLivestream ? (
+            <button
+              type="button"
+              onClick={() => onCredentials(event)}
+              className="line-clamp-1 text-left text-base font-semibold text-text hover:text-primary"
+            >
+              {event.title}
+            </button>
+          ) : (
+            <h2 className="line-clamp-1 text-base font-semibold text-text">
+              {event.title}
+            </h2>
+          )}
           {event.description ? (
             <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-text-muted">
               {event.description}
@@ -205,12 +228,22 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
           </p>
 
           <div className="mt-4 flex items-center gap-2 border-t border-border-subtle pt-3">
-            <Link
-              href={`/${locale}/dashboard/creative/events/${event.id}`}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white transition hover:bg-primary/90"
-            >
-              Manage
-            </Link>
+            {event.isLivestream ? (
+              <button
+                type="button"
+                onClick={() => onCredentials(event)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white transition hover:bg-primary/90"
+              >
+                Go Live
+              </button>
+            ) : (
+              <Link
+                href={eventDetailsHref}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white transition hover:bg-primary/90"
+              >
+                Manage
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setEditOpen(true)}
@@ -219,16 +252,6 @@ export default function EventCard({ event, onCredentials }: EventCardProps) {
               <Edit className="h-4 w-4" />
               Edit
             </button>
-            {event.isLivestream && (
-              <button
-                type="button"
-                onClick={() => onCredentials(event)}
-                title="Stream credentials"
-                className="inline-flex items-center justify-center rounded-xl border border-border bg-background-elevated px-2.5 py-2 text-text-muted transition hover:bg-border-subtle hover:text-text"
-              >
-                <Settings2 className="h-4 w-4" />
-              </button>
-            )}
           </div>
         </div>
       </article>

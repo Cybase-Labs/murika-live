@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { MetricCard } from "@/components/dashboard";
+import { formatAudienceCurrency } from "@/lib/dashboard/audience-types";
 
 export type CreativeSummary = {
   totalEvents: number;
@@ -17,6 +18,9 @@ export type CreativeSummary = {
   totalRevenue?: number;
   liveReady?: number;
   currency?: string;
+  upcomingStreams?: number;
+  totalSpent?: number;
+  audienceCurrency?: string;
 };
 
 export default function CreativeSummaryCards({
@@ -89,6 +93,28 @@ export default function CreativeSummaryCards({
           compact
         />
       )}
+
+      <MetricCard
+        label="Upcoming Streams"
+        value={summary.upcomingStreams?.toLocaleString() ?? "—"}
+        detail="Streams you can access"
+        icon={CalendarClock}
+        tone="purple"
+        compact
+      />
+
+      <MetricCard
+        label="Total Spent"
+        value={
+          summary.totalSpent === undefined
+            ? "—"
+            : formatAudienceCurrency(summary.totalSpent, summary.audienceCurrency)
+        }
+        detail="Livestream access and tickets"
+        icon={WalletCards}
+        tone="primary"
+        compact
+      />
     </div>
   );
 }

@@ -37,16 +37,16 @@ function pickMimeType() {
 function describeMediaError(error: any) {
   const name = String(error?.name || "");
   if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-    return "Camera and microphone access was denied. Allow access in your browser settings and try again.";
+    return "Camera and microphone access denied. Allow access in browser settings and try again.";
   }
   if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No camera or microphone was found on this device.";
+    return "No camera or microphone found on this device.";
   }
   if (name === "NotReadableError" || name === "TrackStartError") {
-    return "Your camera or microphone is already in use by another app. Close it and try again.";
+    return "Camera or microphone is in use by another app.";
   }
   if (name === "OverconstrainedError") {
-    return "Your camera does not support the requested video settings.";
+    return "Camera does not support the requested video settings.";
   }
   return error?.message || "Could not start the broadcast. Please try again.";
 }
@@ -557,21 +557,15 @@ export default function DeviceStreamBroadcaster({
     live || reconnecting || state === "connecting" || state === "idle";
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-background-elevated p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-          <Monitor className="h-5 w-5" />
+    <section className="space-y-3 rounded-2xl border border-border bg-background-elevated p-3">
+      <div className="flex items-center gap-2.5">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Monitor className="h-4 w-4" />
         </span>
-        <div>
-          <h3 className="font-semibold text-text">Broadcast from this device</h3>
-          <p className="mt-1 text-sm leading-6 text-text-muted">
-            Uses your camera and microphone and sends the stream securely through Murika&apos;s relay to the live
-            channel. No extra software needed.
-          </p>
-        </div>
+        <h3 className="font-semibold text-text">Broadcast from this device</h3>
       </div>
 
-      <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-black">
+      <div className="relative h-48 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-brand-red to-murika-orange sm:h-52">
         <video
           ref={previewRef}
           muted
@@ -580,12 +574,10 @@ export default function DeviceStreamBroadcaster({
           className={`h-full w-full object-cover ${showPreview ? "opacity-100" : "opacity-0"}`}
         />
         {!showPreview && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/60">
-            <Camera className="h-9 w-9" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white">
+            <Camera className="h-8 w-8" />
             <p className="text-sm font-semibold">
-              {state === "requesting"
-                ? "Waiting for camera permission…"
-                : "Camera preview appears here"}
+              {state === "requesting" ? "Waiting for camera permission…" : "Camera preview"}
             </p>
           </div>
         )}
@@ -622,17 +614,13 @@ export default function DeviceStreamBroadcaster({
         </p>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs leading-5 text-text-muted">
-          Camera and microphone access is requested automatically when you open this panel. Keep this tab open while
-          broadcasting — Murika will reconnect automatically if your network drops.
-        </p>
+      <div className="flex justify-end">
         {showStopButton ? (
           <button
             type="button"
             onClick={() => void stopBroadcast()}
             disabled={stopping}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-400/20 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-400/20 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto dark:text-red-300"
           >
             {stopping ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
             Stop broadcast
@@ -642,7 +630,7 @@ export default function DeviceStreamBroadcaster({
             type="button"
             onClick={() => void startBroadcast()}
             disabled={busy}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-red to-murika-orange px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wifi className="h-4 w-4" />}
             {state === "requesting"

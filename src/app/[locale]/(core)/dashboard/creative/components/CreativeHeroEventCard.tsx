@@ -20,10 +20,12 @@ import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
 type CreativeHeroEventCardProps = {
   event: DashboardEvent | null;
+  onGoLive: (event: DashboardEvent) => void;
 };
 
 export default function CreativeHeroEventCard({
   event,
+  onGoLive,
 }: CreativeHeroEventCardProps) {
   const locale = useLocale();
 
@@ -92,14 +94,24 @@ export default function CreativeHeroEventCard({
           </div>
 
           <div className="mt-7 flex flex-wrap items-center gap-4">
-            <Link
-              href={`/${locale}/dashboard/creative/events/${event.id}`}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_6px_18px_-8px_rgba(247,24,73,0.55)] transition hover:bg-primary/90"
-            >
-              Manage event
-
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
+            {event.isLivestream ? (
+              <button
+                type="button"
+                onClick={() => onGoLive(event)}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_6px_18px_-8px_rgba(247,24,73,0.55)] transition hover:bg-primary/90"
+              >
+                Go Live
+                <ArrowUpRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <Link
+                href={`/${locale}/dashboard/creative/events/${event.id}`}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_6px_18px_-8px_rgba(247,24,73,0.55)] transition hover:bg-primary/90"
+              >
+                Manage event
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            )}
 
             <Link
               href={`/${locale}/dashboard/creative/events`}
