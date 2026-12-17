@@ -436,7 +436,7 @@ export const createEvent = async (data: CreateEventPayload): Promise<Event> => {
     if (!token) throw new Error('Authentication required to create an event')
     const payload: CreateEventPayload = {
       ...data,
-      status: data.status ?? 'DRAFT',
+      status: data.status ?? 'PUBLISHED',
     }
     const response = await axios.post(
       `${API_BASE_URL}/v1/events`,

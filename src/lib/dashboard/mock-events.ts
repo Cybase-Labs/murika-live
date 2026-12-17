@@ -10,6 +10,9 @@ export type DashboardEvent = {
   description?: string;
   type: DashboardEventType;
   status: DashboardEventStatus;
+  rawStatus?: string;
+  startAt?: string;
+  endAt?: string;
   isLivestream?: boolean;
   coverImage: string;
   date: string;

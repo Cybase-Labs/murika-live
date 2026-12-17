@@ -15,7 +15,11 @@ export function toDashboardEvent(event: Event): DashboardEvent {
 
   if (event.status === "DRAFT") {
     status = "draft";
-  } else if (event.status === "CANCELLED" || end.getTime() < now) {
+  } else if (
+    event.status === "CANCELLED" ||
+    event.status === "CLOSED" ||
+    end.getTime() < now
+  ) {
     status = "completed";
   } else {
     status = "upcoming";
@@ -33,6 +37,9 @@ export function toDashboardEvent(event: Event): DashboardEvent {
           ? "hybrid"
           : "virtual",
     status,
+    rawStatus: event.status,
+    startAt: event.startAt,
+    endAt: event.endAt,
     coverImage: event.coverImageUrl || "",
     isLivestream: event.isLivestream ?? false,
     date,
