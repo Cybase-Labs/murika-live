@@ -104,7 +104,7 @@ export const defaultCreateEventState: CreateEventFormState = {
   livestream: {
     enabled: true,
     accessType: "paid_stream_access",
-    source: "app",
+    source: "device",
     streamAmount: "",
     currency: "RWF",
   },

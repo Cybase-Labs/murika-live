@@ -355,7 +355,7 @@ export default function CreateEventPageClient() {
       </form>
       <StreamCredentialsModal
         event={credentialsEvent}
-        initialSource={credentialsEvent?.source ?? "app"}
+        initialSource={credentialsEvent?.source ?? "device"}
         onClose={() => {
           setCredentialsEvent(null);
           router.push(`/${locale}/dashboard/creative/events`);
