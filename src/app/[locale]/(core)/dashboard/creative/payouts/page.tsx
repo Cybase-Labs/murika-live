@@ -12,6 +12,7 @@ import {
 import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getCreativePayoutDetails, getCreativePayouts } from "@/services/creative-dashboard";
 import CreativeEarningsAnalytics from "../components/CreativeEarningsAnalytics";
+import CreativeEarningsPayments from "../components/CreativeEarningsPayments";
 
 const money = (amount: number, currency = "RWF") =>
   new Intl.NumberFormat("en-RW", {
@@ -41,6 +42,8 @@ export default function CreativePayoutsPage() {
       />
 
       <CreativeEarningsAnalytics />
+
+      <CreativeEarningsPayments />
 
       <section className="space-y-4">
         <div>

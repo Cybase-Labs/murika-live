@@ -7,6 +7,40 @@ export type CreativePayout = { id: string; status: string; requestedAmount: numb
 export type CreativeAttendee = { id: string; userId: string; phone?: string | null; user?: { id: string; names?: string | null; email?: string | null; phone?: string | null } | null; successfulPayments: number; totalPaid: number; currency: string; latestPayment?: { id: string; paymentMethod?: string; provider?: string; paidAt?: string; status: string } | null; event?: { id: string; title: string; startAt?: string; endAt?: string } | null };
 export type RegisteredAttendee = { id: string; userId?: string | null; name: string; email?: string | null; phone?: string | null; paymentStatus: string; amountPaid: number; currency: string; transactionId?: string | null; purchasedAt?: string; checkedInAt?: string | null; checkInStatus: string; watchStatus: string };
 export type EventAttendancePage = PageResult<RegisteredAttendee> & { event: { id: string; title: string; startAt?: string | null; endAt?: string | null }; summary: { total: number; paid: number; pending: number; refunded: number; checkedIn: number } };
+export type CreativeEarningPayment = {
+  id: string;
+  paymentId?: string | null;
+  type: "stream" | "gift";
+  eventId?: string | null;
+  eventTitle: string;
+  userId?: string | null;
+  payerName?: string | null;
+  payerEmail?: string | null;
+  payerPhone?: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  paymentMethod: string;
+  provider?: string | null;
+  paymentCode?: string | null;
+  message?: string | null;
+  stars?: number | null;
+  createdAt?: string | null;
+};
+export type CreativeEarningsPayments = {
+  summary: {
+    completedCount: number;
+    completedAmount: number;
+    failedCount: number;
+    failedAmount: number;
+    giftingCount: number;
+    giftingAmount: number;
+    currency: string;
+  };
+  completed: CreativeEarningPayment[];
+  failed: CreativeEarningPayment[];
+  gifting: CreativeEarningPayment[];
+};
 
 export async function getCreativeOverview() {
   const { data } = await apiClient.get<{ data: CreativeOverview }>("/events/creative/overview");
@@ -20,6 +54,11 @@ export async function getCreativeEventDetails(eventId: string) {
 
 export async function getCreativeAnalytics() {
   const { data } = await apiClient.get<{ data: CreativeAnalytics }>("/events/creative/analytics");
+  return data.data;
+}
+
+export async function getCreativeEarningsPayments() {
+  const { data } = await apiClient.get<{ data: CreativeEarningsPayments }>("/events/creative/earnings/payments");
   return data.data;
 }
 
