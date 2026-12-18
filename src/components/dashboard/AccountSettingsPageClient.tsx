@@ -30,6 +30,7 @@ import {
   type UpdateProfileDto,
 } from "@/services/profile";
 import { ApiErrorState, getApiFailure } from "@/components/dashboard/ApiErrorState";
+import { isCreativeProfileType } from "@/lib/dashboard/auth";
 
 type SettingsForm = {
   officialName: string;
@@ -225,7 +226,7 @@ export default function AccountSettingsPageClient() {
   });
   const profileType = String(profile?.user_type || "").toUpperCase();
   const isClientProfile = ["CLIENT", "GUEST_USER"].includes(profileType);
-  const isCreativeProfile = !isClientProfile;
+  const isCreativeProfile = isCreativeProfileType(profileType);
   const showOrganization = [
     "CLIENT",
     "CREATIVE_SUPPORTER",

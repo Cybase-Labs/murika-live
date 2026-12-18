@@ -48,22 +48,13 @@ import {
 import { getCurrentUserProfile } from '@/services/profile';
 import { getStreamUrl } from '@/utils/fileStreaming';
 import { isTokenExpired } from '@/utils/tokenUtils';
+import { isCreativeProfileType } from '@/lib/dashboard/auth';
 
 const NAV_FONT_FAMILY = 'var(--font-body)';
 
 const isUnauthorizedError = (error: unknown): boolean => {
   const status = (error as any)?.response?.status;
   return status === 401 || status === 403;
-};
-
-const normalizeAccountType = (value?: string | null) => {
-  return String(value || '').toUpperCase().replace(/-/g, '_');
-};
-
-const isCreativeAccountType = (value?: string | null) => {
-  const type = normalizeAccountType(value);
-
-  return type === 'CREATIVE_HUB' || type === 'CREATIVE_ARTIST';
 };
 
 type AccountMenuItem = {
@@ -401,7 +392,7 @@ export default function Header({ forceShow = false }: HeaderProps) {
       localStorage.getItem('profileType') ||
       sessionStorage.getItem('profileType');
 
-    return isCreativeAccountType(storedType) ? '/dashboard/creative' : '/dashboard';
+    return isCreativeProfileType(storedType) ? '/dashboard/creative' : '/dashboard';
   }, [profile?.userType, profile?.user_type]);
 
   const accountSettingsPath = useMemo(() => {

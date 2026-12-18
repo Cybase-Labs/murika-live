@@ -13,7 +13,7 @@ import RecentPaymentsSection from "./RecentPaymentsSection";
 
 export default function AudienceHomePageClient() {
   const { data, isPending, isFetching, error, refetch } = useQuery({
-    queryKey: ["audience-dashboard"],
+    queryKey: ["audience-dashboard", "home"],
     queryFn: async () => {
       const [summary, recentPayments] = await Promise.all([
         getAudienceDashboardSummary(),

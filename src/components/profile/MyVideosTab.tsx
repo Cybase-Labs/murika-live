@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   Play,
+  Plus,
   Search,
   Trash2,
   UploadCloud,
@@ -20,19 +21,22 @@ import {
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  createVodDirectUpload,
-  createVodMetadata,
   deleteVodVideo,
   formatVodMoney,
+  getMyVodPaymentsSummary,
   getVodThumbnail,
-  getVodUploadStatus,
   listVodVideos,
   updateVodVideo,
-  uploadVideoFileToMux,
   VodCurrency,
   VodVideo,
   VodVisibility,
 } from "@/services/vod";
+import VodUploadProgressPanel from "@/components/vod/VodUploadProgressPanel";
+import {
+  isVodUploadActive,
+  startVodUpload,
+  useVodUploadJob,
+} from "@/lib/vod-upload-manager";
 
 type Props = {
   locale: string;
@@ -478,13 +482,21 @@ export default function MyVideosTab({ locale, profile }: Props) {
   const [form, setForm] = useState<FormState>(emptyForm);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadStatusText, setUploadStatusText] = useState("");
-  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState("");
+  const activeJob = useVodUploadJob(activeJobId);
+  const isUploadingVideo = Boolean(activeJob && isVodUploadActive(activeJob));
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (showModal && activeJob?.phase === "completed") {
+      closeModal();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showModal, activeJob?.phase]);
 
   useEffect(() => {
     if (!showModal) return;
@@ -493,7 +505,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isUploadingVideo) {
+      if (event.key === "Escape") {
         closeModal();
       }
     };
@@ -505,7 +517,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
       window.removeEventListener("keydown", handleKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showModal, isUploadingVideo]);
+  }, [showModal]);
 
   const videosQuery = useQuery({
     queryKey: ["vod-videos"],
@@ -532,12 +544,26 @@ export default function MyVideosTab({ locale, profile }: Props) {
     });
   }, [myVideos, query]);
 
-  const paidCount = myVideos.filter((video) => video.isPaidContent).length;
-  const freeCount = myVideos.length - paidCount;
-  const totalValue = myVideos.reduce(
-    (sum, video) => sum + Number(video.amount || 0),
-    0,
-  );
+  const summaryQuery = useQuery({
+    queryKey: ["vod-payments-summary"],
+    queryFn: getMyVodPaymentsSummary,
+    staleTime: 30_000,
+  });
+  const paymentSummary = summaryQuery.data;
+  const summaryCurrency =
+    paymentSummary?.summary.currency ||
+    myVideos.find((video) => video.isPaidContent)?.currency ||
+    "RWF";
+  const summaryCount = (value?: number) => {
+    if (summaryQuery.isLoading) return "…";
+    if (summaryQuery.isError) return "—";
+    return String(value ?? 0);
+  };
+  const summaryMoney = (value?: number) => {
+    if (summaryQuery.isLoading) return "…";
+    if (summaryQuery.isError) return "—";
+    return formatVodMoney(value ?? 0, summaryCurrency as VodCurrency);
+  };
 
   useEffect(() => {
     if (!deleteTarget) return;
@@ -568,12 +594,20 @@ export default function MyVideosTab({ locale, profile }: Props) {
       });
       closeModal();
     },
+    onError: (error: any) => {
+      setUploadError(
+        error?.response?.data?.message ||
+          error?.message ||
+          "Failed to update this video. Please try again.",
+      );
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: deleteVodVideo,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vod-videos"] });
+      queryClient.invalidateQueries({ queryKey: ["vod-payments-summary"] });
       setDeleteTarget(null);
     },
   });
@@ -582,8 +616,8 @@ export default function MyVideosTab({ locale, profile }: Props) {
     setEditingVideo(null);
     setForm(emptyForm);
     setSelectedFile(null);
-    setUploadProgress(0);
-    setUploadStatusText("");
+    setActiveJobId(null);
+    setUploadError("");
     setShowModal(true);
   };
 
@@ -599,8 +633,8 @@ export default function MyVideosTab({ locale, profile }: Props) {
       isPaidContent: Boolean(video.isPaidContent),
     });
     setSelectedFile(null);
-    setUploadProgress(0);
-    setUploadStatusText("");
+    setActiveJobId(null);
+    setUploadError("");
     setShowModal(true);
   };
 
@@ -609,98 +643,64 @@ export default function MyVideosTab({ locale, profile }: Props) {
     setEditingVideo(null);
     setForm(emptyForm);
     setSelectedFile(null);
-    setUploadProgress(0);
-    setUploadStatusText("");
-    setIsUploadingVideo(false);
+    setActiveJobId(null);
+    setUploadError("");
   };
 
-  const pollUploadUntilReady = async (uploadId: string) => {
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      const status = await getVodUploadStatus(uploadId);
-
-      setUploadStatusText(status.status || "processing");
-
-      if (status.ready && status.muxAssetId) {
-        return status;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-    }
-
-    throw new Error(
-      "Video is still processing. Please try refreshing your videos in a few minutes.",
-    );
-  };
-
-  const handleCreate = async () => {
+  const handleCreate = () => {
     if (!selectedFile) {
-      alert("Please choose a video file.");
+      setUploadError("Please choose a video file.");
       return;
     }
 
     if (!form.title.trim()) {
-      alert("Video title is required.");
+      setUploadError("Video title is required.");
       return;
     }
 
     if (!form.description.trim()) {
-      alert("Video description is required.");
+      setUploadError("Video description is required.");
       return;
     }
 
-    setIsUploadingVideo(true);
-
-    try {
-      setUploadStatusText("Creating direct upload link...");
-      const directUpload = await createVodDirectUpload();
-
-      setUploadStatusText("Uploading to Mux...");
-      await uploadVideoFileToMux(
-        directUpload.uploadUrl,
-        selectedFile,
-        setUploadProgress,
-      );
-
-      setUploadStatusText("Processing video on Mux...");
-      const status = await pollUploadUntilReady(directUpload.uploadId);
-
-      setUploadStatusText("Saving video metadata...");
-      await createVodMetadata({
-        muxUploadId: directUpload.uploadId,
-        muxAssetId: status.muxAssetId,
-        title: form.title.trim(),
-        description: form.description.trim(),
-        visibility: form.visibility,
-        tags: splitTags(form.tags),
-        amount: form.isPaidContent ? Number(form.amount || 0) : 0,
-        currency: form.currency,
-        isPaidContent: form.isPaidContent,
-      });
-
-      await queryClient.invalidateQueries({ queryKey: ["vod-videos"] });
-      closeModal();
-    } catch (error: any) {
-      alert(
-        error?.response?.data?.message ||
-          error?.message ||
-          "Failed to upload video.",
-      );
-    } finally {
-      setIsUploadingVideo(false);
+    if (form.isPaidContent && Number(form.amount) <= 0) {
+      setUploadError("Set an amount greater than 0 for paid content.");
+      return;
     }
+
+    setUploadError("");
+
+    const job = startVodUpload({
+      file: selectedFile,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      visibility: form.visibility,
+      tags: splitTags(form.tags),
+      amount: form.isPaidContent ? Number(form.amount || 0) : 0,
+      currency: form.currency,
+      isPaidContent: form.isPaidContent,
+      queryClient,
+    });
+    setActiveJobId(job.id);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setUploadError("");
 
     if (editingVideo) {
       if (!form.title.trim()) {
-        alert("Video title is required.");
+        setUploadError("Video title is required.");
         return;
       }
 
       if (!form.description.trim()) {
-        alert("Video description is required.");
+        setUploadError("Video description is required.");
+        return;
+      }
+
+      if (form.isPaidContent && Number(form.amount) <= 0) {
+        setUploadError("Set an amount greater than 0 for paid content.");
         return;
       }
 
@@ -720,7 +720,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
       return;
     }
 
-    await handleCreate();
+    handleCreate();
   };
 
   const isSaving = updateMutation.isPending || isUploadingVideo;
@@ -739,7 +739,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
       aria-modal="true"
       aria-labelledby="video-modal-title"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isUploadingVideo) {
+        if (event.target === event.currentTarget) {
           closeModal();
         }
       }}
@@ -770,8 +770,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
               <button
                 type="button"
                 onClick={closeModal}
-                disabled={isUploadingVideo}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-950"
                 aria-label="Close video form"
               >
                 <X className="h-5 w-5" />
@@ -868,18 +867,44 @@ export default function MyVideosTab({ locale, profile }: Props) {
                           </div>
                         )}
 
-                        {isUploadingVideo && (
+                        {isUploadingVideo && activeJob && (
                           <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                            <div className="h-2 overflow-hidden rounded-full bg-white">
+                            <div className="flex items-center justify-between gap-3 text-xs font-medium text-slate-700">
+                              <span className="truncate">
+                                {activeJob.progress >= 100
+                                  ? activeJob.statusText || "Processing video"
+                                  : `${activeJob.statusText || "Uploading"} ${activeJob.fileName}`}
+                              </span>
+                              <span className="shrink-0 font-semibold text-slate-950">
+                                {activeJob.progress}%
+                              </span>
+                            </div>
+
+                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
                               <div
-                                className="h-full rounded-full bg-[#f71849] transition-all"
-                                style={{ width: `${uploadProgress}%` }}
+                                className={`h-full rounded-full bg-[#f71849] transition-all ${
+                                  activeJob.progress >= 100 ? "animate-pulse" : ""
+                                }`}
+                                style={{ width: `${activeJob.progress}%` }}
                               />
                             </div>
 
                             <p className="mt-2 text-xs font-normal text-slate-500">
-                              {uploadStatusText || "Uploading..."}{" "}
-                              {uploadProgress}%
+                              {activeJob.progress < 100 &&
+                              activeJob.loadedBytes &&
+                              activeJob.totalBytes
+                                ? `${(activeJob.loadedBytes / (1024 * 1024)).toFixed(1)} MB of ${(
+                                    activeJob.totalBytes /
+                                    (1024 * 1024)
+                                  ).toFixed(1)} MB uploaded`
+                                : activeJob.progress >= 100
+                                  ? "Upload complete — finishing processing on Mux."
+                                  : "Starting upload…"}
+                            </p>
+
+                            <p className="mt-1 text-[11px] font-normal text-slate-400">
+                              You can close this window — the upload keeps running and its
+                              progress stays visible on this page.
                             </p>
                           </div>
                         )}
@@ -1023,6 +1048,15 @@ export default function MyVideosTab({ locale, profile }: Props) {
                         />
                       </span>
                     </label>
+
+                    {(uploadError || (activeJob?.phase === "failed" ? activeJob.error : "")) && (
+                      <div
+                        role="alert"
+                        className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
+                      >
+                        {uploadError || activeJob?.error}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1110,10 +1144,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
                 <button
                   type="button"
                   onClick={closeModal}
-                  disabled={isUploadingVideo}
-                  className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                 >
-                  Cancel
+                  {isUploadingVideo ? "Close" : "Cancel"}
                 </button>
 
                 <button
@@ -1134,47 +1167,81 @@ export default function MyVideosTab({ locale, profile }: Props) {
 
   return (
     <section className="space-y-6">
-      <button
-        type="button"
-        className="hidden"
-        data-add-video-button="true"
-        onClick={openCreateModal}
-      />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight text-gray-950">
+            My videos
+          </h2>
+          <p className="mt-1 text-sm font-normal text-gray-500">
+            On-demand videos posted from this account. Upload a new video or manage
+            the ones already published.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          data-add-video-button="true"
+          onClick={openCreateModal}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#f71849] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742]"
+        >
+          <Plus className="h-4 w-4" />
+          Add video
+        </button>
+      </div>
+
+      <VodUploadProgressPanel variant="profile" />
 
       <div className="grid gap-4 md:grid-cols-4">
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Videos
+            Total earned
           </p>
-          <p className="mt-2 text-3xl font-semibold text-gray-950">
-            {myVideos.length}
+          <p className="mt-2 text-2xl font-semibold text-gray-950">
+            {summaryMoney(paymentSummary?.summary.totalEarned)}
           </p>
-        </div>
-
-        <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Paid
-          </p>
-          <p className="mt-2 text-3xl font-semibold text-gray-950">
-            {paidCount}
+          <p className="mt-1 text-xs text-gray-500">
+            From completed video payments
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Free
+            Buyers
           </p>
           <p className="mt-2 text-3xl font-semibold text-gray-950">
-            {freeCount}
+            {summaryCount(paymentSummary?.buyersCount)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            People who paid for your videos
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Listed value
+            Purchases
           </p>
-          <p className="mt-2 text-xl font-semibold text-gray-950">
-            {formatVodMoney(totalValue)}
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {summaryCount(paymentSummary?.summary.completedCount)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            Completed video payments
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+            Pending
+          </p>
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {summaryCount(paymentSummary?.summary.pendingCount)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            {summaryQuery.isLoading || summaryQuery.isError
+              ? "Awaiting confirmation"
+              : `${formatVodMoney(
+                  paymentSummary?.summary.pendingAmount ?? 0,
+                  summaryCurrency as VodCurrency,
+                )} awaiting confirmation`}
           </p>
         </div>
       </div>

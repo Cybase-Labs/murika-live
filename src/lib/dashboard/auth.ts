@@ -51,6 +51,10 @@ function normalizeRole(value?: string | null): DashboardUserRole {
       "creative-artist",
       "creative_hub",
       "creative-hub",
+      "creative_supporter",
+      "creative-supporter",
+      "creative_supporter_company",
+      "creative-supporter-company",
     ].includes(role)
   ) {
     return "creative";

@@ -827,7 +827,13 @@ export const uploadFile = async (
             },
         }
     );
-    return response.data;
+    const uploadedFile = response.data;
+    const id = uploadedFile.id || uploadedFile.data?.id;
+    if (!id) {
+        throw new Error('File upload response did not include a file ID');
+    }
+
+    return { ...uploadedFile, id };
 };
 
 /**

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, ChevronLeft, Compass } from 'lucide-react';
+import { Building2, Check, ChevronLeft, Compass, HandHeart } from 'lucide-react';
 import { UserType } from '@/services/profile';
 import AuthArtworkImage from './auth/AuthArtworkImage';
 import Link from 'next/link';
@@ -69,6 +69,22 @@ export default function ProfileTypeSelectionModal({
             <path strokeLinecap="round" strokeLinejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128A2.25 2.25 0 002.25 18h15.75a2.25 2.25 0 002.247-2.16c.895-1.08 1.54-2.41 1.54-3.852 0-3.192-2.694-5.776-6-5.776-1.324 0-2.55.324-3.6.93m-9.5 11.25c.302-4.603 4.227-8.18 8.95-8.18s8.648 3.577 8.95 8.18M9 12.75a3 3 0 11-6 0 3 3 0 016 0zm9 0a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         ),
+      },
+      {
+        id: UserType.CREATIVE_HUB,
+        label: tc('creativeHub') || 'Creative Hub',
+        description:
+          t('profileTypeCreativeHubDescription') ||
+          'Represent a creative team, run a venue, and host events',
+        icon: <Building2 className="w-7 h-7" strokeWidth={1.7} />,
+      },
+      {
+        id: UserType.CREATIVE_SUPPORTER,
+        label: tc('creativeSupport') || 'Creative Support',
+        description:
+          t('profileTypeCreativeSupportDescription') ||
+          'Provide support services to creative professionals and host community events',
+        icon: <HandHeart className="w-7 h-7" strokeWidth={1.7} />,
       },
       {
         id: UserType.GUEST_USER,

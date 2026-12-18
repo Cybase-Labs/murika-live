@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useLocale } from "next-intl";
+import { ArrowUpRight, Film, Lock, Plus } from "lucide-react";
+
+import { DataCard, EmptyState } from "@/components/dashboard";
+import { getVodThumbnail, isPaidVodVideo } from "@/services/vod";
+
+import { formatVodPrice } from "../videos/vod-helpers";
+import { useMyVodVideos } from "../videos/useMyVodVideos";
+
+export default function VideosOnDemandSection() {
+  const locale = useLocale();
+  const { videos, isLoading, error } = useMyVodVideos();
+
+  if (error) return null;
+
+  const visible = videos.slice(0, 4);
+  const href = `/${locale}/dashboard/creative/videos`;
+
+  return (
+    <DataCard
+      eyebrow="On demand"
+      title="Videos on Demand"
+      description="Videos you have published. Open a video to see its payments."
+      action={
+        <Link
+          href={href}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-primary transition hover:gap-3"
+        >
+          View all
+          <ArrowUpRight className="h-4 w-4" />
+        </Link>
+      }
+    >
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-[190px] animate-pulse rounded-2xl border border-border bg-background-elevated"
+            />
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={Film}
+          title="No videos on demand yet"
+          description="Upload an on-demand video from your content library to start sharing or selling recordings."
+          className="min-h-[180px]"
+          action={
+            <Link
+              href={href}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" />
+              Add a video
+            </Link>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {visible.map((video) => {
+            const paid = isPaidVodVideo(video);
+            return (
+              <Link
+                key={video.id}
+                href={href}
+                className="group overflow-hidden rounded-2xl border border-border bg-background-elevated/60 transition hover:border-primary/40 hover:bg-background-elevated"
+              >
+                <div className="relative aspect-video overflow-hidden bg-background-elevated">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getVodThumbnail(video)}
+                    alt={video.title}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white ring-1 ring-white/20 backdrop-blur">
+                    {paid ? (
+                      <>
+                        <Lock className="h-3 w-3" />
+                        Paid
+                      </>
+                    ) : (
+                      "Free"
+                    )}
+                  </span>
+                  <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white ring-1 ring-white/20 backdrop-blur">
+                    {paid ? formatVodPrice(video.amount, video.currency) : "Free"}
+                  </span>
+                </div>
+                <div className="p-3">
+                  <p className="truncate text-sm font-semibold text-text">
+                    {video.title || "Untitled video"}
+                  </p>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">
+                    {video.description || "No description"}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </DataCard>
+  );
+}

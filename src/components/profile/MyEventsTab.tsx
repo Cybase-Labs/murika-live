@@ -286,9 +286,10 @@ const statusConfig: Record<string, { label: string; classes: string; icon: React
 interface MyEventsTabProps {
   profileId: string
   locale: string
+  canHostEvents: boolean
 }
 
-export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
+export default function MyEventsTab({ profileId, locale, canHostEvents }: MyEventsTabProps) {
   const queryClient = useQueryClient()
 
   const [filters, setFilters] = useState({ search: '', sortBy: 'startAt', sortOrder: 'DESC' })
@@ -389,12 +390,14 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
               onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
               className="w-full sm:w-72 px-5 py-3 bg-white border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
-            <Link href={`/${locale}/events/create`}>
-              <button className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-2xl text-sm font-black uppercase tracking-[0.2em] shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all whitespace-nowrap">
-                <Plus className="w-4 h-4" />
-                Create Event
-              </button>
-            </Link>
+            {canHostEvents && (
+              <Link href={`/${locale}/events/create`}>
+                <button className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-2xl text-sm font-black uppercase tracking-[0.2em] shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all whitespace-nowrap">
+                  <Plus className="w-4 h-4" />
+                  Create Event
+                </button>
+              </Link>
+            )}
           </div>
 
           {/* Success toast */}
@@ -438,14 +441,18 @@ export default function MyEventsTab({ profileId, locale }: MyEventsTabProps) {
               </div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">No events yet</h3>
               <p className="text-sm text-gray-500 mb-6 max-w-xs">
-                You haven't created any events yet. Start by creating your first event!
+                {canHostEvents
+                  ? "You haven't created any events yet. Start by creating your first event!"
+                  : "No events have been created yet."}
               </p>
-              <Link href={`/${locale}/events/create`}>
-                <button className="flex items-center gap-2 px-6 py-3 bg-[#d81440] text-white rounded-xl font-semibold hover:bg-primary transition-colors">
-                  <Plus className="w-4 h-4" />
-                  Create Your First Event
-                </button>
-              </Link>
+              {canHostEvents && (
+                <Link href={`/${locale}/events/create`}>
+                  <button className="flex items-center gap-2 px-6 py-3 bg-[#d81440] text-white rounded-xl font-semibold hover:bg-primary transition-colors">
+                    <Plus className="w-4 h-4" />
+                    Create Your First Event
+                  </button>
+                </Link>
+              )}
             </div>
           ) : (
             /* ── Event grid ───────────────────────────────────────────────────── */

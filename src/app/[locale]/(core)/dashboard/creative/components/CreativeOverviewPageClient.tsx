@@ -17,6 +17,7 @@ import CreativeSummaryCards from "./CreativeSummaryCards";
 import EventPerformanceBreakdown from "./EventPerformanceBreakdown";
 import CreativeViewersByEvent from "./CreativeViewersByEvent";
 import UpcomingStreamsSection from "./UpcomingStreamsSection";
+import VideosOnDemandSection from "./VideosOnDemandSection";
 import StreamCredentialsModal from "../events/components/StreamCredentialsModal";
 import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
@@ -35,7 +36,7 @@ export default function CreativeOverviewPageClient() {
   });
 
   const audienceQuery = useQuery({
-    queryKey: ["audience-dashboard"],
+    queryKey: ["audience-dashboard", "summary"],
     queryFn: getAudienceDashboardSummary,
     staleTime: 15_000,
     refetchInterval: 30_000,
@@ -97,6 +98,8 @@ export default function CreativeOverviewPageClient() {
           <CreativeHeroEventCard event={nextEvent} onGoLive={setCredentialsEvent} />
 
           <UpcomingStreamsSection events={remainingEvents} />
+
+          <VideosOnDemandSection />
           {analyticsQuery.isPending ? (
             <div className="space-y-5">
               <div className="h-64 animate-pulse rounded-[20px] border border-border bg-background-elevated" />

@@ -96,6 +96,13 @@ const CreativeSupporterPersonalInfo = forwardRef((
   const [validatingFields, setValidatingFields] = useState<Record<string, boolean>>({});
   const debouncedUsername = useDebounce(data.username, 800);
   const debouncedPhone = useDebounce(data.phoneNumber, 800);
+  const dataRef = React.useRef(data);
+  dataRef.current = data;
+
+  const emitChange = (nextData: CreativeSupporterProfileData) => {
+    dataRef.current = nextData;
+    onChange(nextData);
+  };
 
   // Category selection state
   const [categories, setCategories] = useState<ProfessionalCategory[]>([]);
@@ -176,7 +183,7 @@ const CreativeSupporterPersonalInfo = forwardRef((
   };
 
   const handleFieldChange = (field: keyof CreativeSupporterProfileData, value: string) => {
-    onChange({ ...data, [field]: value });
+    emitChange({ ...dataRef.current, [field]: value });
     setTouched({ ...touched, [field]: true });
 
     const error = validateFieldSync(field, value);
@@ -600,9 +607,32 @@ const CreativeSupporterPersonalInfo = forwardRef((
   };
 
   const handleSubmit = async () => {
-    if (selectedTitleIds.length === 0 && selectedCategoryIds.length === 0) {
-      setErrors(prev => ({ ...prev, title: t('professionalTitleRequired') || 'Please select at least one professional title' }));
-      setTouched(prev => ({ ...prev, title: true }));
+    const hasTitleOrCategory =
+      selectedTitleIds.length > 0 ||
+      selectedCategoryIds.length > 0 ||
+      Boolean(data.title?.trim());
+    const submissionErrors: Record<string, string> = {};
+    for (const field of requiredFields) {
+      const value = data[field]?.toString() ?? '';
+      const fieldError =
+        field === 'title' && hasTitleOrCategory
+          ? undefined
+          : validateFieldSync(field, value);
+      if (fieldError) {
+        submissionErrors[field] = fieldError;
+      } else if (errors[field] && !(field === 'title' && hasTitleOrCategory)) {
+        submissionErrors[field] = errors[field];
+      }
+    }
+
+    setTouched((prev) => ({
+      ...prev,
+      ...Object.fromEntries(requiredFields.map((field) => [field, true])),
+    }));
+
+    if (Object.keys(submissionErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...submissionErrors }));
+      onValidationChange(false);
       return;
     }
 
@@ -732,22 +762,22 @@ const CreativeSupporterPersonalInfo = forwardRef((
       setProfileImageToCrop(null);
     }
 
-    const objectUrl = URL.createObjectURL(croppedFile);
-    setProfilePreviewUrl(objectUrl);
-
-    if (data.profileImageFileId) {
-      try {
-        await deleteFile(data.profileImageFileId);
-      } catch (error) {
-        console.error('Error deleting existing profile image:', error);
-      }
-    }
-
     setUploadingProfile(true);
     try {
       const response = await uploadFile(croppedFile, FileType.PROFILE_IMAGE, 'Profile Image');
       const fileId = response.id || response.data?.id || '';
+      if (!fileId) throw new Error('Upload finished without a file id');
+
+      const previousProfileImageId = dataRef.current.profileImageFileId;
+      setProfilePreviewUrl(URL.createObjectURL(croppedFile));
       handleFieldChange('profileImageFileId', fileId);
+      if (previousProfileImageId && previousProfileImageId !== fileId) {
+        try {
+          await deleteFile(previousProfileImageId);
+        } catch (error) {
+          console.error('Error deleting existing profile image:', error);
+        }
+      }
       toast.success('Profile image uploaded successfully');
     } catch (error) {
       console.error('Error uploading profile image:', error);
@@ -793,24 +823,22 @@ const CreativeSupporterPersonalInfo = forwardRef((
       setBannerImageToCrop(null);
     }
 
-    // Create preview URL for the cropped image
-    const objectUrl = URL.createObjectURL(croppedFile);
-    setBannerPreviewUrl(objectUrl);
-
-    // Delete existing banner image if any
-    if (data.bannerImageFileId) {
-      try {
-        await deleteFile(data.bannerImageFileId);
-      } catch (error) {
-        console.error('Error deleting existing banner image:', error);
-      }
-    }
-
     setUploadingBanner(true);
     try {
       const response = await uploadFile(croppedFile, FileType.BANNER_IMAGE, 'Banner Image');
       const fileId = response.id || response.data?.id || '';
+      if (!fileId) throw new Error('Upload finished without a file id');
+
+      const previousBannerImageId = dataRef.current.bannerImageFileId;
+      setBannerPreviewUrl(URL.createObjectURL(croppedFile));
       handleFieldChange('bannerImageFileId', fileId);
+      if (previousBannerImageId && previousBannerImageId !== fileId) {
+        try {
+          await deleteFile(previousBannerImageId);
+        } catch (error) {
+          console.error('Error deleting existing banner image:', error);
+        }
+      }
       toast.success('Banner image uploaded successfully');
     } catch (error) {
       console.error('Error uploading banner image:', error);
@@ -830,9 +858,10 @@ const CreativeSupporterPersonalInfo = forwardRef((
   };
 
   const handleDeleteProfile = async () => {
-    if (data.profileImageFileId) {
+    const fileId = dataRef.current.profileImageFileId;
+    if (fileId) {
       try {
-        await deleteFile(data.profileImageFileId);
+        await deleteFile(fileId);
         handleFieldChange('profileImageFileId', '');
         setProfilePreviewUrl(null);
       } catch (error) {
@@ -842,9 +871,10 @@ const CreativeSupporterPersonalInfo = forwardRef((
   };
 
   const handleDeleteBanner = async () => {
-    if (data.bannerImageFileId) {
+    const fileId = dataRef.current.bannerImageFileId;
+    if (fileId) {
       try {
-        await deleteFile(data.bannerImageFileId);
+        await deleteFile(fileId);
         handleFieldChange('bannerImageFileId', '');
         setBannerPreviewUrl(null);
       } catch (error) {
@@ -1306,7 +1336,7 @@ const CreativeSupporterPersonalInfo = forwardRef((
             id="isPhonePublic"
             checked={data.isPhonePublic || false}
             onChange={(e) =>
-              onChange({ ...data, isPhonePublic: e.target.checked })
+              emitChange({ ...dataRef.current, isPhonePublic: e.target.checked })
             }
           />
         </div>
