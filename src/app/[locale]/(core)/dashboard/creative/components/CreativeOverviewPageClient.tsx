@@ -105,11 +105,21 @@ export default function CreativeOverviewPageClient() {
             }}
           />
 
-          <CreativeHeroEventCard event={nextEvent} onGoLive={setCredentialsEvent} />
+          {nextEvent ? (
+            <>
+              <CreativeHeroEventCard event={nextEvent} onGoLive={setCredentialsEvent} />
 
-          <UpcomingStreamsSection events={remainingEvents} />
+              <UpcomingStreamsSection events={remainingEvents} />
 
-          <VideosOnDemandSection />
+              <VideosOnDemandSection />
+            </>
+          ) : (
+            <>
+              <VideosOnDemandSection />
+
+              <CreativeHeroEventCard event={nextEvent} onGoLive={setCredentialsEvent} />
+            </>
+          )}
           {analyticsQuery.isPending ? (
             <div className="space-y-5">
               <div className="h-64 animate-pulse rounded-[20px] border border-border bg-background-elevated" />
