@@ -36,7 +36,6 @@ import {
   MoreVertical,
   Play,
   Plus,
-  Radio,
   RefreshCw,
   Share2,
   ThumbsUp,
@@ -2341,6 +2340,7 @@ function InlineRail({
   hasMore = false,
   isLoadingMore = false,
   onReachEnd,
+  hideWhenEmpty = false,
 }: {
   title: string;
   ctaLabel?: string;
@@ -2351,6 +2351,7 @@ function InlineRail({
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onReachEnd?: () => void;
+  hideWhenEmpty?: boolean;
 }) {
   const {
     railRef,
@@ -2383,6 +2384,8 @@ function InlineRail({
       onReachEnd();
     }
   }, [hasMore, isLoadingMore, onReachEnd, railRef]);
+
+  if (hideWhenEmpty) return null;
 
   const handleRailScroll = () => {
     maybeLoadMore();
@@ -2537,30 +2540,6 @@ function RailUnavailableState({
         )}
       </div>
     </div>
-  );
-}
-
-function EmptyRailMessage({
-  title,
-  message,
-  icon,
-  actionLabel,
-  onAction,
-}: {
-  title: string;
-  message: string;
-  icon: ComponentType<{ className?: string }>;
-  actionLabel?: string;
-  onAction?: () => void;
-}) {
-  return (
-    <RailUnavailableState
-      title={title}
-      message={message}
-      icon={icon}
-      actionLabel={actionLabel}
-      onAction={onAction}
-    />
   );
 }
 
@@ -3853,6 +3832,13 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
     </>
   );
 
+  const showLiveRail =
+    isLoadingLive || Boolean(livestreamError) || mappedLivestreamsWithViewerCounts.length > 0;
+  const showUpcomingRail =
+    isLoadingUpcoming || Boolean(upcomingError) || mappedUpcomingWithViewerCounts.length > 0;
+  const showRecentLiveRail =
+    isLoadingRecentLive || Boolean(recentLiveError) || mappedRecentLivestreams.length > 0;
+
   return (
     <main className="landing-page relative min-h-screen overflow-hidden bg-gradient-to-br from-[#05050b] via-[#0f0b10] to-[#120b0a] text-white [--page-gutter:1.5rem] sm:[--page-gutter:2rem] md:[--page-gutter:3rem] lg:[--page-gutter:max(4rem,calc((100vw-80rem)/2))]">
       <style jsx global>{`
@@ -4099,6 +4085,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
       <div className="landing-content relative z-10 bg-[linear-gradient(180deg,#05050b_0%,#07060f_28%,#09070f_100%)] pb-16 pt-6 sm:pb-20 sm:pt-8 lg:pb-24 lg:pt-10">
         <InlineRail
           title="Live on Murika"
+          hideWhenEmpty={!showLiveRail}
           ctaLabel={safeT('top10.seeAll', 'View all')}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/live`)}
           resetKey={`${mappedLivestreamsWithViewerCounts.length}-${hasNextLivePage ? 'more' : 'done'}`}
@@ -4122,7 +4109,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 })
               }
             />
-          ) : mappedLivestreamsWithViewerCounts.length > 0 ? (
+          ) : (
             <>
               {mappedLivestreamsWithViewerCounts.map((item, index) => (
                 <ShowRailCard
@@ -4147,19 +4134,12 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 </div>
               )}
             </>
-          ) : (
-            <EmptyRailMessage
-              title="Nothing live right now"
-              message="Browse upcoming broadcasts and come back when a show goes live."
-              icon={Radio}
-              actionLabel="Browse upcoming"
-              onAction={() => router.push(`/${locale}/browse/see-all/upcoming`)}
-            />
           )}
         </InlineRail>
 
         <InlineRail
           title="Live Soon"
+          hideWhenEmpty={!showUpcomingRail}
           ctaLabel={safeT('top10.seeAll', 'View all')}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/upcoming`)}
           resetKey={`${mappedUpcomingWithViewerCounts.length}-${hasNextUpcomingPage ? 'more' : 'done'}`}
@@ -4183,7 +4163,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 })
               }
             />
-          ) : mappedUpcomingWithViewerCounts.length > 0 ? (
+          ) : (
             <>
               {mappedUpcomingWithViewerCounts.map((item, index) => (
                 <ShowRailCard
@@ -4207,16 +4187,10 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 </div>
               )}
             </>
-          ) : (
-            <EmptyRailMessage
-              title="No upcoming streams yet"
-              message="New broadcasts will appear here as soon as they are scheduled."
-              icon={CalendarClock}
-            />
           )}
         </InlineRail>
 
-        <div className="mb-10">
+        <div className="mb-10 empty:hidden">
           <VideosOnDemandSection
             locale={locale}
             seeAllHref={`/${locale}/browse/see-all/vod`}
@@ -4228,6 +4202,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
 
         <InlineRail
           title="Recent Live Streams"
+          hideWhenEmpty={!showRecentLiveRail}
           ctaOnClick={() => router.push(`/${locale}/browse/see-all/recent-live`)}
           ctaLabel={safeT('top10.seeAll', 'View all')}
           resetKey={`${mappedRecentLivestreams.length}-${hasNextRecentLivePage ? 'more' : 'done'}`}
@@ -4251,7 +4226,7 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 })
               }
             />
-          ) : mappedRecentLivestreams.length > 0 ? (
+          ) : (
             <>
               {mappedRecentLivestreams.map((item, index) => (
                 <ShowRailCard
@@ -4275,12 +4250,6 @@ export default function BrowsePageClient({ locale }: BrowsePageClientProps) {
                 </div>
               )}
             </>
-          ) : (
-            <EmptyRailMessage
-              title="No recent streams yet"
-              message="Recently ended broadcasts will appear here after a show finishes."
-              icon={Radio}
-            />
           )}
         </InlineRail>
 
