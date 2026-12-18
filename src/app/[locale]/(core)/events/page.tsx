@@ -26,6 +26,7 @@ import { getStreamUrl } from '@/utils/fileStreaming'
 import { CardsGridSkeleton } from '@/components/common/skeleton'
 import axios from 'axios'
 import { getAuthToken } from '@/services/auth'
+import { isCreativeProfileType } from '@/lib/dashboard/auth'
 
 
 const fetchEvents = async ({ pageParam = 1, queryKey }: any) => {
@@ -54,7 +55,7 @@ function EventsPage() {
   const locale = useLocale()
   const t = useTranslations('landing')
   const isLoggedIn = Boolean(getAuthToken())
-  const [storedRole, setStoredRole] = useState<string | null>(null)
+  const [canHostEvents, setCanHostEvents] = useState(false)
 
   const [filters, setFilters] = useState({
     search: '',
@@ -85,7 +86,13 @@ function EventsPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    setStoredRole(localStorage.getItem('userRole'))
+    const storedProfileType =
+      localStorage.getItem('selectedProfileType') ||
+      sessionStorage.getItem('selectedProfileType') ||
+      localStorage.getItem('profileType') ||
+      sessionStorage.getItem('profileType') ||
+      localStorage.getItem('userRole')
+    setCanHostEvents(isCreativeProfileType(storedProfileType))
   }, [])
 
   useEffect(() => {
@@ -332,23 +339,27 @@ function EventsPage() {
                 </p>
               </div>
 
-              <Link href={`/${locale}/events/create`}>
-                <button className="hidden lg:flex items-center gap-2 px-8 py-4 bg-white text-[#d81440] rounded-2xl hover:shadow-2xl transition-all duration-300 font-semibold hover:scale-105">
-                  <Plus className="w-4 h-4" />
-                  {t('eventsCreateEvent')}
-                </button>
-              </Link>
+              {canHostEvents && (
+                <Link href={`/${locale}/events/create`}>
+                  <button className="hidden lg:flex items-center gap-2 px-8 py-4 bg-white text-[#d81440] rounded-2xl hover:shadow-2xl transition-all duration-300 font-semibold hover:scale-105">
+                    <Plus className="w-4 h-4" />
+                    {t('eventsCreateEvent')}
+                  </button>
+                </Link>
+              )}
             </div>
           </div>
 
 
           {/* Mobile Create Button */}
-          <Link href={`/${locale}/events/create`}>
-            <button className="lg:hidden w-full mb-6 flex items-center justify-center gap-2 px-6 py-3 bg-[#d81440] text-white rounded-xl hover:bg-primary transition-colors">
-              <Plus className="w-4 h-4" />
-              {t('eventsCreateEvent')}
-            </button>
-          </Link>
+          {canHostEvents && (
+            <Link href={`/${locale}/events/create`}>
+              <button className="lg:hidden w-full mb-6 flex items-center justify-center gap-2 px-6 py-3 bg-[#d81440] text-white rounded-xl hover:bg-primary transition-colors">
+                <Plus className="w-4 h-4" />
+                {t('eventsCreateEvent')}
+              </button>
+            </Link>
+          )}
 
           {/* Filters */}
           <div className="space-y-3 mb-8">

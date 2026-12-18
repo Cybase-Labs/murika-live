@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bell,
   CalendarDays,
+  Film,
   Heart,
   Home,
   PlayCircle,
@@ -33,6 +34,7 @@ export const audienceNavItems: DashboardNavItem[] = [
 export const creativeNavItems: DashboardNavItem[] = [
   { label: "Overview", href: "/dashboard/creative", icon: BarChart3 },
   { label: "My Events", href: "/dashboard/creative/events", icon: CalendarDays },
+  { label: "Videos on Demand", href: "/dashboard/creative/videos", icon: Film },
   { label: "My Earnings", href: "/dashboard/creative/payouts", icon: WalletCards },
   { label: "Payments History", href: "/dashboard/payments", icon: Receipt },
   { label: "Followers", href: "/dashboard/creative/followers", icon: Heart },

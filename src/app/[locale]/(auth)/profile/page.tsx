@@ -92,6 +92,7 @@ import ProfileTabEmptyState from '@/components/profile/ProfileTabEmptyState';
 import MyVideosTab from '@/components/profile/MyVideosTab';
 import { CvPortfolioRadioPrompt } from '@/components/SkillsStep';
 import { ApiErrorState } from '@/components/dashboard/ApiErrorState';
+import { isCreativeProfileType } from '@/lib/dashboard/auth';
 
 type TabType =
   | 'posts'
@@ -1004,6 +1005,11 @@ function ProfilePage() {
     );
   }, [normalizedUserType, normalizedProfileType]);
 
+  const canHostEvents = useMemo(
+    () => isCreativeProfileType(userType) || isCreativeProfileType(profileType),
+    [userType, profileType],
+  );
+
   const canPostJobs = useMemo(() => {
     return isClientUser || isCreativeSupporter;
   }, [isClientUser, isCreativeSupporter]);
@@ -1821,7 +1827,7 @@ function ProfilePage() {
           </Link>
         )}
 
-        {tab === 'my-events' && profileId && (
+        {tab === 'my-events' && profileId && canHostEvents && (
           <Link
             href={`/${locale}/events/create`}
             className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 md:w-auto"
@@ -2104,7 +2110,7 @@ function ProfilePage() {
     }
 
     if (tab === "my-events" && profileId) {
-      return <MyEventsTab profileId={profileId} locale={locale} />;
+      return <MyEventsTab profileId={profileId} locale={locale} canHostEvents={canHostEvents} />;
     }
 
     if (tab === "my-videos" && profileId) {

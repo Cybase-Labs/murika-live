@@ -21,6 +21,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { Eye, EyeOff } from 'lucide-react';
 import AuthArtworkImage from '@/components/auth/AuthArtworkImage';
 import Logo from '@/components/common/logo';
+import { isCreativeProfileType } from '@/lib/dashboard/auth';
 
 export default function PasswordLogin() {
   const router = useRouter();
@@ -89,12 +90,8 @@ export default function PasswordLogin() {
     [locale, getSafeRedirectPath]
   );
 
-  const isCreativeUserType = (userType?: string | null) => {
-    return userType === 'CREATIVE_HUB' || userType === 'CREATIVE_ARTIST';
-  };
-
   const resolvePostAuthPath = (userType?: string | null) => {
-    if (isCreativeUserType(userType)) {
+    if (isCreativeProfileType(userType)) {
       return creativeDashboardPath;
     }
 

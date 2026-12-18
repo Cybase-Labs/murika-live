@@ -31,6 +31,7 @@ import {
 import { uploadFile } from "@/services/resource-categories";
 import { getCurrentUserProfile } from "@/services/profile";
 import { getApiErrorMessage, isMissingProfileError } from "@/lib/api-error";
+import { isCreativeProfileType } from "@/lib/dashboard/auth";
 import Loading from "@/components/Loading";
 
 type TicketOptionForm = {
@@ -197,6 +198,7 @@ function CreateEventPage() {
   const [uploadedImageUrl, setUploadedImageUrl] = useState("");
 
   const [profileChecked, setProfileChecked] = useState(false);
+  const [canHostEvents, setCanHostEvents] = useState(false);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -225,13 +227,24 @@ function CreateEventPage() {
 
     const checkProfile = async () => {
       try {
-        await getCurrentUserProfile();
+        const response = await getCurrentUserProfile();
+        if (cancelled) return;
+
+        if (!isCreativeProfileType(response.data?.user_type)) {
+          router.replace(`/${locale}/dashboard`);
+          return;
+        }
+
+        setCanHostEvents(true);
       } catch (error) {
         if (cancelled) return;
         if (isMissingProfileError(error)) {
           router.push(`/${locale}/complete-profile`);
           return;
         }
+        console.error("Could not verify event-host access:", error);
+        toast.error(getApiErrorMessage(error, "Could not verify event-host access."));
+        router.replace(`/${locale}/dashboard`);
       } finally {
         if (!cancelled) setProfileChecked(true);
       }
@@ -504,7 +517,7 @@ function CreateEventPage() {
     createMutation.mutate(buildPayload());
   };
 
-  if (!profileChecked) {
+  if (!profileChecked || !canHostEvents) {
     return <Loading message="Checking your profile..." />;
   }
 

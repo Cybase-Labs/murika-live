@@ -137,6 +137,36 @@ export type VodPayment = {
 
 export type VodPaymentProvider = 'irembo' | 'mobile_money';
 
+export type VodVideoPayment = {
+  id: string;
+  userId?: string | null;
+  payerName?: string | null;
+  payerEmail?: string | null;
+  payerPhone?: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  paymentMethod?: string | null;
+  provider?: string | null;
+  paymentCode?: string | null;
+  createdAt: string;
+};
+
+export type VodVideoPayments = {
+  videoId: string;
+  title?: string | null;
+  isPaidContent: boolean;
+  amount: number;
+  currency: string;
+  summary: {
+    totalCount: number;
+    completedCount: number;
+    totalEarned: number;
+    currency: string;
+  };
+  payments: VodVideoPayment[];
+};
+
 export type PayVodPayload = {
   phone?: string;
   provider?: VodPaymentProvider;
@@ -230,10 +260,61 @@ export async function getVodUploadStatus(uploadId: string) {
   return unwrap<VodUploadStatus>(response);
 }
 
+/**
+ * Polls Mux upload status with exponential backoff (1s → max 8s) instead of a
+ * fixed interval, so long processing runs don't spam the API.
+ */
+export async function waitForVodUploadReady(
+  uploadId: string,
+  options: {
+    onStatus?: (status: VodUploadStatus) => void;
+    initialDelayMs?: number;
+    maxDelayMs?: number;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+  } = {},
+) {
+  const {
+    onStatus,
+    initialDelayMs = 1000,
+    maxDelayMs = 8000,
+    timeoutMs = 20 * 60 * 1000,
+    signal,
+  } = options;
+  const startedAt = Date.now();
+  let delay = initialDelayMs;
+
+  while (true) {
+    if (signal?.aborted) {
+      throw new Error('Upload cancelled.');
+    }
+
+    const status = await getVodUploadStatus(uploadId);
+    onStatus?.(status);
+
+    if (status.status === 'errored' || status.status === 'timed_out' || status.status === 'cancelled') {
+      throw new Error('Mux could not process this video. Please try uploading it again.');
+    }
+
+    if (status.ready && status.muxAssetId) {
+      return status;
+    }
+
+    if (Date.now() - startedAt >= timeoutMs) {
+      throw new Error(
+        'Video is still processing on Mux. Refresh your videos in a few minutes.',
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = Math.min(Math.round(delay * 1.5), maxDelayMs);
+  }
+}
+
 export async function uploadVideoFileToMux(
   uploadUrl: string,
   file: File,
-  onProgress?: (progress: number) => void
+  onProgress?: (progress: number, loadedBytes?: number, totalBytes?: number) => void
 ) {
   await axios.put(uploadUrl, file, {
     headers: {
@@ -241,9 +322,34 @@ export async function uploadVideoFileToMux(
     },
     onUploadProgress: event => {
       if (!event.total) return;
-      onProgress?.(Math.round((event.loaded / event.total) * 100));
+      onProgress?.(
+        Math.round((event.loaded / event.total) * 100),
+        event.loaded,
+        event.total,
+      );
     },
   });
+}
+
+export function describeVodUploadStatus(status?: string | null) {
+  switch (String(status || '').toLowerCase()) {
+    case 'waiting':
+      return 'Waiting for Mux to receive the video';
+    case 'uploading':
+      return 'Uploading video';
+    case 'asset_created':
+      return 'Finalizing your video';
+    case 'asset_ready':
+      return 'Video is ready';
+    case 'errored':
+      return 'Mux could not process this video';
+    case 'timed_out':
+      return 'Upload timed out';
+    case 'cancelled':
+      return 'Upload cancelled';
+    default:
+      return status ? status.replaceAll('_', ' ') : 'Processing';
+  }
 }
 
 export async function createVodMetadata(payload: CreateVodMetadataPayload) {
@@ -283,6 +389,11 @@ export async function getOpenVodVideo(videoId: string) {
 export async function getVodVideo(videoId: string) {
   const response = await vodApi.get(`/${videoId}`);
   return unwrap<VodVideo>(response);
+}
+
+export async function getVodVideoPayments(videoId: string) {
+  const response = await vodApi.get(`/${videoId}/payments`);
+  return unwrap<VodVideoPayments>(response);
 }
 
 /** Loads VOD metadata, payment access, and its playback URL in one request. */

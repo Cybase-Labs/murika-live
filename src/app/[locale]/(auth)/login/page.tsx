@@ -21,6 +21,7 @@ import { isTokenExpired } from '@/utils/tokenUtils';
 import { withAuth } from '@/hoc/withAuth';
 import AuthArtworkImage from '@/components/auth/AuthArtworkImage';
 import Logo from '@/components/common/logo';
+import { isCreativeProfileType } from '@/lib/dashboard/auth';
 
 function LoginPage() {
   const router = useRouter();
@@ -50,12 +51,8 @@ function LoginPage() {
     setIsMounted(true);
   }, []);
 
-  const isCreativeUserType = (userType?: string | null) => {
-    return userType === 'CREATIVE_HUB' || userType === 'CREATIVE_ARTIST';
-  };
-
   const resolvePostAuthPath = (userType?: string | null) => {
-    if (isCreativeUserType(userType)) {
+    if (isCreativeProfileType(userType)) {
       return creativeDashboardPath;
     }
 

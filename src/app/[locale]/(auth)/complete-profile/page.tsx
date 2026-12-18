@@ -69,6 +69,7 @@ import {
 import { CompleteProfileStep as Step } from '@/types/complete-profile';
 import WorkExperienceStep from '@/components/WorkExperienceStep';
 import { WorkExperienceDto } from '@/services/profile';
+import { isCreativeProfileType } from '@/lib/dashboard/auth';
 import Loading from '@/components/Loading';
 import { Lightbulb } from 'lucide-react';
 
@@ -124,6 +125,18 @@ function CompleteProfilePage() {
     setProfileImageFileId,
     setBannerImageFileId,
   } = profileData;
+
+  const syncProfileImageIds = (data: {
+    profileImageFileId?: string | null;
+    bannerImageFileId?: string | null;
+  }) => {
+    if (data.profileImageFileId !== undefined) {
+      setProfileImageFileId(data.profileImageFileId || null);
+    }
+    if (data.bannerImageFileId !== undefined) {
+      setBannerImageFileId(data.bannerImageFileId || null);
+    }
+  };
 
   // Load profile type from sessionStorage on mount (fallback before API loads)
   useEffect(() => {
@@ -726,14 +739,9 @@ function CompleteProfilePage() {
       return;
     }
 
-    const isHubUser =
-      selectedProfileType === UserType.CREATIVE_HUB ||
-      existingProfile?.user_type === UserType.CREATIVE_HUB;
-
-    const isCreativeUser =
-      isHubUser ||
-      selectedProfileType === UserType.CREATIVE_ARTIST ||
-      existingProfile?.user_type === UserType.CREATIVE_ARTIST;
+    const isCreativeUser = isCreativeProfileType(
+      selectedProfileType || existingProfile?.user_type,
+    );
 
     router.push(isCreativeUser ? `/${locale}/dashboard/creative` : `/${locale}/dashboard`);
   };
@@ -763,7 +771,9 @@ function CompleteProfilePage() {
       if (currentStep === 'personal-info') decentralizedRef = artistPersonalInfoRef;
       if (currentStep === 'professional-info') decentralizedRef = artistProfessionalInfoRef;
     }
-    if (selectedProfileType === UserType.CREATIVE_HUB) decentralizedRef = hubPersonalInfoRef;
+    if (selectedProfileType === UserType.CREATIVE_HUB && currentStep === 'personal-info') {
+      decentralizedRef = hubPersonalInfoRef;
+    }
     if (selectedProfileType === UserType.CLIENT) {
       if (currentStep === 'personal-info') decentralizedRef = clientPersonalInfoRef;
     }
@@ -1900,9 +1910,13 @@ function CompleteProfilePage() {
               ref={artistPersonalInfoRef}
               data={personalInfo as CreativeArtistProfileData}
               onChange={(data) => {
-                setPersonalInfo({ ...personalInfo, ...data });
-                setProfileImageFileId(data.profileImageFileId || null);
-                setBannerImageFileId(data.bannerImageFileId || null);
+                setPersonalInfo((prev) => ({
+                  ...prev,
+                  ...data,
+                  profileImageFileId: data.profileImageFileId ?? prev.profileImageFileId,
+                  bannerImageFileId: data.bannerImageFileId ?? prev.bannerImageFileId,
+                }));
+                syncProfileImageIds(data);
               }}
               onValidationChange={setIsPersonalInfoValid}
               onSuccess={(newId) => {
@@ -1932,11 +1946,12 @@ function CompleteProfilePage() {
                 setPersonalInfo(prev => ({
                   ...prev,
                   ...data,
+                  profileImageFileId: data.profileImageFileId ?? prev.profileImageFileId,
+                  bannerImageFileId: data.bannerImageFileId ?? prev.bannerImageFileId,
                   phoneNumber: data.phoneNumber || prev.phoneNumber,
                   isPhonePublic: data.isPhonePublic ?? prev.isPhonePublic
                 }));
-                setProfileImageFileId(data.profileImageFileId || null);
-                setBannerImageFileId(data.bannerImageFileId || null);
+                syncProfileImageIds(data);
               }}
               onValidationChange={setIsPersonalInfoValid}
               onSuccess={(newId) => {
@@ -1976,8 +1991,8 @@ function CompleteProfilePage() {
               data={clientData}
               onChange={(data) => {
                 // Map ClientProfileData back to PersonalInfo structure
-                setPersonalInfo({
-                  ...personalInfo,
+                setPersonalInfo((prev) => ({
+                  ...prev,
                   email: data.email,
                   username: data.username,
                   name: data.name,
@@ -1986,11 +2001,10 @@ function CompleteProfilePage() {
                   companyWebsite: data.company_website,
                   phoneNumber: data.phoneNumber,
                   isPhonePublic: data.isPhonePublic,
-                  profileImageFileId: data.profileImageFileId,
-                  bannerImageFileId: data.bannerImageFileId,
-                });
-                setProfileImageFileId(data.profileImageFileId || null);
-                setBannerImageFileId(data.bannerImageFileId || null);
+                  profileImageFileId: data.profileImageFileId ?? prev.profileImageFileId,
+                  bannerImageFileId: data.bannerImageFileId ?? prev.bannerImageFileId,
+                }));
+                syncProfileImageIds(data);
               }}
               onValidationChange={setIsPersonalInfoValid}
               onSuccess={(newId) => {
@@ -2016,9 +2030,13 @@ function CompleteProfilePage() {
               ref={supporterPersonalInfoRef}
               data={personalInfo as CreativeSupporterProfileData}
               onChange={(data) => {
-                setPersonalInfo({ ...personalInfo, ...data });
-                setProfileImageFileId(data.profileImageFileId || null);
-                setBannerImageFileId(data.bannerImageFileId || null);
+                setPersonalInfo((prev) => ({
+                  ...prev,
+                  ...data,
+                  profileImageFileId: data.profileImageFileId ?? prev.profileImageFileId,
+                  bannerImageFileId: data.bannerImageFileId ?? prev.bannerImageFileId,
+                }));
+                syncProfileImageIds(data);
               }}
               onValidationChange={setIsPersonalInfoValid}
               onSuccess={(newId) => {
@@ -2044,9 +2062,13 @@ function CompleteProfilePage() {
               ref={supporterCompanyPersonalInfoRef}
               data={personalInfo as CreativeSupporterCompanyData}
               onChange={(data) => {
-                setPersonalInfo({ ...personalInfo, ...data });
-                setProfileImageFileId(data.profileImageFileId || null);
-                setBannerImageFileId(data.bannerImageFileId || null);
+                setPersonalInfo((prev) => ({
+                  ...prev,
+                  ...data,
+                  profileImageFileId: data.profileImageFileId ?? prev.profileImageFileId,
+                  bannerImageFileId: data.bannerImageFileId ?? prev.bannerImageFileId,
+                }));
+                syncProfileImageIds(data);
               }}
               onValidationChange={setIsPersonalInfoValid}
               onSuccess={(newId) => {

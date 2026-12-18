@@ -108,6 +108,13 @@ const CreativeArtistPersonalInfo = forwardRef((
   const [validatingFields, setValidatingFields] = useState<Record<string, boolean>>({});
   const debouncedUsername = useDebounce(data.username, 800);
   const debouncedPhone = useDebounce(data.phoneNumber, 800);
+  const dataRef = React.useRef(data);
+  dataRef.current = data;
+
+  const emitChange = (nextData: CreativeArtistProfileData) => {
+    dataRef.current = nextData;
+    onChange(nextData);
+  };
 
   // Once titles are initialized from profile data (or user interacts), prevent re-initialization
   const titlesInitializedRef = React.useRef(false);
@@ -151,7 +158,9 @@ const CreativeArtistPersonalInfo = forwardRef((
   // Auto-sync stage name with username
   useEffect(() => {
     if (data.username && data.stageName !== data.username) {
-      onChange({ ...data, stageName: data.username });
+      const nextData = { ...dataRef.current, stageName: data.username };
+      dataRef.current = nextData;
+      onChange(nextData);
     }
   }, [data.username]);
 
@@ -218,7 +227,7 @@ const CreativeArtistPersonalInfo = forwardRef((
   }, [t]);
 
   const handleFieldChange = (field: keyof CreativeArtistProfileData, value: string) => {
-    onChange({ ...data, [field]: value });
+    emitChange({ ...dataRef.current, [field]: value });
     setTouched({ ...touched, [field]: true });
 
     const error = validateFieldSync(field, value);
@@ -523,10 +532,30 @@ const CreativeArtistPersonalInfo = forwardRef((
   };
 
   const handleSubmit = async () => {
-    // Block submission if no titles selected
+    const submissionErrors: Record<string, string> = {};
+    for (const field of requiredFields) {
+      const value = data[field]?.toString() ?? '';
+      const hasSelectedTitle = field === 'title' && selectedTitleIds.length > 0;
+      const fieldError = hasSelectedTitle ? undefined : validateFieldSync(field, value);
+      if (fieldError) {
+        submissionErrors[field] = fieldError;
+      } else if (errors[field] && !hasSelectedTitle) {
+        submissionErrors[field] = errors[field];
+      }
+    }
+
     if (selectedTitleIds.length === 0) {
-      setErrors(prev => ({ ...prev, title: t('professionalTitleRequired') || 'Please select at least one professional title' }));
-      setTouched(prev => ({ ...prev, title: true }));
+      submissionErrors.title = t('professionalTitleRequired') || 'Please select at least one professional title';
+    }
+
+    setTouched((prev) => ({
+      ...prev,
+      ...Object.fromEntries(requiredFields.map((field) => [field, true])),
+    }));
+
+    if (Object.keys(submissionErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...submissionErrors }));
+      onValidationChange(false);
       return;
     }
 
@@ -640,22 +669,22 @@ const CreativeArtistPersonalInfo = forwardRef((
       setProfileImageToCrop(null);
     }
 
-    const objectUrl = URL.createObjectURL(croppedFile);
-    setProfilePreviewUrl(objectUrl);
-
-    if (data.profileImageFileId) {
-      try {
-        await deleteFile(data.profileImageFileId);
-      } catch (error) {
-        console.error('Error deleting existing profile image:', error);
-      }
-    }
-
     setUploadingProfile(true);
     try {
       const response = await uploadFile(croppedFile, FileType.PROFILE_IMAGE, 'Profile Image');
       const fileId = response.id || response.data?.id || '';
+      if (!fileId) throw new Error('Upload finished without a file id');
+
+      const previousProfileImageId = dataRef.current.profileImageFileId;
+      setProfilePreviewUrl(URL.createObjectURL(croppedFile));
       handleFieldChange('profileImageFileId', fileId);
+      if (previousProfileImageId && previousProfileImageId !== fileId) {
+        try {
+          await deleteFile(previousProfileImageId);
+        } catch (error) {
+          console.error('Error deleting existing profile image:', error);
+        }
+      }
       toast.success('Profile image uploaded successfully');
     } catch (error) {
       console.error('Error uploading profile image:', error);
@@ -699,24 +728,22 @@ const CreativeArtistPersonalInfo = forwardRef((
       setBannerImageToCrop(null);
     }
 
-    // Create preview URL for the cropped image
-    const objectUrl = URL.createObjectURL(croppedFile);
-    setBannerPreviewUrl(objectUrl);
-
-    // Delete existing banner image if any
-    if (data.bannerImageFileId) {
-      try {
-        await deleteFile(data.bannerImageFileId);
-      } catch (error) {
-        console.error('Error deleting existing banner image:', error);
-      }
-    }
-
     setUploadingBanner(true);
     try {
       const response = await uploadFile(croppedFile, FileType.BANNER_IMAGE, 'Banner Image');
       const fileId = response.id || response.data?.id || '';
+      if (!fileId) throw new Error('Upload finished without a file id');
+
+      const previousBannerImageId = dataRef.current.bannerImageFileId;
+      setBannerPreviewUrl(URL.createObjectURL(croppedFile));
       handleFieldChange('bannerImageFileId', fileId);
+      if (previousBannerImageId && previousBannerImageId !== fileId) {
+        try {
+          await deleteFile(previousBannerImageId);
+        } catch (error) {
+          console.error('Error deleting existing banner image:', error);
+        }
+      }
       toast.success('Banner image uploaded successfully');
     } catch (error) {
       console.error('Error uploading banner image:', error);
@@ -736,9 +763,10 @@ const CreativeArtistPersonalInfo = forwardRef((
   };
 
   const handleDeleteProfile = async () => {
-    if (data.profileImageFileId) {
+    const fileId = dataRef.current.profileImageFileId;
+    if (fileId) {
       try {
-        await deleteFile(data.profileImageFileId);
+        await deleteFile(fileId);
         handleFieldChange('profileImageFileId', '');
         setProfilePreviewUrl(null);
       } catch (error) {
@@ -748,9 +776,10 @@ const CreativeArtistPersonalInfo = forwardRef((
   };
 
   const handleDeleteBanner = async () => {
-    if (data.bannerImageFileId) {
+    const fileId = dataRef.current.bannerImageFileId;
+    if (fileId) {
       try {
-        await deleteFile(data.bannerImageFileId);
+        await deleteFile(fileId);
         handleFieldChange('bannerImageFileId', '');
         setBannerPreviewUrl(null);
       } catch (error) {
@@ -989,7 +1018,7 @@ const CreativeArtistPersonalInfo = forwardRef((
         <select
           id="availabilityStatus"
           value={data.availabilityStatus || 'OPEN_TO_WORK'}
-          onChange={(e) => onChange({ ...data, availabilityStatus: e.target.value as CreativeArtistProfileData['availabilityStatus'] })}
+          onChange={(e) => emitChange({ ...dataRef.current, availabilityStatus: e.target.value as CreativeArtistProfileData['availabilityStatus'] })}
           className="w-full px-4 py-3 text-sm text-gray-900 border border-gray-200 rounded-full bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#F71749]"
         >
           <option value="OPEN_TO_WORK">Open to work</option>
@@ -1038,7 +1067,7 @@ const CreativeArtistPersonalInfo = forwardRef((
                 id="isPhonePublic"
                 checked={data.isPhonePublic || false}
                 onChange={(e) =>
-                  onChange({ ...data, isPhonePublic: e.target.checked })
+                  emitChange({ ...dataRef.current, isPhonePublic: e.target.checked })
                 }
               />
             </div>
