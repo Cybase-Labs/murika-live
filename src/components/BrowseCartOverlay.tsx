@@ -104,7 +104,7 @@ export default function BrowseCartOverlay({ isOpen, onClose, item, ticketPrice, 
               <div className="text-center">
                 <p className="text-xs font-bold uppercase tracking-widest text-brand-red">{item.artist}</p>
                 <p className="mt-1 text-xl font-black text-white">{item.title}</p>
-                <p className="mt-2 text-3xl font-black text-murika-yellow">{ticketPrice.toLocaleString()} <span className="text-sm font-medium text-white/40">FRW</span></p>
+                <p className="mt-2 text-3xl font-black text-murika-yellow">{ticketPrice.toLocaleString()} <span className="text-sm font-medium text-white/40">RWF</span></p>
               </div>
 
               <div className="mt-6 flex w-fit items-center rounded-xl border border-white/10 bg-black/30 p-1 mx-auto">
@@ -132,7 +132,7 @@ export default function BrowseCartOverlay({ isOpen, onClose, item, ticketPrice, 
           <div className="mt-6 space-y-5 rounded-3xl border border-white/10 bg-white/5 p-5">
             <div className="flex items-center justify-between text-base">
               <span className="font-semibold text-white/60">Subtotal</span>
-              <span className="font-bold text-white">{subtotal.toLocaleString()} FRW</span>
+              <span className="font-bold text-white">{subtotal.toLocaleString()} RWF</span>
             </div>
 
             <div className="space-y-2">
@@ -158,7 +158,7 @@ export default function BrowseCartOverlay({ isOpen, onClose, item, ticketPrice, 
 
             <div className="flex items-center justify-between border-t border-white/10 pt-4">
               <span className="text-lg font-bold text-white">Total</span>
-              <span className="text-2xl font-black text-brand-red">{total.toLocaleString()} FRW</span>
+              <span className="text-2xl font-black text-brand-red">{total.toLocaleString()} RWF</span>
             </div>
 
             <button

@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard";
+import { formatCurrencyAmount } from "@/lib/currency";
 import type { EventAttendee } from "@/lib/dashboard/mock-attendees";
 import { accessTone, labelize, paymentTone, watchTone } from "./attendee-utils";
 
@@ -26,8 +27,7 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
           <X className="h-5 w-5" />
         </button>
         <div className="pr-12">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Viewer profile</p>
-          <h2 className="mt-2 text-2xl font-semibold text-text">{attendee.name}</h2>
+          <h2 className="text-2xl font-semibold text-text">{attendee.name}</h2>
           <p className="mt-2 text-sm text-text-muted">{attendee.email} · {attendee.phone}</p>
         </div>
 
@@ -39,7 +39,7 @@ export default function AttendeeDetailsDrawer({ attendee, onClose }: AttendeeDet
           <Info title="Payment information">
             <Row label="Status" value={<StatusBadge label={attendee.paymentStatus} tone={paymentTone(attendee.paymentStatus)} />} />
             <Row label="Transaction" value={attendee.transactionId || "No transaction"} />
-            <Row label="Amount" value={`${attendee.currency} ${attendee.amount.toLocaleString()}`} />
+            <Row label="Amount" value={formatCurrencyAmount(attendee.amount, attendee.currency)} />
           </Info>
           <Info title="Watch activity">
             <Row label="Watch status" value={<StatusBadge label={labelize(attendee.watchStatus)} tone={watchTone(attendee.watchStatus)} />} />

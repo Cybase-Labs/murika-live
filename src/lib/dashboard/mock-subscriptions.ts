@@ -1,3 +1,5 @@
+import { formatCurrencyAmount } from "../currency";
+
 export type AudienceCreatorSubscription = {
   id: string;
   creatorId: string;
@@ -59,9 +61,5 @@ export const mockCreatorSubscriptions: AudienceCreatorSubscription[] = [
 ];
 
 export function formatSubscriptionCurrency(value: number, currency = "RWF") {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, currency);
 }

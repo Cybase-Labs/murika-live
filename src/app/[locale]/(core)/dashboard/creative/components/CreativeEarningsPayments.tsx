@@ -10,6 +10,7 @@ import {
   getCreativeEarningsPayments,
   type CreativeEarningPayment,
 } from "@/services/creative-dashboard";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 type PaymentFilter = "all" | "completed" | "failed" | "gifting";
 
@@ -44,11 +45,7 @@ function statusTone(status: string): "green" | "yellow" | "red" | "purple" | "gr
 }
 
 function formatCurrency(amount: number, currency = "RWF") {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency: currency || "RWF",
-    maximumFractionDigits: 0,
-  }).format(Number(amount || 0));
+  return formatCurrencyAmount(amount, currency);
 }
 
 function formatDateTime(value?: string | null) {
@@ -275,8 +272,7 @@ export default function CreativeEarningsPayments() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Transactions</p>
-          <h2 className="mt-1 text-lg font-semibold text-text">Payments</h2>
+          <h2 className="text-lg font-semibold text-text">Payments</h2>
           <p className="mt-1 text-sm text-text-muted">
             Completed, failed, and gifting payments from your livestreams.
           </p>

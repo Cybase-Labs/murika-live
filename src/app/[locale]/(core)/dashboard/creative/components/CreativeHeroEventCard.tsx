@@ -159,11 +159,7 @@ export default function CreativeHeroEventCard({
             </span>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-white/70">
-                Event artwork
-              </p>
-
-              <p className="mt-0.5 text-sm font-semibold text-white">
+              <p className="text-sm font-semibold text-white">
                 {event.title}
               </p>
             </div>

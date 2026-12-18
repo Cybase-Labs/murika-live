@@ -1,4 +1,6 @@
 
+import { formatCurrencyAmount } from "@/lib/currency";
+
 export function formatCompactNumber(value?: number) {
     const num = Number(value || 0);
 
@@ -15,17 +17,7 @@ export function formatMoney(amount?: number | string, currency = "RWF") {
 
     if (value <= 0) return "Free";
 
-    if (currency.toUpperCase() === "RWF") {
-        return `${new Intl.NumberFormat("en-RW", {
-            maximumFractionDigits: 0,
-        }).format(value)} RWF`;
-    }
-
-    return new Intl.NumberFormat("en-RW", {
-        style: "currency",
-        currency,
-        maximumFractionDigits: 0,
-    }).format(value);
+    return formatCurrencyAmount(value, currency);
 }
 
 export function formatDate(value?: string) {

@@ -98,6 +98,16 @@ export default function VideosOnDemandPageClient() {
     staleTime: 30_000,
   });
   const paymentSummary = summaryQuery.data;
+  const videoSummaryById = useMemo(
+    () =>
+      new Map(
+        (paymentSummary?.videoSummaries ?? []).map((item) => [
+          item.videoId,
+          item,
+        ]),
+      ),
+    [paymentSummary],
+  );
   const paidCurrency =
     paymentSummary?.summary.currency ||
     videos.find((video) => isPaidVodVideo(video))?.currency ||
@@ -132,14 +142,23 @@ export default function VideosOnDemandPageClient() {
   return (
     <section className="space-y-6">
       <PageHeader
-        eyebrow=""
         title="Videos on Demand"
         description="On-demand videos published from your account. Open any video to see the payments it has collected."
         action={
-          <ActionButton type="button" onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            Add video
-          </ActionButton>
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:w-auto">
+            <SearchInput
+              inline
+              label="Search your videos"
+              placeholder="Search videos…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="w-full sm:w-64 md:w-72"
+            />
+            <ActionButton type="button" onClick={openCreate} className="shrink-0">
+              <Plus className="h-4 w-4" />
+              Add video
+            </ActionButton>
+          </div>
         }
       />
 
@@ -198,16 +217,6 @@ export default function VideosOnDemandPageClient() {
             />
           </div>
 
-          {videos.length > 0 && (
-            <SearchInput
-              label="Search your videos"
-              placeholder="Search by title, description or tag…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="max-w-xl"
-            />
-          )}
-
           {videos.length === 0 ? (
             <div className="dashboard-card-flat">
               <EmptyState
@@ -234,6 +243,20 @@ export default function VideosOnDemandPageClient() {
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {filteredVideos.map((video) => {
                 const paid = isPaidVodVideo(video);
+                const stats = videoSummaryById.get(video.id);
+                const buyersValue = summaryQuery.isLoading
+                  ? "…"
+                  : summaryQuery.isError
+                    ? "—"
+                    : String(stats?.buyersCount ?? 0);
+                const paidValue = summaryQuery.isLoading
+                  ? "…"
+                  : summaryQuery.isError
+                    ? "—"
+                    : formatVodPrice(
+                        stats?.totalEarned ?? 0,
+                        stats?.currency || video.currency || paidCurrency,
+                      );
                 return (
                   <article
                     key={video.id}
@@ -290,6 +313,25 @@ export default function VideosOnDemandPageClient() {
                           {video.description}
                         </p>
                       ) : null}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-xl border border-border bg-background-elevated/70 px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                            Buyers
+                          </p>
+                          <p className="mt-0.5 text-sm font-semibold text-text">
+                            {buyersValue}
+                          </p>
+                        </div>
+                        <div className="min-w-0 rounded-xl border border-border bg-background-elevated/70 px-3 py-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                            Total paid
+                          </p>
+                          <p className="mt-0.5 truncate text-sm font-semibold text-text">
+                            {paidValue}
+                          </p>
+                        </div>
+                      </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <button

@@ -18,6 +18,7 @@ import { withAuth } from '@/hoc/withAuth'
 import { getAuthToken } from '@/services/auth'
 import { getEventById, registerForEvent, externalRegisterForEvent, deleteEvent, cancelEvent } from '@/services/events'
 import { isViewerEventOwner } from '@/lib/eventOwnership'
+import { formatCurrencyAmount } from '@/lib/currency'
 import { getCurrentUserProfile } from '@/services/profile'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -438,7 +439,7 @@ END:VCALENDAR`
                         <div key={index} className="p-3 border border-gray-200 rounded-lg">
                           <div className="flex justify-between items-start mb-1">
                             <p className="font-medium text-gray-900">{option.name}</p>
-                            <p className="font-bold text-primary">{option.price} {option.currency}</p>
+                            <p className="font-bold text-primary">{formatCurrencyAmount(option.price, option.currency)}</p>
                           </div>
                           <p className="text-xs text-gray-600">{option.seatsLimit} {t('eventsSeatsAvailable')}</p>
                         </div>
@@ -562,7 +563,7 @@ END:VCALENDAR`
                                   </span>
                                 )}
                                 <p className="text-lg font-bold text-gray-900">
-                                  {ticket.price} {ticket.currency}
+                                  {formatCurrencyAmount(ticket.price, ticket.currency)}
                                 </p>
                               </div>
                             </div>

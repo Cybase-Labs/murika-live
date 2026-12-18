@@ -305,7 +305,6 @@ export default function CreateEventPageClient() {
   return (
     <section>
       <PageHeader
-        eyebrow="Creative"
         title="Create Livestream"
         description="Set up your livestream details, access, cover image, and visibility."
         action={

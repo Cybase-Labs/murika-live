@@ -1,3 +1,5 @@
+import { formatCurrencyAmount } from "@/lib/currency";
+
 export type ProductColor = {
   name: string;
   hex: string;
@@ -196,11 +198,7 @@ export const DUMMY_PRODUCTS: MarketplaceProduct[] = [
 const STORAGE_PRODUCTS_KEY = 'murika_marketplace_products';
 
 export function formatMoney(amount: number, currency: string = 'RWF') {
-  return new Intl.NumberFormat('en-RW', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return formatCurrencyAmount(amount, currency);
 }
 
 export function slugifyProductTitle(title: string) {

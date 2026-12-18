@@ -565,13 +565,13 @@ export default function DeviceStreamBroadcaster({
         <h3 className="font-semibold text-text">Broadcast from this device</h3>
       </div>
 
-      <div className="relative h-48 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-brand-red to-murika-orange sm:h-52">
+      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-black">
         <video
           ref={previewRef}
           muted
           autoPlay
           playsInline
-          className={`h-full w-full object-cover ${showPreview ? "opacity-100" : "opacity-0"}`}
+          className={`h-full w-full object-contain ${showPreview ? "opacity-100" : "opacity-0"}`}
         />
         {!showPreview && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white">
@@ -630,7 +630,7 @@ export default function DeviceStreamBroadcaster({
             type="button"
             onClick={() => void startBroadcast()}
             disabled={busy}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-red to-murika-orange px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wifi className="h-4 w-4" />}
             {state === "requesting"

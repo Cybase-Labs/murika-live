@@ -5,6 +5,7 @@ import { BadgeDollarSign, Eye, Ticket, TrendingUp, Undo2, Wallet } from "lucide-
 import { BarChart, DataCard, MetricCard } from "@/components/dashboard";
 import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getCreativeAnalytics } from "@/services/creative-dashboard";
+import { formatCurrencyAmount } from "@/lib/currency";
 import EventPerformanceBreakdown from "./EventPerformanceBreakdown";
 
 const truncate = (value: string, length = 14) =>
@@ -19,11 +20,7 @@ export default function CreativeEarningsAnalytics() {
   const financials = query.data?.financials;
   const events = query.data?.eventBreakdown ?? [];
   const currency = (amount: number, code?: string) =>
-    new Intl.NumberFormat("en-RW", {
-      style: "currency",
-      currency: code || "RWF",
-      maximumFractionDigits: 0,
-    }).format(amount);
+    formatCurrencyAmount(amount, code);
 
   const rankedEvents = [...events].sort((a, b) => b.revenue - a.revenue);
   const revenueBars = rankedEvents.slice(0, 7).map((event) => ({
@@ -116,7 +113,6 @@ export default function CreativeEarningsAnalytics() {
       </div>
 
       <DataCard
-        eyebrow="Performance"
         title="Revenue by event"
         description="Highest-grossing livestreams first."
         action={

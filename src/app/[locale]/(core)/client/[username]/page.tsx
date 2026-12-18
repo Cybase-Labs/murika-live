@@ -24,6 +24,7 @@ import { ProfileSidebarSkeleton, BannerSkeleton } from '@/components/common/skel
 import Loading from '@/components/Loading';
 import ImagePlaceholder from '@/components/ImagePlaceholder';
 import { getAuthToken } from '@/services/auth';
+import { formatCurrencyAmount } from '@/lib/currency';
 import LocalizedNotFoundPage from '@/components/LocalizedNotFoundPage';
 
 import PortfolioItemViewModal from '@/components/PortfolioItemViewModal';
@@ -1173,8 +1174,7 @@ export default function PublicProfilePage() {
                             )}
                             <div className="flex items-center justify-between pt-2 border-t border-gray-50 mb-3">
                               <span className="text-sm font-bold text-gray-900">
-                                {service.currency === 'USD' ? '$' : service.currency === 'EUR' ? '€' : service.currency === 'GBP' ? '£' : service.currency || ''}{' '}
-                                {service.price ? service.price.toLocaleString() : '0'}
+                                {formatCurrencyAmount(service.price ?? 0, service.currency)}
                               </span>
                               <span className="text-xs text-gray-400">Starting price</span>
                             </div>

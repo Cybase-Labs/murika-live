@@ -8,6 +8,7 @@ import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getAllMyEvents } from "@/services/events";
 import { getCreativeAnalytics, getCreativeOverview } from "@/services/creative-dashboard";
 import { getAudienceDashboardSummary } from "@/services/audience-dashboard";
+import { getMyVodPaymentsSummary } from "@/services/vod";
 
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
 
@@ -18,6 +19,7 @@ import EventPerformanceBreakdown from "./EventPerformanceBreakdown";
 import CreativeViewersByEvent from "./CreativeViewersByEvent";
 import UpcomingStreamsSection from "./UpcomingStreamsSection";
 import VideosOnDemandSection from "./VideosOnDemandSection";
+import { useMyVodVideos } from "../videos/useMyVodVideos";
 import StreamCredentialsModal from "../events/components/StreamCredentialsModal";
 import type { DashboardEvent } from "@/lib/dashboard/mock-events";
 
@@ -45,6 +47,13 @@ export default function CreativeOverviewPageClient() {
   const analyticsQuery = useQuery({
     queryKey: ["creative-dashboard-analytics"],
     queryFn: getCreativeAnalytics,
+  });
+
+  const { videos: vodVideos, isLoading: vodLoading } = useMyVodVideos();
+  const vodSummaryQuery = useQuery({
+    queryKey: ["vod-payments-summary"],
+    queryFn: getMyVodPaymentsSummary,
+    staleTime: 30_000,
   });
 
   const events = (data?.events ?? []).map(toDashboardEvent);
@@ -82,16 +91,17 @@ export default function CreativeOverviewPageClient() {
               upcomingEvents: events.filter(
                 (event) => event.status === "upcoming"
               ).length,
-              drafts: events.filter(
-                (event) => event.status === "draft"
-              ).length,
               totalViewers: data?.overview.stats.totalViewers,
               totalRevenue: data?.overview.stats.totalRevenue,
               liveReady: data?.overview.stats.liveReady,
               currency: data?.overview.stats.currency,
-              upcomingStreams: audienceSummary?.upcomingStreams,
               totalSpent: audienceSummary?.totalSpent,
               audienceCurrency: audienceSummary?.currency,
+              vodCount: vodLoading ? undefined : vodVideos.length,
+              vodEarnings: vodSummaryQuery.data?.summary.totalEarned,
+              vodCurrency:
+                vodSummaryQuery.data?.summary.currency ||
+                vodVideos.find((video) => video.isPaidContent)?.currency,
             }}
           />
 

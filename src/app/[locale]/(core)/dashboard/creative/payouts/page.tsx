@@ -13,13 +13,10 @@ import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getCreativePayoutDetails, getCreativePayouts } from "@/services/creative-dashboard";
 import CreativeEarningsAnalytics from "../components/CreativeEarningsAnalytics";
 import CreativeEarningsPayments from "../components/CreativeEarningsPayments";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 const money = (amount: number, currency = "RWF") =>
-  new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(Number(amount || 0));
+  formatCurrencyAmount(amount, currency);
 
 export default function CreativePayoutsPage() {
   const [selectedPayoutId, setSelectedPayoutId] = useState<string | null>(null);
@@ -36,7 +33,6 @@ export default function CreativePayoutsPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        eyebrow="Creative"
         title="My Earnings"
         description="Review your earnings, event performance, payout requests, and processing status."
       />

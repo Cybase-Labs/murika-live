@@ -45,13 +45,11 @@ function getInitials(name?: string) {
 }
 
 function NavSection({
-  label,
   items,
   locale,
   pathname,
   onNavigate,
 }: {
-  label: string;
   items: DashboardNavItem[];
   locale: string;
   pathname: string;
@@ -59,10 +57,6 @@ function NavSection({
 }) {
   return (
     <div>
-      <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">
-        {label}
-      </p>
-
       <nav className="space-y-0.5">
         {items.map(({ label: itemLabel, href, icon: Icon }) => {
           const active = isActivePath(pathname, href, locale);
@@ -144,7 +138,6 @@ export default function DashboardSidebar({
       <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto pb-2">
         <div className="space-y-5">
           <NavSection
-            label="Main menu"
             items={mainItems}
             locale={locale}
             pathname={pathname}
@@ -153,7 +146,6 @@ export default function DashboardSidebar({
 
           {settingsItem ? (
             <NavSection
-              label="Preference"
               items={[settingsItem]}
               locale={locale}
               pathname={pathname}

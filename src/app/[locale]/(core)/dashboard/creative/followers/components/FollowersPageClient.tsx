@@ -12,7 +12,6 @@ export default function FollowersPageClient() {
   return (
     <section className="space-y-5">
       <PageHeader
-        eyebrow="Creative"
         title="Followers"
         description="See the people who follow your creator account."
       />

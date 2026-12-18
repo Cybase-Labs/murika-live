@@ -101,12 +101,9 @@ export default function VodVideoDetailsModal({
       <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-4xl flex-col overflow-hidden rounded-[24px] border border-border bg-background-card shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-              Video details
-            </p>
             <h3
               id="vod-details-title"
-              className="mt-1 line-clamp-1 text-lg font-semibold text-text"
+              className="line-clamp-1 text-lg font-semibold text-text"
             >
               {video.title}
             </h3>
