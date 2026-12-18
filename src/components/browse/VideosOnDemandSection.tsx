@@ -1785,6 +1785,10 @@ export default function VideosOnDemandSection({
     </>
   );
 
+  if (!isLoading && !isError && items.length === 0) {
+    return null;
+  }
+
   return (
     <InlineVodRail
       title={title}
@@ -1817,7 +1821,7 @@ export default function VideosOnDemandSection({
             Try again
           </button>
         </div>
-      ) : items.length > 0 ? (
+      ) : (
         <>
           {items.map(item => (
             <VodRailCard key={item.id} item={item} locale={locale} />
@@ -1829,25 +1833,6 @@ export default function VideosOnDemandSection({
             </div>
           )}
         </>
-      ) : (
-        <div className="landing-panel relative flex min-h-32 w-[calc(100vw-var(--page-gutter)*2)] max-w-none shrink-0 flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-white/[0.11] bg-[linear-gradient(115deg,rgba(255,255,255,0.07),rgba(255,255,255,0.025)_58%,rgba(247,24,73,0.07))] p-5 sm:flex-row sm:items-center sm:p-7">
-          <div className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-primary/[0.08] blur-3xl" />
-          <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] text-white/85">
-            <Play className="h-6 w-6" />
-          </span>
-          <div className="relative min-w-0 flex-1">
-            <p className="text-lg font-bold tracking-tight text-white md:text-xl">No videos yet</p>
-            <p className="mt-2 text-sm leading-6 text-white/65 md:text-base">
-              Replays will appear here after creators publish them.
-            </p>
-          </div>
-          <Link
-            href={seeAllHref}
-            className="relative inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[#09070f]"
-          >
-            View library <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
       )}
     </InlineVodRail>
   );
