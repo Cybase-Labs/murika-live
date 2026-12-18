@@ -1,4 +1,5 @@
 import type { DashboardEventType } from "./mock-events";
+import { formatCurrencyAmount } from "../currency";
 
 export type ManagedEventStatus = "draft" | "published" | "live_ready" | "completed" | "replay_active";
 export type ManagedStreamStatus = "not_configured" | "ready" | "receiving_signal" | "live" | "ended";
@@ -146,11 +147,7 @@ export function getManagedEvent(eventId: string) {
 }
 
 export function formatCurrency(value: number, currency = "RWF") {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, currency);
 }
 
 export function formatManagedEventStatus(status: ManagedEventStatus) {

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getCreativeAttendees } from "@/services/creative-dashboard";
 import type { CreativeAnalytics } from "@/services/creative-dashboard";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 type EventBreakdownItem = CreativeAnalytics["eventBreakdown"][number];
 
@@ -17,11 +18,7 @@ type Props = {
 const PAGE_SIZE = 20;
 
 function formatCurrency(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency: currency || "RWF",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return formatCurrencyAmount(amount, currency);
 }
 
 function formatDate(value?: string) {
@@ -87,8 +84,7 @@ export default function EventPayersDialog({ event, onClose }: Props) {
       >
         <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Paid viewers</p>
-            <h2 id="event-payers-title" className="mt-1 truncate text-lg font-semibold text-text">
+            <h2 id="event-payers-title" className="truncate text-lg font-semibold text-text">
               {event.title}
             </h2>
             <p className="mt-1 text-sm text-text-muted">

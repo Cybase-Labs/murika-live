@@ -3,6 +3,7 @@ import { API_BASE_URL } from '@/config/api';
 
 import axios from 'axios';
 import { getAuthToken, refreshAccessToken } from '@/services/auth';
+import { formatCurrencyAmount } from '@/lib/currency';
 
 const vodApi = axios.create({
   baseURL: `${API_BASE_URL}/v1/events/videos`,
@@ -167,6 +168,16 @@ export type VodVideoPayments = {
   payments: VodVideoPayment[];
 };
 
+export type VodVideoPaymentSummary = {
+  videoId: string;
+  buyersCount: number;
+  completedCount: number;
+  pendingCount: number;
+  totalEarned: number;
+  pendingAmount: number;
+  currency: string;
+};
+
 export type VodPaymentsSummary = {
   totalVideos: number;
   paidVideos: number;
@@ -180,6 +191,7 @@ export type VodPaymentsSummary = {
     pendingAmount: number;
     currency: string;
   };
+  videoSummaries: VodVideoPaymentSummary[];
 };
 
 export type PayVodPayload = {
@@ -192,11 +204,7 @@ function unwrap<T>(response: any): T {
 }
 
 export function formatVodMoney(amount?: number, currency: VodCurrency = 'RWF') {
-  return new Intl.NumberFormat(currency === 'RWF' ? 'en-RW' : 'en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: currency === 'RWF' ? 0 : 2,
-  }).format(Number(amount || 0));
+  return formatCurrencyAmount(amount, currency);
 }
 
 export function getVodPlaybackId(video?: Partial<VodVideo>) {

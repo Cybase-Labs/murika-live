@@ -1,7 +1,8 @@
 import {
+  BadgeDollarSign,
   CalendarClock,
   CalendarDays,
-  FileEdit,
+  Film,
   Radio,
   Users,
   WalletCards,
@@ -9,18 +10,20 @@ import {
 
 import { MetricCard } from "@/components/dashboard";
 import { formatAudienceCurrency } from "@/lib/dashboard/audience-types";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 export type CreativeSummary = {
   totalEvents: number;
   upcomingEvents: number;
-  drafts: number;
   totalViewers?: number;
   totalRevenue?: number;
   liveReady?: number;
   currency?: string;
-  upcomingStreams?: number;
   totalSpent?: number;
   audienceCurrency?: string;
+  vodCount?: number;
+  vodEarnings?: number;
+  vodCurrency?: string;
 };
 
 export default function CreativeSummaryCards({
@@ -49,11 +52,15 @@ export default function CreativeSummaryCards({
       />
 
       <MetricCard
-        label="Drafts"
-        value={summary.drafts.toLocaleString()}
-        detail="Waiting to be published"
-        icon={FileEdit}
-        tone="neutral"
+        label="Videos on Demand"
+        value={
+          summary.vodCount === undefined
+            ? "—"
+            : summary.vodCount.toLocaleString()
+        }
+        detail="Published on-demand videos"
+        icon={Film}
+        tone="purple"
         compact
       />
 
@@ -82,11 +89,7 @@ export default function CreativeSummaryCards({
       {summary.totalRevenue !== undefined && (
         <MetricCard
           label="Livestream revenue"
-          value={new Intl.NumberFormat("en-RW", {
-            style: "currency",
-            currency: summary.currency || "RWF",
-            maximumFractionDigits: 0,
-          }).format(summary.totalRevenue)}
+          value={formatCurrencyAmount(summary.totalRevenue, summary.currency)}
           detail="Gross access sales"
           icon={WalletCards}
           tone="primary"
@@ -95,11 +98,15 @@ export default function CreativeSummaryCards({
       )}
 
       <MetricCard
-        label="Upcoming Streams"
-        value={summary.upcomingStreams?.toLocaleString() ?? "—"}
-        detail="Streams you can access"
-        icon={CalendarClock}
-        tone="purple"
+        label="VOD earnings"
+        value={
+          summary.vodEarnings === undefined
+            ? "—"
+            : formatCurrencyAmount(summary.vodEarnings, summary.vodCurrency)
+        }
+        detail="From completed video payments"
+        icon={BadgeDollarSign}
+        tone="primary"
         compact
       />
 

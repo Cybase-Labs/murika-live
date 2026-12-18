@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Plus } from "lucide-react";
-import { DashboardSkeleton, EmptyState, FilterTabs, PageHeader } from "@/components/dashboard";
+import { DashboardSkeleton, EmptyState, FilterTabs, PageHeader, SearchInput } from "@/components/dashboard";
 import { ApiErrorState } from "@/components/dashboard/ApiErrorState";
 import { getAllMyEvents, type Event as CreativeEvent } from "@/services/events";
 import { toDashboardEvent } from "@/lib/dashboard/creative-events";
@@ -18,6 +18,7 @@ type EventFilter = "all" | "upcoming" | "draft" | "completed";
 export default function CreativeEventsPageClient() {
   const locale = useLocale();
   const [activeFilter, setActiveFilter] = useState<EventFilter>("all");
+  const [query, setQuery] = useState("");
   const [credentialsEvent, setCredentialsEvent] = useState<DashboardEvent | null>(null);
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     // Overview caches a different response shape under its own key.
@@ -36,25 +37,43 @@ export default function CreativeEventsPageClient() {
     ],
     [events],
   );
-  const filteredEvents = useMemo(
-    () => activeFilter === "all" ? events : events.filter((event) => event.status === activeFilter),
-    [activeFilter, events],
-  );
+  const filteredEvents = useMemo(() => {
+    const byStatus =
+      activeFilter === "all"
+        ? events
+        : events.filter((event) => event.status === activeFilter);
+    const value = query.trim().toLowerCase();
+    if (!value) return byStatus;
+    return byStatus.filter((event) =>
+      [event.title, event.description, event.venue, event.date, event.status]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(value)),
+    );
+  }, [activeFilter, events, query]);
 
   return (
     <section>
       <PageHeader
-        eyebrow="Creative"
         title="Events"
         description="Manage your livestreams and upcoming events."
         action={
-          <Link
-            href={`/${locale}/dashboard/creative/events/create`}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90"
-          >
-            <Plus className="h-4 w-4" />
-            Create Event
-          </Link>
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:w-auto">
+            <SearchInput
+              inline
+              label="Search events"
+              placeholder="Search events…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="w-full sm:w-64 md:w-72"
+            />
+            <Link
+              href={`/${locale}/dashboard/creative/events/create`}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" />
+              Create Event
+            </Link>
+          </div>
         }
       />
 
@@ -86,11 +105,19 @@ export default function CreativeEventsPageClient() {
         ) : (
           <div className="sm:col-span-2 xl:col-span-3">
             <EmptyState
-              title={events.length === 0 ? "No events yet" : "No events match this filter"}
+              title={
+                events.length === 0
+                  ? "No events yet"
+                  : query.trim()
+                    ? "No events match your search"
+                    : "No events match this filter"
+              }
               description={
                 events.length === 0
                   ? "Create your first event to see it here."
-                  : "Choose another status to see more events."
+                  : query.trim()
+                    ? `No events match “${query.trim()}”. Try another search or status.`
+                    : "Choose another status to see more events."
               }
               icon={CalendarCheck}
             />

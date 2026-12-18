@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Film, Loader2, UploadCloud, X } from "lucide-react";
+import { Loader2, UploadCloud, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import ActionButton from "@/components/dashboard/ActionButton";
@@ -211,11 +211,7 @@ export default function VodVideoUploadModal({ open, video, onClose, onSaved }: P
       <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-border bg-background-card shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
-              <Film className="h-3.5 w-3.5" />
-              Video on Demand
-            </div>
-            <h3 id="vod-upload-title" className="mt-3 text-lg font-semibold text-text">
+            <h3 id="vod-upload-title" className="text-lg font-semibold text-text">
               {isEditing ? "Edit video details" : "Add a video on demand"}
             </h3>
             <p className="mt-1 text-[13px] leading-5 text-text-secondary">

@@ -113,7 +113,6 @@ export default function RemindersPageClient() {
   return (
     <section className="space-y-5">
       <PageHeader
-        eyebrow="Audience"
         title="Reminders"
         description="Never miss a livestream. We email you before the stream starts, and streams you already have access to appear here."
         action={

@@ -322,8 +322,7 @@ export default function EventEditDrawer({ event, onClose }: EventEditDrawerProps
       >
         <header className="flex shrink-0 items-start justify-between gap-4 px-5 pb-4 pt-5 md:px-6">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-primary">Edit event</p>
-            <h2 className="mt-1.5 truncate text-xl font-semibold tracking-tight text-text">
+            <h2 className="truncate text-xl font-semibold tracking-tight text-text">
               {form?.title || event.title}
             </h2>
             <p className="mt-1 text-xs text-text-muted">

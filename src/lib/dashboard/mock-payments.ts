@@ -1,4 +1,5 @@
 import type { AudiencePayment, AudiencePaymentMethodRecord } from "./audience-types";
+import { formatCurrencyAmount } from "../currency";
 
 export type {
   AudiencePayment,
@@ -179,9 +180,5 @@ export const mockAudiencePaymentMethods: AudiencePaymentMethodRecord[] = [
 ];
 
 export function formatPaymentCurrency(value: number, currency = "RWF") {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, currency);
 }

@@ -14,6 +14,7 @@ import {
   CreateServiceDto,
 } from '@/services/profile';
 import { getStreamUrl } from '@/utils/fileStreaming';
+import { formatCurrencyAmount } from '@/lib/currency';
 import WorkWithMeModal from '@/components/portfolio/WorkWithMeModal';
 
 interface ServicesSectionProps {
@@ -488,8 +489,7 @@ const ServicesSection = forwardRef<ServicesSectionRef, ServicesSectionProps>(({
                   )}
                   <div className="flex items-center justify-between pt-2 border-t border-gray-50">
                     <span className="text-sm font-bold text-gray-900">
-                      {service.currency === 'USD' ? '$' : service.currency === 'EUR' ? '€' : service.currency === 'GBP' ? '£' : service.currency}{' '}
-                      {service.price?.toLocaleString()}
+                      {formatCurrencyAmount(service.price, service.currency)}
                     </span>
                     <span className="text-xs text-gray-400">Starting price</span>
                   </div>

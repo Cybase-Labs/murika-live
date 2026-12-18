@@ -1,3 +1,5 @@
+import { formatCurrencyAmount } from "@/lib/currency";
+
 export type AudienceStreamPaymentStatus = "paid" | "pending" | "failed" | "refunded";
 export type AudienceStreamAccessStatus =
   | "live_available"
@@ -81,11 +83,7 @@ export type AudienceDashboardSummary = {
 };
 
 export function formatAudienceCurrency(value: number, currency = "RWF") {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, currency);
 }
 
 export const formatPaymentCurrency = formatAudienceCurrency;

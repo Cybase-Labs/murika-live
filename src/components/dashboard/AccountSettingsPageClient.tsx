@@ -180,10 +180,7 @@ function ProfileSetupChooser({ locale }: { locale: string }) {
   return (
     <div className="dashboard-card-flat p-5 sm:p-6">
       <div className="max-w-2xl">
-        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
-          One step left
-        </p>
-        <h2 className="mt-2 text-xl font-bold text-text">Finish setting up your account</h2>
+        <h2 className="text-xl font-bold text-text">Finish setting up your account</h2>
         <p className="mt-1.5 text-sm leading-6 text-text-secondary">
           You’re signed in, but you don’t have a Murika profile yet. Choose how you’ll use
           Murika to unlock your profile settings — you can edit every detail later.
@@ -295,7 +292,7 @@ export default function AccountSettingsPageClient() {
   if (isLoading) {
     return (
       <section className="space-y-5">
-        <PageHeader eyebrow="Account" title="Settings" description="Manage your profile and account preferences." />
+        <PageHeader title="Settings" description="Manage your profile and account preferences." />
         <div className="grid gap-5 lg:grid-cols-2">
           {[0, 1, 2, 3].map((item) => (
             <div key={item} className="h-52 animate-pulse rounded-[24px] border border-border bg-background-elevated" />
@@ -331,7 +328,7 @@ export default function AccountSettingsPageClient() {
 
     return (
       <section className="space-y-5">
-        <PageHeader eyebrow="Account" title="Settings" description="Manage your profile and account preferences." />
+        <PageHeader title="Settings" description="Manage your profile and account preferences." />
         {isMissingProfile ? (
           <ProfileSetupChooser locale={locale} />
         ) : status === 401 ? (
@@ -354,7 +351,6 @@ export default function AccountSettingsPageClient() {
   return (
     <section className="space-y-5">
       <PageHeader
-        eyebrow="Account"
         title="Settings"
         description="Update the profile details people see and the contact information you share."
       />

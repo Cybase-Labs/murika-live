@@ -1,5 +1,6 @@
 import axios from "axios";
 import { API_BASE_URL } from "@/config/api";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 const API_V1_BASE_URL = API_BASE_URL.replace(/\/$/, "").endsWith("/api")
     ? `${API_BASE_URL.replace(/\/$/, "")}/v1`
@@ -212,9 +213,5 @@ export function formatLiveMoney(amount?: number, currency = "RWF") {
 
     if (value <= 0) return "Free";
 
-    return new Intl.NumberFormat("en-RW", {
-        style: "currency",
-        currency,
-        maximumFractionDigits: 0,
-    }).format(value);
+    return formatCurrencyAmount(value, currency);
 }

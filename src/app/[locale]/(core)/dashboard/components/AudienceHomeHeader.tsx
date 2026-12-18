@@ -10,7 +10,6 @@ export default function AudienceHomeHeader() {
 
   return (
     <PageHeader
-      eyebrow="Audience"
       title="Welcome back"
       description="Track your livestream access, upcoming broadcasts, payments, and favorite creators."
       action={

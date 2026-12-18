@@ -1415,6 +1415,7 @@ import axios from 'axios';
 import { getAuthToken } from '@/services/auth';
 import Loading from './Loading';
 import { calculateJobDurationDates, enumToCamelCase } from '@/lib/utils';
+import { formatCurrencyAmount } from '@/lib/currency';
 import RichTextEditor from '@/components/editor/RichTextEditor';
 import toast from 'react-hot-toast';
 
@@ -2088,7 +2089,7 @@ export default function JobViewEditModal({
                         <div className="flex items-center gap-2">
                           <Wallet className="w-4 h-4 text-gray-500" />
                           <span className="text-gray-700">
-                            {jobData.budget_currency} {jobData.budget_min?.toLocaleString()}
+                            {formatCurrencyAmount(jobData.budget_min, jobData.budget_currency)}
                           </span>
                         </div>
                       </div>
@@ -2101,7 +2102,7 @@ export default function JobViewEditModal({
                         <div className="flex items-center gap-2">
                           <DollarSign className="w-4 h-4 text-gray-500" />
                           <span className="text-gray-700">
-                            {jobData.budget_currency} {jobData.budget_max?.toLocaleString()}
+                            {formatCurrencyAmount(jobData.budget_max, jobData.budget_currency)}
                           </span>
                         </div>
                       </div>

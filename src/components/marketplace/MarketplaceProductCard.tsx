@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Package2, Sparkles } from "lucide-react";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 type MarketplaceCategory = {
   id: string;
@@ -49,12 +50,7 @@ const CARD_BACKGROUNDS = [
 ];
 
 function formatMoney(amount?: number) {
-  const value = Number(amount || 0);
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency: "RWF",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(amount, "RWF");
 }
 
 function getCover(product: MarketplaceProduct) {

@@ -1,11 +1,17 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { ArrowUpRight, Film, Lock, Plus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, Lock } from "lucide-react";
 
-import { DataCard, EmptyState } from "@/components/dashboard";
-import { getVodThumbnail, isPaidVodVideo } from "@/services/vod";
+import { DataCard } from "@/components/dashboard";
+import {
+  getMyVodPaymentsSummary,
+  getVodThumbnail,
+  isPaidVodVideo,
+} from "@/services/vod";
 
 import { formatVodPrice } from "../videos/vod-helpers";
 import { useMyVodVideos } from "../videos/useMyVodVideos";
@@ -13,15 +19,32 @@ import { useMyVodVideos } from "../videos/useMyVodVideos";
 export default function VideosOnDemandSection() {
   const locale = useLocale();
   const { videos, isLoading, error } = useMyVodVideos();
+  const summaryQuery = useQuery({
+    queryKey: ["vod-payments-summary"],
+    queryFn: getMyVodPaymentsSummary,
+    staleTime: 30_000,
+  });
+  const paymentSummary = summaryQuery.data;
+  const videoSummaryById = useMemo(
+    () =>
+      new Map(
+        (paymentSummary?.videoSummaries ?? []).map((item) => [
+          item.videoId,
+          item,
+        ]),
+      ),
+    [paymentSummary],
+  );
 
   if (error) return null;
 
   const visible = videos.slice(0, 4);
+  if (!isLoading && visible.length === 0) return null;
+
   const href = `/${locale}/dashboard/creative/videos`;
 
   return (
     <DataCard
-      eyebrow="On demand"
       title="Videos on Demand"
       description="Videos you have published. Open a video to see its payments."
       action={
@@ -43,26 +66,24 @@ export default function VideosOnDemandSection() {
             />
           ))}
         </div>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={Film}
-          title="No videos on demand yet"
-          description="Upload an on-demand video from your content library to start sharing or selling recordings."
-          className="min-h-[180px]"
-          action={
-            <Link
-              href={href}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90"
-            >
-              <Plus className="h-4 w-4" />
-              Add a video
-            </Link>
-          }
-        />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {visible.map((video) => {
             const paid = isPaidVodVideo(video);
+            const stats = videoSummaryById.get(video.id);
+            const buyersValue = summaryQuery.isLoading
+              ? "…"
+              : summaryQuery.isError
+                ? "—"
+                : String(stats?.buyersCount ?? 0);
+            const paidValue = summaryQuery.isLoading
+              ? "…"
+              : summaryQuery.isError
+                ? "—"
+                : formatVodPrice(
+                    stats?.totalEarned ?? 0,
+                    stats?.currency || video.currency,
+                  );
             return (
               <Link
                 key={video.id}
@@ -98,6 +119,24 @@ export default function VideosOnDemandSection() {
                   <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">
                     {video.description || "No description"}
                   </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                        Buyers
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-semibold text-text">
+                        {buyersValue}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                        Total paid
+                      </p>
+                      <p className="mt-0.5 truncate text-xs font-semibold text-text">
+                        {paidValue}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </Link>
             );

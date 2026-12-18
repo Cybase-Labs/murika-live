@@ -1,4 +1,5 @@
 import { mockCreativeEvents, type DashboardEvent } from "./mock-events";
+import { formatCurrencyAmount } from "../currency";
 
 export type CreativeSummary = {
   totalStreams: number;
@@ -114,9 +115,5 @@ export function getFeaturedCreativeEvent() {
 }
 
 export function formatCreativeCurrency(value: number) {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency: "RWF",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, "RWF");
 }

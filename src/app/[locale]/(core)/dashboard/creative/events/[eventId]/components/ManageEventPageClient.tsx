@@ -102,7 +102,6 @@ export default function ManageEventPageClient({ eventId }: ManageEventPageClient
   return (
     <section>
       <PageHeader
-        eyebrow="Creative livestream"
         title={event?.title || "Stream setup"}
         description={event?.description || "Manage broadcast credentials and view the event stream."}
         action={

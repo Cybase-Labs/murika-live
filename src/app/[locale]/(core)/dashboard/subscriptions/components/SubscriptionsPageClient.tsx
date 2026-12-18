@@ -12,7 +12,6 @@ export default function SubscriptionsPageClient() {
   return (
     <section className="space-y-5">
       <PageHeader
-        eyebrow="Audience"
         title="Followers"
         description="See the people who follow your account."
       />

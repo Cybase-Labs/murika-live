@@ -32,6 +32,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import MuxPlayer from '@mux/mux-player-react';
 import { io } from 'socket.io-client';
+import { formatCurrencyAmount } from '@/lib/currency';
 
 import Header from '@/components/common/navbar';
 import LoginModal from '@/components/auth/LoginModal';
@@ -975,17 +976,7 @@ function formatMoney(amount?: number | string, currency = 'RWF') {
 
   if (value <= 0) return 'Free';
 
-  if (currency.toUpperCase() === 'RWF') {
-    return `${new Intl.NumberFormat('en-RW', {
-      maximumFractionDigits: 0,
-    }).format(value)} RWF`;
-  }
-
-  return new Intl.NumberFormat('en-RW', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, currency);
 }
 
 function formatDate(value?: string) {

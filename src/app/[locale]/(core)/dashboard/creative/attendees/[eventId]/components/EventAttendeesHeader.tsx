@@ -18,7 +18,6 @@ export default function EventAttendeesHeader({
   return (
     <>
       <PageHeader
-        eyebrow="Creative livestream"
         title="Stream Audience"
         description={`Manage stream viewers and access for ${event.title}`}
         action={

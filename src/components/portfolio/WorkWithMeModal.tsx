@@ -12,6 +12,7 @@ import {
   getCurrentUserProfile,
 } from '@/services/profile';
 import { getStreamUrl } from '@/utils/portfolioHelpers';
+import { formatCurrencyAmount } from '@/lib/currency';
 import { PhoneInputWithCountry } from '@/components/ProfileSteps/FormComponents';
 import { isValidPhone, normalizePhone } from '@/services/profile';
 import Modal from '@/components/ui/Modal';
@@ -573,14 +574,7 @@ const WorkWithMeModal: React.FC<WorkWithMeModalProps> = ({
                           {service.service_name}
                         </h4>
                         <p className="text-sm text-gray-900 flex-shrink-0">
-                          {service.currency === 'USD'
-                            ? '$'
-                            : service.currency === 'EUR'
-                              ? '€'
-                              : service.currency === 'GBP'
-                                ? '£'
-                                : service.currency}
-                          {parseFloat(String(service.price)).toLocaleString()}
+                          {formatCurrencyAmount(service.price ?? 0, service.currency)}
                         </p>
                       </div>
                       {service.description && (

@@ -1,4 +1,5 @@
 import { IJobSkill } from "@/components/ui/job-card";
+import { formatCurrencyAmount } from "@/lib/currency";
 
 /**
  *
@@ -182,19 +183,7 @@ export const timeAgo = (dateString: string): string => {
  * Format large numbers in a compact way (e.g., 5000000 -> "5M", 1500000 -> "1.5M")
  */
 export const formatCompactNumber = (num: number, currency: any): string => {
-  if (!num || num === 0) return "0";
-  // if (num >= 1000000) {
-  //   const millions = num / 1000000;
-  //   return millions % 1 === 0 ? `${millions}M` : `${millions.toFixed(1)}M`;
-  // } else if (num >= 1000) {
-  //   const thousands = num / 1000;
-  //   return thousands % 1 === 0 ? `${thousands}K` : `${thousands.toFixed(1)}K`;
-  // }
-  return new Intl.NumberFormat("en-us",{
-    style:"currency",
-    currency
-
-  }).format(num);
+  return formatCurrencyAmount(num, currency);
 };
 
 /**
@@ -216,8 +205,7 @@ export const formatBudgetRange = (
  * Format currenncy in a compact way
  */
 export const formatCurrency = (currency: string, amount: number): string => {
-  const formattedAmount = formatCompactNumber(amount, currency);
-  return `${currency} ${formattedAmount}`;
+  return formatCurrencyAmount(amount, currency);
 };
  
 

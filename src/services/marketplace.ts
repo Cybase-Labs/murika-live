@@ -2,6 +2,7 @@
 
 import axios from 'axios';
 import { getAuthToken } from '@/services/auth';
+import { formatCurrencyAmount } from '@/lib/currency';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -247,12 +248,7 @@ export function formatMarketplaceMoney(
   value?: number | string | null,
   currency = 'RWF'
 ) {
-  const amount = Number(value || 0);
-  const normalizedCurrency = currency || 'RWF';
-
-  return `${new Intl.NumberFormat('en-RW', {
-    maximumFractionDigits: 0,
-  }).format(amount)} ${normalizedCurrency}`;
+  return formatCurrencyAmount(value, currency);
 }
 
 export function getProductCoverImage(product?: MarketplaceProduct) {

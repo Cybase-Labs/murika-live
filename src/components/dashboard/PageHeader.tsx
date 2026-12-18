@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 type PageHeaderProps = {
-  eyebrow?: string;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -9,7 +8,6 @@ type PageHeaderProps = {
 };
 
 export default function PageHeader({
-  eyebrow,
   title,
   description,
   action,
@@ -20,11 +18,6 @@ export default function PageHeader({
       className={`flex flex-col gap-4 md:flex-row md:items-end md:justify-between ${className}`}
     >
       <div className="max-w-3xl">
-        {eyebrow && (
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-            {eyebrow}
-          </p>
-        )}
         <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-text sm:text-[34px]">
           {title}
         </h1>

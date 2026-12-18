@@ -1,15 +1,7 @@
-export function formatVodPrice(amount?: number | string, currency?: string | null) {
-  const code = String(currency || "RWF").toUpperCase();
+import { formatCurrencyAmount } from "@/lib/currency";
 
-  try {
-    return new Intl.NumberFormat(code === "RWF" ? "en-RW" : "en-US", {
-      style: "currency",
-      currency: code,
-      maximumFractionDigits: code === "RWF" ? 0 : 2,
-    }).format(Number(amount || 0));
-  } catch {
-    return `${Number(amount || 0).toLocaleString()} ${code}`;
-  }
+export function formatVodPrice(amount?: number | string, currency?: string | null) {
+  return formatCurrencyAmount(amount, currency);
 }
 
 export function formatVodDate(value?: string | null) {

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { WalletCards } from "lucide-react";
-import { DataCard, EmptyState, StatusBadge } from "@/components/dashboard";
+import { DataCard, StatusBadge } from "@/components/dashboard";
 import { formatPaymentCurrency, type AudiencePayment } from "@/lib/dashboard/audience-types";
 import { formatPaymentDate, paymentStatusLabel, paymentStatusTone } from "../payments/components/payment-utils";
 
 export default function RecentPaymentsSection({ payments }: { payments: AudiencePayment[] }) {
   const locale = useLocale();
+
+  if (payments.length === 0) return null;
 
   return (
     <DataCard
@@ -24,50 +26,43 @@ export default function RecentPaymentsSection({ payments }: { payments: Audience
         </Link>
       }
     >
-      {payments.length === 0 ? (
-        <EmptyState
-          title="No payments yet"
-          description="Livestream payments will appear here after purchase."
-        />
-      ) : (
-        <div className="space-y-3">
-          {payments.map((payment) => (
-            <div
-              key={payment.id}
-              className="dashboard-hover grid gap-4 rounded-2xl bg-background-card p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap gap-2">
-                  <StatusBadge
-                    label={paymentStatusLabel(payment.paymentStatus)}
-                    tone={paymentStatusTone(payment.paymentStatus)}
-                  />
-                </div>
-
-                <h3 className="mt-3 truncate text-base font-semibold text-text">
-                  {payment.eventTitle}
-                </h3>
-
-                <p className="mt-1 text-sm text-text-muted">
-                  {payment.paymentMethod} · {formatPaymentDate(payment.paidAt)}
-                </p>
+      <div className="space-y-3">
+        {payments.map((payment) => (
+          <div
+            key={payment.id}
+            className="dashboard-hover grid gap-4 rounded-2xl bg-background-card p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap gap-2">
+                <StatusBadge
+                  label={paymentStatusLabel(payment.paymentStatus)}
+                  tone={paymentStatusTone(payment.paymentStatus)}
+                />
               </div>
 
-              <div className="text-left md:text-right">
-                <p className="text-base font-semibold text-text">
-                  {formatPaymentCurrency(payment.amount, payment.currency)}
-                </p>
+              <h3 className="mt-3 truncate text-base font-semibold text-text">
+                {payment.eventTitle}
+              </h3>
 
-                {payment.receiptNumber && (
-                  <p className="mt-1 text-xs text-text-muted">
-                    Invoice {payment.receiptNumber}
-                  </p>
-                )}
-              </div>
+              <p className="mt-1 text-sm text-text-muted">
+                {payment.paymentMethod} · {formatPaymentDate(payment.paidAt)}
+              </p>
             </div>
-          ))}
-        </div>
-      )}
+
+            <div className="text-left md:text-right">
+              <p className="text-base font-semibold text-text">
+                {formatPaymentCurrency(payment.amount, payment.currency)}
+              </p>
+
+              {payment.receiptNumber && (
+                <p className="mt-1 text-xs text-text-muted">
+                  Invoice {payment.receiptNumber}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </DataCard>
   );
 }

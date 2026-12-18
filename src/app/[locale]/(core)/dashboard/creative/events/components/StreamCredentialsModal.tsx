@@ -209,10 +209,7 @@ export default function StreamCredentialsModal({
         >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-              Go live
-            </p>
-            <h2 id="stream-credentials-title" className="mt-1.5 text-xl font-semibold text-text">
+            <h2 id="stream-credentials-title" className="text-xl font-semibold text-text">
               {event.title}
             </h2>
           </div>
@@ -374,7 +371,7 @@ export default function StreamCredentialsModal({
               type="button"
               onClick={handleRegenerate}
               disabled={regenerating || loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-red to-murika-orange px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {regenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               Regenerate stream key

@@ -1,4 +1,5 @@
 import type { AudienceTicket } from "./audience-types";
+import { formatCurrencyAmount } from "../currency";
 
 export type {
   AudienceStreamAccessStatus,
@@ -154,9 +155,5 @@ export const mockAudienceTickets: AudienceTicket[] = [
 ];
 
 export function formatAudienceCurrency(value: number, currency = "RWF") {
-  return new Intl.NumberFormat("en-RW", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrencyAmount(value, currency);
 }

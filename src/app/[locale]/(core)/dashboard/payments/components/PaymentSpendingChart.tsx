@@ -31,7 +31,6 @@ export default function PaymentSpendingChart({ payments }: { payments: AudienceP
 
   return (
     <DataCard
-      eyebrow="Spending"
       title="Your spending trend"
       description="Successful payments over the last 6 months."
       action={
