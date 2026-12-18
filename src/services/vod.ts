@@ -167,6 +167,21 @@ export type VodVideoPayments = {
   payments: VodVideoPayment[];
 };
 
+export type VodPaymentsSummary = {
+  totalVideos: number;
+  paidVideos: number;
+  buyersCount: number;
+  summary: {
+    totalCount: number;
+    completedCount: number;
+    pendingCount: number;
+    failedCount: number;
+    totalEarned: number;
+    pendingAmount: number;
+    currency: string;
+  };
+};
+
 export type PayVodPayload = {
   phone?: string;
   provider?: VodPaymentProvider;
@@ -389,6 +404,11 @@ export async function getOpenVodVideo(videoId: string) {
 export async function getVodVideo(videoId: string) {
   const response = await vodApi.get(`/${videoId}`);
   return unwrap<VodVideo>(response);
+}
+
+export async function getMyVodPaymentsSummary() {
+  const response = await vodApi.get('/payments/summary');
+  return unwrap<VodPaymentsSummary>(response);
 }
 
 export async function getVodVideoPayments(videoId: string) {

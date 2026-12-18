@@ -23,6 +23,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteVodVideo,
   formatVodMoney,
+  getMyVodPaymentsSummary,
   getVodThumbnail,
   listVodVideos,
   updateVodVideo,
@@ -543,12 +544,26 @@ export default function MyVideosTab({ locale, profile }: Props) {
     });
   }, [myVideos, query]);
 
-  const paidCount = myVideos.filter((video) => video.isPaidContent).length;
-  const freeCount = myVideos.length - paidCount;
-  const totalValue = myVideos.reduce(
-    (sum, video) => sum + Number(video.amount || 0),
-    0,
-  );
+  const summaryQuery = useQuery({
+    queryKey: ["vod-payments-summary"],
+    queryFn: getMyVodPaymentsSummary,
+    staleTime: 30_000,
+  });
+  const paymentSummary = summaryQuery.data;
+  const summaryCurrency =
+    paymentSummary?.summary.currency ||
+    myVideos.find((video) => video.isPaidContent)?.currency ||
+    "RWF";
+  const summaryCount = (value?: number) => {
+    if (summaryQuery.isLoading) return "…";
+    if (summaryQuery.isError) return "—";
+    return String(value ?? 0);
+  };
+  const summaryMoney = (value?: number) => {
+    if (summaryQuery.isLoading) return "…";
+    if (summaryQuery.isError) return "—";
+    return formatVodMoney(value ?? 0, summaryCurrency as VodCurrency);
+  };
 
   useEffect(() => {
     if (!deleteTarget) return;
@@ -592,6 +607,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
     mutationFn: deleteVodVideo,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vod-videos"] });
+      queryClient.invalidateQueries({ queryKey: ["vod-payments-summary"] });
       setDeleteTarget(null);
     },
   });
@@ -1178,37 +1194,54 @@ export default function MyVideosTab({ locale, profile }: Props) {
       <div className="grid gap-4 md:grid-cols-4">
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Videos
+            Total earned
           </p>
-          <p className="mt-2 text-3xl font-semibold text-gray-950">
-            {myVideos.length}
+          <p className="mt-2 text-2xl font-semibold text-gray-950">
+            {summaryMoney(paymentSummary?.summary.totalEarned)}
           </p>
-        </div>
-
-        <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Paid
-          </p>
-          <p className="mt-2 text-3xl font-semibold text-gray-950">
-            {paidCount}
+          <p className="mt-1 text-xs text-gray-500">
+            From completed video payments
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Free
+            Buyers
           </p>
           <p className="mt-2 text-3xl font-semibold text-gray-950">
-            {freeCount}
+            {summaryCount(paymentSummary?.buyersCount)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            People who paid for your videos
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            Listed value
+            Purchases
           </p>
-          <p className="mt-2 text-xl font-semibold text-gray-950">
-            {formatVodMoney(totalValue)}
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {summaryCount(paymentSummary?.summary.completedCount)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            Completed video payments
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-[#EAECF0] bg-white p-5 shadow-sm">
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+            Pending
+          </p>
+          <p className="mt-2 text-3xl font-semibold text-gray-950">
+            {summaryCount(paymentSummary?.summary.pendingCount)}
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            {summaryQuery.isLoading || summaryQuery.isError
+              ? "Awaiting confirmation"
+              : `${formatVodMoney(
+                  paymentSummary?.summary.pendingAmount ?? 0,
+                  summaryCurrency as VodCurrency,
+                )} awaiting confirmation`}
           </p>
         </div>
       </div>

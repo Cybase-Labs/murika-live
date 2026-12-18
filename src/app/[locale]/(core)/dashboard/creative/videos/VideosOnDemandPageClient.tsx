@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  BadgeDollarSign,
+  Clock,
   Edit3,
   Eye,
   Film,
@@ -14,8 +16,9 @@ import {
   Lock,
   Play,
   Plus,
+  Receipt,
   Trash2,
-  Video,
+  Users,
 } from "lucide-react";
 
 import ActionButton from "@/components/dashboard/ActionButton";
@@ -27,6 +30,7 @@ import SearchInput from "@/components/dashboard/SearchInput";
 import VodUploadProgressPanel from "@/components/vod/VodUploadProgressPanel";
 import {
   deleteVodVideo,
+  getMyVodPaymentsSummary,
   getVodThumbnail,
   isPaidVodVideo,
   type VodVideo,
@@ -70,6 +74,7 @@ export default function VideosOnDemandPageClient() {
     mutationFn: (videoId: string) => deleteVodVideo(videoId),
     onSuccess: (_data, videoId) => {
       queryClient.invalidateQueries({ queryKey: ["vod-videos"] });
+      queryClient.invalidateQueries({ queryKey: ["vod-payments-summary"] });
       queryClient.removeQueries({ queryKey: ["vod-video-payments", videoId] });
       setDeleteTarget(null);
       setDetailsVideo((current) => (current?.id === videoId ? null : current));
@@ -87,12 +92,26 @@ export default function VideosOnDemandPageClient() {
     );
   }, [videos, query]);
 
-  const paidCount = videos.filter((video) => isPaidVodVideo(video)).length;
-  const freeCount = videos.length - paidCount;
-  const paidCurrency = videos.find((video) => isPaidVodVideo(video))?.currency || "RWF";
-  const listedValue = videos
-    .filter((video) => isPaidVodVideo(video))
-    .reduce((sum, video) => sum + Number(video.amount || 0), 0);
+  const summaryQuery = useQuery({
+    queryKey: ["vod-payments-summary"],
+    queryFn: getMyVodPaymentsSummary,
+    staleTime: 30_000,
+  });
+  const paymentSummary = summaryQuery.data;
+  const paidCurrency =
+    paymentSummary?.summary.currency ||
+    videos.find((video) => isPaidVodVideo(video))?.currency ||
+    "RWF";
+  const summaryCount = (value?: number) => {
+    if (summaryQuery.isLoading) return "…";
+    if (summaryQuery.isError) return "—";
+    return String(value ?? 0);
+  };
+  const summaryMoney = (value?: number) => {
+    if (summaryQuery.isLoading) return "…";
+    if (summaryQuery.isError) return "—";
+    return formatVodPrice(value ?? 0, paidCurrency);
+  };
 
   const openCreate = () => {
     setEditingVideo(null);
@@ -145,13 +164,37 @@ export default function VideosOnDemandPageClient() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard label="Videos" value={String(videos.length)} icon={Video} />
-            <MetricCard label="Paid" value={String(paidCount)} icon={Lock} tone="purple" />
-            <MetricCard label="Free" value={String(freeCount)} icon={Film} />
             <MetricCard
-              label="Listed value"
-              value={formatVodPrice(listedValue, paidCurrency)}
-              detail="Sum of paid video prices"
+              label="Total earned"
+              value={summaryMoney(paymentSummary?.summary.totalEarned)}
+              detail="From completed video payments"
+              icon={BadgeDollarSign}
+            />
+            <MetricCard
+              label="Buyers"
+              value={summaryCount(paymentSummary?.buyersCount)}
+              detail="People who paid for your videos"
+              icon={Users}
+              tone="purple"
+            />
+            <MetricCard
+              label="Purchases"
+              value={summaryCount(paymentSummary?.summary.completedCount)}
+              detail="Completed video payments"
+              icon={Receipt}
+            />
+            <MetricCard
+              label="Pending"
+              value={summaryCount(paymentSummary?.summary.pendingCount)}
+              detail={
+                summaryQuery.isLoading || summaryQuery.isError
+                  ? "Awaiting confirmation"
+                  : `${formatVodPrice(
+                      paymentSummary?.summary.pendingAmount ?? 0,
+                      paidCurrency,
+                    )} awaiting confirmation`
+              }
+              icon={Clock}
             />
           </div>
 
