@@ -35,6 +35,7 @@ import {
   isPaidVodVideo,
   type VodVideo,
 } from "@/services/vod";
+import SeriesFeaturedImage from "@/components/vod/SeriesFeaturedImage";
 import { formatVodDate, formatVodPrice } from "./vod-helpers";
 import { useMyVodVideos } from "./useMyVodVideos";
 import VodVideoDetailsModal from "./VodVideoDetailsModal";
@@ -268,12 +269,19 @@ export default function VideosOnDemandPageClient() {
                       className="relative block aspect-video w-full overflow-hidden bg-background-elevated text-left"
                       aria-label={`View details for ${video.title}`}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={getVodThumbnail(video)}
-                        alt={video.title}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
+                      {video.seriesId ? (
+                        <SeriesFeaturedImage
+                          src={getVodThumbnail(video)}
+                          alt={video.title}
+                          imageClassName="transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <img
+                          src={getVodThumbnail(video)}
+                          alt={video.title}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 
                       <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/20 backdrop-blur">
@@ -304,7 +312,9 @@ export default function VideosOnDemandPageClient() {
                           {video.title || "Untitled video"}
                         </h3>
                         <p className="mt-0.5 text-xs text-text-muted">
-                          {formatVodDate(video.createdAt)}
+                          {video.seriesId
+                            ? `${video.seriesTitle || "Series"} · Episode ${video.episodeNumber ?? 1}`
+                            : formatVodDate(video.createdAt)}
                         </p>
                       </div>
 

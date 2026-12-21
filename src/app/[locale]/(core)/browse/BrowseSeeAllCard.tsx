@@ -2,6 +2,7 @@
 
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import SeriesFeaturedImage from '@/components/vod/SeriesFeaturedImage';
 import {
   Bookmark,
   CalendarDays,
@@ -50,6 +51,10 @@ export type BrowseSeeAllCardItem = {
   isFree?: boolean;
   quality?: string;
   playbackId?: string;
+  seriesId?: string | null;
+  seriesTitle?: string | null;
+  seriesPricing?: string | null;
+  episodeNumber?: number | null;
   viewCount?: number;
   viewerCount?: number;
   interestedCount?: number;
@@ -273,7 +278,7 @@ function getPoster(item: BrowseSeeAllCardItem) {
   if (item.image) return item.image;
 
   if (item.playbackId) {
-    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return '/images/hero-image.png';
@@ -1013,11 +1018,19 @@ export default function BrowseSeeAllCard({ item, locale, onPreviewItem }: Props)
             navigateOnce(href);
           }}
         >
-          <img
-            src={poster}
-            alt={item.title}
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
-          />
+          {item.seriesId ? (
+            <SeriesFeaturedImage
+              src={poster}
+              alt={item.title}
+              imageClassName="transition duration-700 group-hover:scale-110"
+            />
+          ) : (
+            <img
+              src={poster}
+              alt={item.title}
+              className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
+            />
+          )}
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent" />
 
@@ -1029,7 +1042,9 @@ export default function BrowseSeeAllCard({ item, locale, onPreviewItem }: Props)
               </span>
             ) : item.type === 'vod' ? (
               <span className="rounded-full bg-murika-purple px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white">
-                Video
+                {item.seriesId
+                  ? `Series · EP ${item.episodeNumber ?? 1}`
+                  : 'Video'}
               </span>
             ) : item.type === 'replay' ? (
               <span className="rounded-full bg-murika-orange px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white">
@@ -1136,6 +1151,8 @@ export default function BrowseSeeAllCard({ item, locale, onPreviewItem }: Props)
               <div className="relative h-[250px] bg-black">
                 {previewUrl ? (
                   <PreviewVideo previewUrl={previewUrl} poster={poster} />
+                ) : item.seriesId ? (
+                  <SeriesFeaturedImage src={poster} alt={item.title} />
                 ) : (
                   <img src={poster} alt={item.title} className="h-full w-full object-cover" />
                 )}
@@ -1150,7 +1167,9 @@ export default function BrowseSeeAllCard({ item, locale, onPreviewItem }: Props)
                     </span>
                   ) : item.type === 'vod' ? (
                     <span className="inline-flex rounded-xl bg-murika-purple px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-murika-purple/25">
-                      Video
+                      {item.seriesId
+                        ? `Series · EP ${item.episodeNumber ?? 1}`
+                        : 'Video'}
                     </span>
                   ) : item.type === 'replay' ? (
                     <span className="inline-flex rounded-xl bg-murika-orange px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-lg shadow-murika-orange/25">

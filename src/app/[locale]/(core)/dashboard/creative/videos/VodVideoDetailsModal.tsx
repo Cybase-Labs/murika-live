@@ -25,6 +25,7 @@ import {
   isPaidVodVideo,
   type VodVideo,
 } from "@/services/vod";
+import SeriesFeaturedImage from "@/components/vod/SeriesFeaturedImage";
 import {
   formatVodDate,
   formatVodDateTime,
@@ -126,11 +127,19 @@ export default function VodVideoDetailsModal({
             <div className="grid gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
               <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-background-elevated">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getVodThumbnail(video)}
-                  alt={video.title}
-                  className="h-full w-full object-cover"
-                />
+                {video.seriesId ? (
+                  <SeriesFeaturedImage
+                    src={getVodThumbnail(video)}
+                    alt={video.title}
+                    loading="eager"
+                  />
+                ) : (
+                  <img
+                    src={getVodThumbnail(video)}
+                    alt={video.title}
+                    className="h-full w-full object-cover"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                 <div className="absolute bottom-2 left-2 flex flex-wrap gap-1.5">
                   {paid ? (

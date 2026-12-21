@@ -595,7 +595,7 @@ function buildRecordedReplayWatchData(
     (event.coverImageFileId ? buildApiUrl(`/v1/files/stream/id/${event.coverImageFileId}`) : '') ||
     fallbackEvent?.coverImageUrl ||
     (playbackId
-      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
+      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`
       : '/images/hero-image.png');
 
   const replayEvent: EventDetails = {
@@ -3496,6 +3496,7 @@ function PlayerScreen({
       candidate => String(candidate.id) !== String(streamId) && String(candidate.id) !== String(event.id)
     );
     const creatorVods = vodVideos.filter(candidate => isSameRecommendationCreator(candidate, event));
+    const otherVods = vodVideos.filter(candidate => !isSameRecommendationCreator(candidate, event));
     const liveStreams = (liveRecommendationsQuery.data || []).filter(
       (candidate: LiveStream & { isLive?: boolean }) =>
         String(candidate.id) !== String(streamId) &&
@@ -3503,64 +3504,78 @@ function PlayerScreen({
         isCurrentlyLive(candidate)
     );
     const creatorLives = liveStreams.filter(candidate => isSameRecommendationCreator(candidate, event));
+    const otherLives = liveStreams.filter(candidate => !isSameRecommendationCreator(candidate, event));
+
+    const toVodRecommendation = (candidate: VodVideo): PlayerRecommendation => ({
+      id: String(candidate.id),
+      title: candidate.title || 'Video on demand',
+      creator: getRecommendationCreatorName(candidate),
+      thumbnail: getVodThumbnail(candidate),
+      href: `/${locale}/browse/videos/${candidate.id}`,
+      kind: 'vod' as const,
+    });
+
+    const toLiveRecommendation = (
+      candidate: LiveStream & { isLive?: boolean }
+    ): PlayerRecommendation => ({
+      id: String(candidate.id),
+      title: candidate.event?.title || 'Livestream',
+      creator: getOrganizerName(candidate.event as EventDetails),
+      thumbnail: getEventCover(candidate.event as EventDetails),
+      href: `/${locale}/browse/streams/${candidate.id}/player?autoplay=1&eventId=${encodeURIComponent(candidate.eventId || candidate.event?.id || '')}`,
+      kind: 'live' as const,
+    });
 
     const creatorRecommendations: PlayerRecommendation[] = [
-      ...creatorVods.map(candidate => ({
-        id: String(candidate.id),
-        title: candidate.title || 'Video on demand',
-        creator: getRecommendationCreatorName(candidate),
-        thumbnail: getVodThumbnail(candidate),
-        href: `/${locale}/browse/videos/${candidate.id}`,
-        kind: 'vod' as const,
-      })),
-      ...creatorLives.map(candidate => ({
-        id: String(candidate.id),
-        title: candidate.event?.title || 'Livestream',
-        creator: getOrganizerName(candidate.event as EventDetails),
-        thumbnail: getEventCover(candidate.event as EventDetails),
-        href: `/${locale}/browse/streams/${candidate.id}/player?autoplay=1&eventId=${encodeURIComponent(candidate.eventId || candidate.event?.id || '')}`,
-        kind: 'live' as const,
-      })),
+      ...creatorVods.map(toVodRecommendation),
+      ...creatorLives.map(toLiveRecommendation),
     ];
+    const otherVodRecommendations = otherVods.map(toVodRecommendation);
+    const otherLiveRecommendations = otherLives.map(toLiveRecommendation);
 
-    if (creatorRecommendations.length > 0) {
-      return {
-        items: creatorRecommendations.slice(0, 8),
-        fromCreator: true,
-        loading: vodRecommendationsQuery.isPending,
-      };
+    const primary = isReplay
+      ? [...creatorRecommendations, ...otherVodRecommendations]
+      : [
+          ...creatorRecommendations,
+          ...otherLiveRecommendations,
+          ...otherVodRecommendations,
+        ];
+    const uniqueItems: PlayerRecommendation[] = [];
+    const seen = new Set<string>();
+
+    for (const item of primary) {
+      const key = `${item.kind}-${item.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniqueItems.push(item);
+      if (uniqueItems.length >= 8) break;
     }
 
-    if (vodRecommendationsQuery.isPending) {
-      return { items: [], fromCreator: false, loading: true };
-    }
+    const loading =
+      uniqueItems.length === 0 &&
+      (vodRecommendationsQuery.isPending ||
+        (!isReplay && liveRecommendationsQuery.isPending));
 
-    if (isReplay) {
+    if (uniqueItems.length > 0) {
+      const creatorCount = uniqueItems.filter(item =>
+        [...creatorVods, ...creatorLives].some(
+          candidate => String(candidate.id) === item.id
+        )
+      ).length;
+
       return {
-        items: vodVideos.slice(0, 8).map(candidate => ({
-          id: String(candidate.id),
-          title: candidate.title || 'Video on demand',
-          creator: getRecommendationCreatorName(candidate),
-          thumbnail: getVodThumbnail(candidate),
-          href: `/${locale}/browse/videos/${candidate.id}`,
-          kind: 'vod' as const,
-        })),
-        fromCreator: false,
-        loading: vodRecommendationsQuery.isPending,
+        items: uniqueItems,
+        fromCreator: creatorCount === uniqueItems.length,
+        mixed: creatorCount > 0 && creatorCount < uniqueItems.length,
+        loading: false,
       };
     }
 
     return {
-      items: liveStreams.slice(0, 8).map(candidate => ({
-        id: String(candidate.id),
-        title: candidate.event?.title || 'Livestream',
-        creator: getOrganizerName(candidate.event as EventDetails),
-        thumbnail: getEventCover(candidate.event as EventDetails),
-        href: `/${locale}/browse/streams/${candidate.id}/player?autoplay=1&eventId=${encodeURIComponent(candidate.eventId || candidate.event?.id || '')}`,
-        kind: 'live' as const,
-      })),
+      items: uniqueItems,
       fromCreator: false,
-      loading: vodRecommendationsQuery.isPending || liveRecommendationsQuery.isPending,
+      mixed: false,
+      loading,
     };
   }, [
     event,
@@ -3665,7 +3680,15 @@ function PlayerScreen({
             <div className="mb-4 flex items-center gap-2">
               <ListVideo className="h-4 w-4 text-primary" />
               <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white/65">
-                {recommendationSelection.fromCreator ? `More from ${creatorName}` : isReplay ? 'Up next' : 'Live now'}
+                {recommendationSelection.fromCreator
+                  ? `More from ${creatorName}`
+                  : recommendationSelection.mixed
+                    ? 'Related videos'
+                    : isReplay
+                      ? 'Up next'
+                      : recommendationSelection.items.some(item => item.kind === 'live')
+                        ? 'Live now'
+                        : 'Up next'}
               </h2>
             </div>
 
@@ -3675,7 +3698,7 @@ function PlayerScreen({
               </div>
             ) : recommendationSelection.items.length === 0 ? (
               <div className="rounded-xl bg-white/[0.04] px-4 py-6 text-sm text-white/50">
-                {isReplay ? 'No other videos available yet.' : 'No other live videos are available right now.'}
+                No other videos are available right now.
               </div>
             ) : (
               <div className="space-y-3">

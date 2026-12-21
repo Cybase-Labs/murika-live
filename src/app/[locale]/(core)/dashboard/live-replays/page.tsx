@@ -70,7 +70,7 @@ function getReplayImage(source: {
   if (fileUrl) return fileUrl;
   if (source.coverImageUrl) return source.coverImageUrl;
   if (source.image) return source.image;
-  if (source.playbackId) return `https://image.mux.com/${source.playbackId}/thumbnail.jpg?time=2`;
+  if (source.playbackId) return `https://image.mux.com/${source.playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   return FALLBACK_IMAGE;
 }
 

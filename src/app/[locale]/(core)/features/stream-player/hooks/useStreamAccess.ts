@@ -52,7 +52,7 @@ function getAssetCoverImage(asset: any, playbackId: string) {
         asset?.thumbnailUrl ||
         asset?.imageUrl ||
         (playbackId
-            ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
+            ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`
             : "/images/hero-image.png")
     );
 }

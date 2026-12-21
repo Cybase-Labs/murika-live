@@ -32,7 +32,7 @@ function getPoster(stream: LiveStream) {
     stream.playbackIds?.[0]?.id;
 
   if (playbackId) {
-    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return '/images/hero-image.png';

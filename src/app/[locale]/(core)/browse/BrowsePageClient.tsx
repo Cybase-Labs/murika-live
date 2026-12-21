@@ -812,7 +812,7 @@ function getShowPoster(item: ShowCard, fallback = '/images/hero-image.png') {
   if (item.image) return item.image;
 
   if (item.playbackId) {
-    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return fallback;
@@ -2692,7 +2692,7 @@ function mapRecordedAssetToShowCard(asset: any): ShowCard {
     event.coverImageUrl ||
     asset?.owner?.coverImageUrl ||
     (playbackId
-      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
+      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`
       : '/images/landing1.png');
 
   const recordingId = asset?.id || asset?.muxAssetId;
@@ -2898,7 +2898,7 @@ function getVodImageFromSource(source: any) {
   const playbackId = extractPlaybackId(source);
 
   if (playbackId) {
-    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return DEFAULT_HERO_IMAGE;

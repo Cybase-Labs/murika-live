@@ -47,6 +47,12 @@ export type StartVodUploadInput = {
   currency: VodCurrency;
   isPaidContent: boolean;
   visibility?: VodVisibility;
+  seriesId?: string;
+  seriesTitle?: string;
+  seriesPricing?: "per_episode" | "whole_series";
+  episodeNumber?: number;
+  captionsVtt?: string;
+  captionsLanguage?: string;
   queryClient?: QueryClient;
 };
 
@@ -141,6 +147,16 @@ async function runVodUpload(id: string, input: StartVodUploadInput) {
       amount: input.amount,
       currency: input.currency,
       isPaidContent: input.isPaidContent,
+      ...(input.seriesId && { seriesId: input.seriesId }),
+      ...(input.seriesTitle && { seriesTitle: input.seriesTitle }),
+      ...(input.seriesPricing && { seriesPricing: input.seriesPricing }),
+      ...(typeof input.episodeNumber === "number" && {
+        episodeNumber: input.episodeNumber,
+      }),
+      ...(input.captionsVtt && { captionsVtt: input.captionsVtt }),
+      ...(input.captionsLanguage && {
+        captionsLanguage: input.captionsLanguage,
+      }),
     });
 
     updateJob(id, {
