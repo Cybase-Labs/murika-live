@@ -45,7 +45,7 @@ function getSourceImage(source: any) {
     event.coverImageUrl ||
     source?.owner?.coverImageUrl ||
     (source?.playbackId
-      ? `https://image.mux.com/${source.playbackId}/thumbnail.jpg?time=2`
+      ? `https://image.mux.com/${source.playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`
       : '') ||
     FALLBACK_IMAGE
   );

@@ -106,7 +106,7 @@ function getPoster(video: any) {
     video?.imageUrl ||
     video?.gallery?.[0]?.imageUrl ||
     (playbackId
-      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`
+      ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`
       : '/images/hero-image.png')
   );
 }

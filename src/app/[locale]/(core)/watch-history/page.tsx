@@ -38,7 +38,7 @@ function getPoster(item: WatchHistoryItem, index: number) {
   if (item.image) return item.image;
 
   if (item.playbackId) {
-    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${item.playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return getFallbackImage(index);

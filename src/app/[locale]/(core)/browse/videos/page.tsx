@@ -88,7 +88,7 @@ function getImageFromVideo(source: any) {
     const playbackId = extractPlaybackId(source);
 
     if (playbackId) {
-        return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+        return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
     }
 
     return "/images/hero-image.png";
@@ -154,6 +154,10 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
         date: source?.createdAt || source?.updatedAt,
         viewCount: extractViewCount(source),
         playbackId,
+        seriesId: source?.seriesId || null,
+        seriesTitle: source?.seriesTitle || null,
+        seriesPricing: source?.seriesPricing || null,
+        episodeNumber: source?.episodeNumber ?? null,
         isFree: !isPremiumVideo(source),
         quality: source?.quality || "HD",
         type: "vod",

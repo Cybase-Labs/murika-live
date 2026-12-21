@@ -97,7 +97,7 @@ function getImageFromVideo(source: any) {
   const playbackId = extractPlaybackId(source);
 
   if (playbackId) {
-    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return FALLBACK_IMAGE;

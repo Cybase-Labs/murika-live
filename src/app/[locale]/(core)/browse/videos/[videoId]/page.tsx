@@ -23,6 +23,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import MuxPlayer from '@mux/mux-player-react';
 import LoginModal from '@/components/auth/LoginModal';
+import SeriesFeaturedImage from '@/components/vod/SeriesFeaturedImage';
 import { getAuthToken } from '@/services/auth';
 import {
   formatVodMoney,
@@ -34,6 +35,7 @@ import {
   listVodVideos,
   type VodVideo,
 } from '@/services/vod';
+import { findVttCueAt, parseVttCues } from '@/lib/vtt';
 
 type Props = {
   params: Promise<{
@@ -136,7 +138,7 @@ function getMuxPosterUrl(video: any) {
   const playbackId = getMuxPlaybackId(video);
   if (!playbackId) return getVodThumbnail(video);
 
-  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
 }
 
 function VodPosterPreview({ video, className = '' }: { video: any; className?: string }) {
@@ -381,6 +383,7 @@ export default function VodPlayerPage({ params }: Props) {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [autoplayNext, setAutoplayNext] = useState(false);
   const [startPosition, setStartPosition] = useState(0);
+  const [activeCaption, setActiveCaption] = useState('');
 
   const playerRef = useRef<any>(null);
   const lastSaveRef = useRef(0);
@@ -402,6 +405,7 @@ export default function VodPlayerPage({ params }: Props) {
     setIsLiked(liked.includes(videoId));
     setIsSaved(saved.includes(videoId));
     setStartPosition(getStoredPosition(videoId));
+    setActiveCaption('');
   }, [videoId]);
 
   useEffect(() => {
@@ -437,6 +441,10 @@ export default function VodPlayerPage({ params }: Props) {
 
   const video = isLoggedIn ? playerQuery.data : openVideoQuery.data;
   const creatorName = getVodCreatorName(video);
+  const captionCues = useMemo(
+    () => parseVttCues((video as VodVideo | undefined)?.captionsVtt),
+    [video],
+  );
 
   const userHasPaid = hasPaidAccess(video);
   const userKnownUnpaid = hasKnownUnpaidStatus(video);
@@ -495,21 +503,50 @@ export default function VodPlayerPage({ params }: Props) {
 
   const upNextSelection = useMemo(() => {
     const all = allVideosQuery.data ?? [];
-    const otherVideos = all.filter(candidate => candidate.id !== videoId);
-    const creatorVideos = video
-      ? otherVideos.filter(candidate => isSameVodCreator(candidate, video))
+    const currentVideo = video as VodVideo | undefined;
+    const seriesId = currentVideo?.seriesId || null;
+    const episodes = seriesId
+      ? all
+          .filter(candidate => candidate.seriesId === seriesId)
+          .sort(
+            (left, right) =>
+              Number(left.episodeNumber || 9999) -
+                Number(right.episodeNumber || 9999) ||
+              Date.parse(String(left.createdAt)) -
+                Date.parse(String(right.createdAt))
+          )
+      : [];
+    const episodeIds = new Set(episodes.map(episode => episode.id));
+    const otherVideos = all.filter(
+      candidate =>
+        candidate.id !== videoId && !episodeIds.has(candidate.id)
+    );
+    const creatorVideos = currentVideo
+      ? otherVideos.filter(candidate => isSameVodCreator(candidate, currentVideo))
       : [];
     const candidates = creatorVideos.length > 0 ? creatorVideos : otherVideos;
+    const currentEpisodeIndex = episodes.findIndex(
+      episode => episode.id === videoId
+    );
+    const nextEpisode =
+      currentEpisodeIndex >= 0 ? episodes[currentEpisodeIndex + 1] || null : null;
 
     return {
-      videos: [...candidates].sort(
-        (left, right) =>
-          Date.parse(String(right.createdAt)) - Date.parse(String(left.createdAt))
-      ).slice(0, 8),
+      episodes,
+      nextEpisode,
+      videos: [...candidates]
+        .sort(
+          (left, right) =>
+            Date.parse(String(right.createdAt)) -
+            Date.parse(String(left.createdAt))
+        )
+        .slice(0, 8),
       fromCreator: creatorVideos.length > 0,
     };
   }, [allVideosQuery.data, video, videoId]);
   const upNext = upNextSelection.videos;
+  const autoplayTargetId =
+    upNextSelection.nextEpisode?.id || upNext[0]?.id || null;
 
   const poster = useMemo(() => (video ? getMuxPosterUrl(video) : ''), [video]);
 
@@ -554,6 +591,16 @@ export default function VodPlayerPage({ params }: Props) {
 
       const progress = (currentTime / duration) * 100;
 
+      if (captionCues.length > 0) {
+        const cue = findVttCueAt(captionCues, currentTime);
+        const captionText = cue?.text || '';
+        setActiveCaption(previous =>
+          previous === captionText ? previous : captionText
+        );
+      } else if (activeCaption) {
+        setActiveCaption('');
+      }
+
       if (Date.now() - lastSaveRef.current < 8000) return;
 
       lastSaveRef.current = Date.now();
@@ -567,8 +614,8 @@ export default function VodPlayerPage({ params }: Props) {
         persistPlaybackPosition(duration, 100);
       }
 
-      if (autoplayNextRef.current && upNext[0]) {
-        router.push(`/${locale}/browse/videos/${upNext[0].id}`);
+      if (autoplayNextRef.current && autoplayTargetId) {
+        router.push(`/${locale}/browse/videos/${autoplayTargetId}`);
       }
     };
 
@@ -580,7 +627,16 @@ export default function VodPlayerPage({ params }: Props) {
       element.removeEventListener('ended', handleEnded);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackUrl, upNext, locale, router, videoId, poster, creatorName]);
+  }, [
+    playbackUrl,
+    autoplayTargetId,
+    captionCues,
+    locale,
+    router,
+    videoId,
+    poster,
+    creatorName,
+  ]);
 
   const toggleLiked = () => {
     const liked = readIdList(LIKED_STORAGE_KEY);
@@ -830,6 +886,26 @@ export default function VodPlayerPage({ params }: Props) {
   const tags = Array.isArray((video as VodVideo)?.tags)
     ? (video as VodVideo).tags.filter(Boolean)
     : [];
+  const hasEpisodes = upNextSelection.episodes.length > 1;
+  const wholeSeriesAccess =
+    (video as VodVideo | undefined)?.seriesPricing === 'whole_series';
+  const autoplayToggle = (
+    <button
+      type="button"
+      onClick={() => setAutoplayNext(current => !current)}
+      aria-pressed={autoplayNext}
+      className={`inline-flex h-8 shrink-0 items-center gap-2 rounded-full px-3 text-[11px] font-black uppercase tracking-wide transition ${
+        autoplayNext ? 'bg-white text-black' : 'bg-white/10 text-white/70'
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          autoplayNext ? 'animate-pulse bg-primary' : 'bg-white/40'
+        }`}
+      />
+      Autoplay {autoplayNext ? 'on' : 'off'}
+    </button>
+  );
 
   return (
     <main className="min-h-screen bg-[#05050b] pb-16 pt-24 text-white md:pt-28">
@@ -862,6 +938,14 @@ export default function VodPlayerPage({ params }: Props) {
                   }}
                   onError={() => setHasPlaybackError(true)}
                 />
+              )}
+
+              {activeCaption && playbackUrl && !hasPlaybackError && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-16 z-20 flex justify-center px-6">
+                  <span className="max-w-[85%] whitespace-pre-line rounded-lg bg-black/80 px-3 py-1.5 text-center text-sm font-semibold leading-5 text-white shadow-lg">
+                    {activeCaption}
+                  </span>
+                </div>
               )}
 
               {loadingPlayback && (
@@ -968,6 +1052,14 @@ export default function VodPlayerPage({ params }: Props) {
                 <span className="rounded-full bg-white/10 px-2.5 py-1">
                   {video?.isPaidContent ? 'Premium video' : 'Free video'}
                 </span>
+                {(video as VodVideo | undefined)?.seriesId && (
+                  <span className="rounded-full bg-primary/20 px-2.5 py-1 text-primary">
+                    {(video as VodVideo | undefined)?.seriesTitle
+                      ? `${(video as VodVideo | undefined)?.seriesTitle} · `
+                      : ''}
+                    Episode {(video as VodVideo | undefined)?.episodeNumber ?? 1}
+                  </span>
+                )}
                 {publishedLabel && (
                   <span className="rounded-full bg-white/10 px-2.5 py-1">{publishedLabel}</span>
                 )}
@@ -1003,80 +1095,176 @@ export default function VodPlayerPage({ params }: Props) {
           </div>
 
           <aside className="min-w-0">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.16em] text-white/60">
-                <ListVideo className="h-4 w-4 text-primary" />
-                {upNextSelection.fromCreator ? `More from ${creatorName}` : 'Up next'}
-              </h2>
+            {hasEpisodes && (
+              <section className="mb-7">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.16em] text-white/60">
+                      <ListVideo className="h-4 w-4 text-primary" />
+                      Episodes
+                    </h2>
+                    <p className="mt-1 truncate text-base font-black text-white">
+                      {(video as VodVideo | undefined)?.seriesTitle || 'Series'}
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-white/45">
+                      {upNextSelection.episodes.length} episodes
+                    </p>
+                  </div>
+                  {upNext.length === 0 && !allVideosQuery.isFetching
+                    ? autoplayToggle
+                    : null}
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setAutoplayNext(current => !current)}
-                aria-pressed={autoplayNext}
-                className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-[11px] font-black uppercase tracking-wide transition ${
-                  autoplayNext ? 'bg-white text-black' : 'bg-white/10 text-white/70'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    autoplayNext ? 'animate-pulse bg-primary' : 'bg-white/40'
-                  }`}
-                />
-                Autoplay {autoplayNext ? 'on' : 'off'}
-              </button>
-            </div>
+                {wholeSeriesAccess && (
+                  <p className="mb-3 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-semibold leading-5 text-white/80">
+                    One payment unlocks every episode in this series.
+                  </p>
+                )}
 
-            {allVideosQuery.isFetching && upNext.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/50">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading more videos…
-              </div>
-            ) : upNext.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/50">
-                No other videos available yet.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {upNext.map(candidate => {
-                  const thumb = getVodThumbnail(candidate);
+                <div className="space-y-2">
+                  {upNextSelection.episodes.map((episode, index) => {
+                    const isCurrent = episode.id === videoId;
+                    const episodeNumber = episode.episodeNumber ?? index + 1;
+                    const thumb = getVodThumbnail(episode);
 
-                  return (
-                    <Link
-                      key={candidate.id}
-                      href={`/${locale}/browse/videos/${candidate.id}`}
-                      className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/[0.05]"
-                    >
-                      <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-black">
-                        <img
-                          src={thumb}
-                          alt={candidate.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition group-hover:scale-105"
-                        />
+                    return (
+                      <Link
+                        key={episode.id}
+                        href={`/${locale}/browse/videos/${episode.id}`}
+                        aria-current={isCurrent ? 'page' : undefined}
+                        className={`group flex gap-3 rounded-xl border p-2 transition ${
+                          isCurrent
+                            ? 'border-primary/50 bg-white/[0.08]'
+                            : 'border-transparent hover:border-white/10 hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-black">
+                          <SeriesFeaturedImage
+                            src={thumb}
+                            alt={episode.title}
+                            imageClassName="transition group-hover:scale-105"
+                          />
+                          <span className="absolute left-1.5 top-1.5 z-20 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-black text-white">
+                            EP {episodeNumber}
+                          </span>
+                          {isCurrent && (
+                            <span className="absolute bottom-1.5 left-1.5 z-20 rounded bg-primary px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
+                              Now playing
+                            </span>
+                          )}
+                        </div>
 
-                        <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
-                          {candidate.isPaidContent ? 'Premium' : 'Free'}
-                        </span>
-                      </div>
-
-                      <div className="min-w-0 flex-1 py-0.5">
-                        <p className="line-clamp-2 text-sm font-bold leading-snug text-white group-hover:text-primary">
-                          {candidate.title || 'Untitled video'}
-                        </p>
-                        <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-white/50">
-                          <Video className="h-3 w-3" />
-                          {getVodCreatorName(candidate)}
-                        </p>
-                        {candidate.createdAt && (
-                          <p className="mt-0.5 text-xs text-white/40">
-                            {formatPublishedDate(candidate.createdAt)}
+                        <div className="min-w-0 flex-1 py-0.5">
+                          <p className="text-[11px] font-black uppercase tracking-wide text-white/45">
+                            Episode {episodeNumber}
                           </p>
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
+                          <p
+                            className={`mt-0.5 line-clamp-2 text-sm font-bold leading-snug ${
+                              isCurrent
+                                ? 'text-white'
+                                : 'text-white group-hover:text-primary'
+                            }`}
+                          >
+                            {episode.title || 'Untitled episode'}
+                          </p>
+                          <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-white/45">
+                            {episode.isPaidContent ? (
+                              <Lock className="h-3 w-3 shrink-0" />
+                            ) : (
+                              <Video className="h-3 w-3 shrink-0" />
+                            )}
+                            {episode.isPaidContent
+                              ? wholeSeriesAccess
+                                ? 'Series access'
+                                : 'Paid episode'
+                              : 'Free episode'}
+                          </p>
+                          {episode.captionsVtt && (
+                            <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/35">
+                              CC
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {(!hasEpisodes || upNext.length > 0 || allVideosQuery.isFetching) && (
+              <>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.16em] text-white/60">
+                    <ListVideo className="h-4 w-4 text-primary" />
+                    {upNextSelection.fromCreator
+                      ? `More from ${creatorName}`
+                      : 'Up next'}
+                  </h2>
+                  {autoplayToggle}
+                </div>
+
+                {allVideosQuery.isFetching && upNext.length === 0 ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/50">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading more videos…
+                  </div>
+                ) : upNext.length === 0 ? (
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/50">
+                    No other videos available yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {upNext.map(candidate => {
+                      const thumb = getVodThumbnail(candidate);
+
+                      return (
+                        <Link
+                          key={candidate.id}
+                          href={`/${locale}/browse/videos/${candidate.id}`}
+                          className="group flex gap-3 rounded-xl p-1 transition hover:bg-white/[0.05]"
+                        >
+                          <div className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-black">
+                            {candidate.seriesId ? (
+                              <SeriesFeaturedImage
+                                src={thumb}
+                                alt={candidate.title}
+                                imageClassName="transition group-hover:scale-105"
+                              />
+                            ) : (
+                              <img
+                                src={thumb}
+                                alt={candidate.title}
+                                loading="lazy"
+                                className="h-full w-full object-cover transition group-hover:scale-105"
+                              />
+                            )}
+
+                            <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                              {candidate.isPaidContent ? 'Premium' : 'Free'}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0 flex-1 py-0.5">
+                            <p className="line-clamp-2 text-sm font-bold leading-snug text-white group-hover:text-primary">
+                              {candidate.title || 'Untitled video'}
+                            </p>
+                            <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-white/50">
+                              <Video className="h-3 w-3" />
+                              {getVodCreatorName(candidate)}
+                            </p>
+                            {candidate.createdAt && (
+                              <p className="mt-0.5 text-xs text-white/40">
+                                {formatPublishedDate(candidate.createdAt)}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
 
             <Link

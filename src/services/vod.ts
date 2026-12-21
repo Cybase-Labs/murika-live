@@ -45,6 +45,7 @@ vodApi.interceptors.response.use(
 
 export type VodVisibility = 'public' | 'unlisted' | 'private';
 export type VodCurrency = 'RWF' | 'USD';
+export type VodSeriesPricing = 'per_episode' | 'whole_series';
 
 export type VodVideo = {
   id: string;
@@ -61,6 +62,12 @@ export type VodVideo = {
   publicPlaybackId?: string | null;
   signedPlaybackId?: string | null;
   playbackIds?: Array<{ id: string; policy: 'public' | 'signed' }>;
+  seriesId?: string | null;
+  seriesTitle?: string | null;
+  seriesPricing?: VodSeriesPricing | null;
+  episodeNumber?: number | null;
+  captionsVtt?: string | null;
+  captionsLanguage?: string | null;
   videoPaid?: boolean;
   paymentStatus?: string;
   paymentId?: string;
@@ -95,6 +102,12 @@ export type CreateVodMetadataPayload = {
   amount: number;
   currency: VodCurrency;
   isPaidContent: boolean;
+  seriesId?: string;
+  seriesTitle?: string;
+  seriesPricing?: VodSeriesPricing;
+  episodeNumber?: number;
+  captionsVtt?: string;
+  captionsLanguage?: string;
 };
 
 export type UpdateVodPayload = Partial<{
@@ -105,6 +118,11 @@ export type UpdateVodPayload = Partial<{
   amount: number;
   currency: VodCurrency;
   isPaidContent: boolean;
+  seriesTitle: string;
+  seriesPricing: VodSeriesPricing;
+  episodeNumber: number;
+  captionsVtt: string;
+  captionsLanguage: string;
 }>;
 
 export type VodPlayback = {
@@ -218,7 +236,7 @@ export function getVodThumbnail(video?: Partial<VodVideo>) {
     return '/images/events-knowledgehub.jpeg';
   }
 
-  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=900&fit_mode=smartcrop`;
+  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
 }
 
 export function getVodAnimatedPreview(video?: Partial<VodVideo>) {

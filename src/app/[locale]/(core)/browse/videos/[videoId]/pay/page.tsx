@@ -168,7 +168,7 @@ function getMuxPosterUrl(video: any) {
 
   if (!playbackId) return getVodThumbnail(video);
 
-  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
 }
 
 function VodPosterPreview({ video, className = '' }: { video: any; className?: string }) {

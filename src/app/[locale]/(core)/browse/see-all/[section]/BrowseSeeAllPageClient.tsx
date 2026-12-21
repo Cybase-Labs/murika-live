@@ -280,7 +280,7 @@ function getImageFromSource(source: any) {
   const playbackId = extractPlaybackId(source);
 
   if (playbackId) {
-    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2`;
+    return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve`;
   }
 
   return FALLBACK_IMAGE;
@@ -610,7 +610,7 @@ function mapVodToCard(source: any): BrowseSeeAllCardItem {
     source?.image_url ||
     source?.gallery?.[0]?.imageUrl ||
     source?.gallery?.[0]?.image_url ||
-    (playbackId ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2` : '');
+    (playbackId ? `https://image.mux.com/${playbackId}/thumbnail.jpg?time=2&width=1200&fit_mode=preserve` : '');
 
   const title =
     source?.title ||

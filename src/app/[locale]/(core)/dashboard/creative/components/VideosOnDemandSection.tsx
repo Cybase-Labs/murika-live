@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Lock } from "lucide-react";
+import SeriesFeaturedImage from "@/components/vod/SeriesFeaturedImage";
 
 import { DataCard } from "@/components/dashboard";
 import {
@@ -91,12 +92,19 @@ export default function VideosOnDemandSection() {
                 className="group overflow-hidden rounded-2xl border border-border bg-background-elevated/60 transition hover:border-primary/40 hover:bg-background-elevated"
               >
                 <div className="relative aspect-video overflow-hidden bg-background-elevated">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={getVodThumbnail(video)}
-                    alt={video.title}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
+                  {video.seriesId ? (
+                    <SeriesFeaturedImage
+                      src={getVodThumbnail(video)}
+                      alt={video.title}
+                      imageClassName="transition duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <img
+                      src={getVodThumbnail(video)}
+                      alt={video.title}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
                   <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white ring-1 ring-white/20 backdrop-blur">
                     {paid ? (
