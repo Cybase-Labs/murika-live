@@ -47,11 +47,24 @@ export type VodVisibility = 'public' | 'unlisted' | 'private';
 export type VodCurrency = 'RWF' | 'USD';
 export type VodSeriesPricing = 'per_episode' | 'whole_series';
 
+export type VodCreatorProfile = {
+  id: string;
+  user_id: string;
+  username?: string | null;
+  official_name?: string | null;
+  stage_name?: string | null;
+  profile_image_file_id?: string | null;
+  profile_image_url?: string | null;
+  user_type?: string | null;
+};
+
 export type VodVideo = {
   id: string;
   muxAssetId: string;
   muxUploadId?: string;
   userId: string;
+  creatorName?: string | null;
+  creatorProfile?: VodCreatorProfile | null;
   title: string;
   description: string;
   visibility: VodVisibility;

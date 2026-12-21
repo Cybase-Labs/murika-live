@@ -14,6 +14,7 @@ const DARK_DESIGN_ROUTES = new Set([
   'creatives',
   'my-shows',
   'watch-history',
+  'faq',
 ])
 const THEMED_ROUTES = new Set(['', 'dashboard', 'm'])
 

@@ -36,6 +36,7 @@ import {
   type VodVideo,
 } from '@/services/vod';
 import { findVttCueAt, parseVttCues } from '@/lib/vtt';
+import { getStreamUrl } from '@/utils/fileStreaming';
 
 type Props = {
   params: Promise<{
@@ -203,11 +204,21 @@ function getVodCreatorName(source: any) {
     source?.owner?.full_name,
     source?.creator?.displayName,
     source?.creator?.name,
+    source?.creator?.stageName,
+    source?.creator?.stage_name,
+    source?.creator?.officialName,
+    source?.creator?.official_name,
     source?.creator?.username,
     source?.creatorProfile?.displayName,
+    source?.creatorProfile?.stageName,
+    source?.creatorProfile?.stage_name,
+    source?.creatorProfile?.officialName,
+    source?.creatorProfile?.official_name,
     source?.creatorProfile?.name,
     source?.creatorProfile?.username,
     source?.creator_profile?.display_name,
+    source?.creator_profile?.stage_name,
+    source?.creator_profile?.official_name,
     source?.creator_profile?.name,
     source?.creator_profile?.username,
     source?.owner?.displayName,
@@ -294,6 +305,66 @@ function getCreatorInitials(name: string) {
     .slice(0, 2)
     .map(part => part[0]?.toUpperCase())
     .join('') || 'ML';
+}
+
+function getVodCreatorAvatarUrl(source: any): string | null {
+  const profile =
+    source?.creatorProfile ||
+    source?.creator_profile ||
+    source?.creator ||
+    source?.owner ||
+    source?.profile ||
+    null;
+  const fileId =
+    profile?.profile_image_file_id ||
+    profile?.profileImageFileId ||
+    source?.creatorProfileImageFileId ||
+    source?.creator_profile_image_file_id ||
+    source?.profile_image_file_id ||
+    null;
+
+  if (fileId) return getStreamUrl(String(fileId));
+
+  const url =
+    profile?.profile_image_url ||
+    profile?.profileImageUrl ||
+    source?.creatorProfileImageUrl ||
+    source?.creator_profile_image_url ||
+    source?.profile_image_url ||
+    null;
+
+  return isValidUrl(url) ? url : null;
+}
+
+function CreatorAvatar({
+  name,
+  src,
+  sizeClass = 'h-10 w-10 text-[11px]',
+}: {
+  name: string;
+  src: string | null;
+  sizeClass?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  if (src && failedSrc !== src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={`${sizeClass} shrink-0 rounded-full border border-white/15 object-cover`}
+        onError={() => setFailedSrc(src)}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`${sizeClass} grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-murika-orange font-black text-white`}
+    >
+      {getCreatorInitials(name)}
+    </span>
+  );
 }
 
 function readIdList(storageKey: string) {
@@ -441,6 +512,7 @@ export default function VodPlayerPage({ params }: Props) {
 
   const video = isLoggedIn ? playerQuery.data : openVideoQuery.data;
   const creatorName = getVodCreatorName(video);
+  const creatorAvatarUrl = getVodCreatorAvatarUrl(video);
   const captionCues = useMemo(
     () => parseVttCues((video as VodVideo | undefined)?.captionsVtt),
     [video],
@@ -908,8 +980,8 @@ export default function VodPlayerPage({ params }: Props) {
   );
 
   return (
-    <main className="min-h-screen bg-[#05050b] pb-16 pt-24 text-white md:pt-28">
-      <div className="mx-auto w-full max-w-[1600px] px-4 md:px-8">
+    <main className="min-h-screen bg-[#05050b] pb-16 pt-24 text-white md:px-8 md:pt-28 lg:px-16">
+      <div className="mx-auto w-full max-w-7xl px-4 md:px-0">
         <Link
           href={`/${locale}/browse/videos`}
           className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-white/55 transition hover:text-white"
@@ -992,9 +1064,11 @@ export default function VodPlayerPage({ params }: Props) {
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-murika-orange text-[11px] font-black text-white">
-                  {getCreatorInitials(creatorName)}
-                </span>
+                <CreatorAvatar
+                  key={creatorAvatarUrl || 'initials'}
+                  name={creatorName}
+                  src={creatorAvatarUrl}
+                />
 
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-white">{creatorName}</p>

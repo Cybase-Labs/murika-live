@@ -7,7 +7,11 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Edit3,
   Eye,
   FileText,
@@ -47,6 +51,49 @@ type Props = {
   locale: string;
   profile?: any;
 };
+
+type CreateStep = 1 | 2 | 3;
+
+type EpisodeDraft = {
+  id: string;
+  file: File | null;
+  title: string;
+  description: string;
+  episodeNumber: string;
+  amount: string;
+  captionsVtt: string;
+  captionsLanguage: string;
+  captionFileName: string;
+};
+
+function createEpisodeDraft(
+  episodeNumber = 1,
+  seed: Partial<EpisodeDraft> = {},
+): EpisodeDraft {
+  return {
+    id: `episode-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    file: null,
+    title: "",
+    description: "",
+    episodeNumber: String(episodeNumber),
+    amount: "",
+    captionsVtt: "",
+    captionsLanguage: "en",
+    captionFileName: "",
+    ...seed,
+  };
+}
+
+function generateSeriesId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const value = Math.floor(Math.random() * 16);
+    const nibble = char === "x" ? value : (value & 0x3) | 0x8;
+    return nibble.toString(16);
+  });
+}
 
 type FormState = {
   title: string;
@@ -511,9 +558,15 @@ export default function MyVideosTab({ locale, profile }: Props) {
   const [form, setForm] = useState<FormState>(emptyForm);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [episodes, setEpisodes] = useState<EpisodeDraft[]>(() => [
+    createEpisodeDraft(1),
+  ]);
+  const [collapsedEpisodes, setCollapsedEpisodes] = useState<Record<string, boolean>>({});
+  const [step, setStep] = useState<CreateStep>(1);
   const [captionFileName, setCaptionFileName] = useState("");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
   const activeJob = useVodUploadJob(activeJobId);
   const isUploadingVideo = Boolean(activeJob && isVodUploadActive(activeJob));
 
@@ -582,6 +635,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
         title: string;
         count: number;
         maxEpisode: number;
+        episodeNumbers: number[];
         pricing: VodSeriesPricing;
         amount: number;
         currency: VodCurrency;
@@ -592,14 +646,16 @@ export default function MyVideosTab({ locale, profile }: Props) {
     for (const item of myVideos) {
       if (!item.seriesId) continue;
       const current = map.get(item.seriesId);
+      const episodeNumber = Number(item.episodeNumber || 0);
       map.set(item.seriesId, {
         id: item.seriesId,
         title: item.seriesTitle || "Untitled series",
         count: (current?.count || 0) + 1,
-        maxEpisode: Math.max(
-          current?.maxEpisode || 0,
-          Number(item.episodeNumber || 0),
-        ),
+        maxEpisode: Math.max(current?.maxEpisode || 0, episodeNumber),
+        episodeNumbers: [
+          ...(current?.episodeNumbers || []),
+          ...(episodeNumber > 0 ? [episodeNumber] : []),
+        ],
         pricing: item.seriesPricing || current?.pricing || "per_episode",
         amount: Number(item.amount || current?.amount || 0),
         currency: (item.currency || current?.currency || "RWF") as VodCurrency,
@@ -684,6 +740,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
     setEditingVideo(null);
     setForm(emptyForm);
     setSelectedFile(null);
+    setEpisodes([createEpisodeDraft(1)]);
+    setCollapsedEpisodes({});
+    setStep(1);
     setCaptionFileName("");
     setActiveJobId(null);
     setUploadError("");
@@ -710,6 +769,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
       captionsLanguage: video.captionsLanguage || "en",
     });
     setSelectedFile(null);
+    setEpisodes([createEpisodeDraft(Number(video.episodeNumber || 1))]);
+    setCollapsedEpisodes({});
+    setStep(1);
     setCaptionFileName(video.captionsVtt ? "Current captions" : "");
     setActiveJobId(null);
     setUploadError("");
@@ -721,6 +783,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
     setEditingVideo(null);
     setForm(emptyForm);
     setSelectedFile(null);
+    setEpisodes([createEpisodeDraft(1)]);
+    setCollapsedEpisodes({});
+    setStep(1);
     setCaptionFileName("");
     setActiveJobId(null);
     setUploadError("");
@@ -739,6 +804,162 @@ export default function MyVideosTab({ locale, profile }: Props) {
       currency: series?.currency || prev.currency,
       isPaidContent: series ? series.isPaidContent : prev.isPaidContent,
     }));
+    const start = (series?.maxEpisode || 0) + 1;
+    setEpisodes((prev) =>
+      prev.map((episode, index) => ({
+        ...episode,
+        episodeNumber: String(start + index),
+      })),
+    );
+    setUploadError("");
+  };
+
+  const setSingleVideo = () => {
+    const first = episodes[0];
+    if (first && (first.file || first.title.trim() || first.description.trim())) {
+      if (first.file) setSelectedFile(first.file);
+      setForm((prev) => ({
+        ...prev,
+        isSeries: false,
+        title: first.title || prev.title,
+        description: first.description || prev.description,
+        captionsVtt: first.captionsVtt || prev.captionsVtt,
+        captionsLanguage: first.captionsLanguage || prev.captionsLanguage,
+        amount: first.amount ? first.amount : prev.amount,
+      }));
+      setCaptionFileName(first.captionFileName || captionFileName);
+    } else {
+      setForm((prev) => ({ ...prev, isSeries: false }));
+    }
+    setUploadError("");
+  };
+
+  const setSeriesVideo = () => {
+    setForm((prev) => ({
+      ...prev,
+      isSeries: true,
+      seriesTitle: prev.seriesTitle || prev.title || "",
+      seriesChoice: prev.seriesChoice || "new",
+    }));
+    setEpisodes((prev) => {
+      const next = prev.length ? [...prev] : [createEpisodeDraft(1)];
+      const first = next[0];
+      const blank =
+        !first.file &&
+        !first.title.trim() &&
+        !first.description.trim() &&
+        !first.captionsVtt;
+      if (blank && selectedFile) {
+        next[0] = {
+          ...first,
+          file: selectedFile,
+          title: form.title,
+          description: form.description,
+          episodeNumber: form.episodeNumber || "1",
+          amount: Number(form.amount) > 0 ? form.amount : first.amount,
+          captionsVtt: form.captionsVtt,
+          captionsLanguage: form.captionsLanguage,
+          captionFileName,
+        };
+      }
+      return next;
+    });
+    setSelectedFile(null);
+    setUploadError("");
+  };
+
+  const chooseNewSeries = () => {
+    setForm((prev) => ({
+      ...prev,
+      seriesChoice: "new",
+      seriesId: "",
+      seriesTitle: "",
+    }));
+    setEpisodes((prev) =>
+      prev.map((episode, index) => ({
+        ...episode,
+        episodeNumber: String(index + 1),
+      })),
+    );
+    setUploadError("");
+  };
+
+  const updateEpisode = (episodeId: string, patch: Partial<EpisodeDraft>) => {
+    setEpisodes((prev) =>
+      prev.map((episode) =>
+        episode.id === episodeId ? { ...episode, ...patch } : episode,
+      ),
+    );
+  };
+
+  const toggleEpisodeCollapsed = (episodeId: string) => {
+    setCollapsedEpisodes((prev) => ({
+      ...prev,
+      [episodeId]: !prev[episodeId],
+    }));
+  };
+
+  const addEpisode = () => {
+    const selectedSeries =
+      form.seriesChoice === "existing"
+        ? existingSeries.find((item) => item.id === form.seriesId)
+        : null;
+    const maxNumber = Math.max(
+      selectedSeries?.maxEpisode || 0,
+      ...episodes.map((episode) => Number(episode.episodeNumber) || 0),
+      0,
+    );
+    const draft = createEpisodeDraft(maxNumber + 1);
+    setEpisodes((prev) => [...prev, draft]);
+    setCollapsedEpisodes((prev) => {
+      const next: Record<string, boolean> = { ...prev };
+      episodes.forEach((episode) => {
+        next[episode.id] = true;
+      });
+      next[draft.id] = false;
+      return next;
+    });
+    setUploadError("");
+  };
+
+  const removeEpisode = (episodeId: string) => {
+    setEpisodes((prev) =>
+      prev.length > 1 ? prev.filter((episode) => episode.id !== episodeId) : prev,
+    );
+  };
+
+  const handleEpisodeCaptionFile = async (
+    episodeId: string,
+    file: File | null,
+  ) => {
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setUploadError("Captions file must be 1 MB or smaller.");
+      return;
+    }
+    try {
+      const vtt = normalizeCaptionsToVtt(await file.text(), file.name);
+      if (parseVttCues(vtt).length === 0) {
+        setUploadError(
+          "No caption cues were found. Upload a valid .vtt or .srt file.",
+        );
+        return;
+      }
+      const lowerName = file.name.toLowerCase();
+      const captionsLanguage = lowerName.includes(".rw.")
+        ? "rw"
+        : lowerName.includes(".fr.")
+          ? "fr"
+          : "en";
+      updateEpisode(episodeId, {
+        captionsVtt: vtt,
+        captionsLanguage,
+        captionFileName: file.name,
+      });
+      setUploadError("");
+    } catch {
+      setUploadError("Could not read the captions file.");
+    }
   };
 
   const handleProfileCaptionFile = async (file: File | null) => {
@@ -792,9 +1013,164 @@ export default function MyVideosTab({ locale, profile }: Props) {
       form.seriesChoice === "existing" &&
       form.seriesPricing === "whole_series";
     if (form.isPaidContent && !lockWhole && Number(form.amount) <= 0) {
-      return "Set an amount greater than 0 for paid content.";
+      return form.isSeries && form.seriesPricing === "whole_series"
+        ? "Set a price greater than 0 for the whole series."
+        : "Set an amount greater than 0 for paid content.";
     }
     return "";
+  };
+
+  const validatePricingStep = () => {
+    if (form.isSeries && form.seriesChoice === "existing" && !form.seriesId) {
+      return "Choose the series these episodes belong to.";
+    }
+    if (!form.isPaidContent) return "";
+    const needsSharedPrice =
+      !form.isSeries || form.seriesPricing === "whole_series";
+    if (
+      needsSharedPrice &&
+      !(form.isSeries && form.seriesChoice === "existing") &&
+      Number(form.amount) <= 0
+    ) {
+      return form.isSeries
+        ? "Set a price greater than 0 for the whole series."
+        : "Set an amount greater than 0 for paid content.";
+    }
+    return "";
+  };
+
+  const validateDetailsStep = () => {
+    if (!form.isSeries) {
+      if (!selectedFile) return "Please choose a video file.";
+      if (!form.title.trim()) return "Video title is required.";
+      if (!form.description.trim()) return "Video description is required.";
+      return "";
+    }
+
+    if (form.seriesChoice === "existing") {
+      if (!form.seriesId) return "Choose the series these episodes belong to.";
+    } else if (!form.seriesTitle.trim()) {
+      return "Series title is required.";
+    }
+    if (episodes.length === 0) return "Add at least one episode.";
+
+    const lockedWhole =
+      form.seriesChoice === "existing" && form.seriesPricing === "whole_series";
+    const needsEpisodePrice =
+      form.isPaidContent && form.seriesPricing === "per_episode";
+    const usedNumbers = new Set<number>();
+    if (form.seriesChoice === "existing") {
+      const selectedSeries = existingSeries.find(
+        (item) => item.id === form.seriesId,
+      );
+      selectedSeries?.episodeNumbers.forEach((number) => usedNumbers.add(number));
+    }
+
+    for (let index = 0; index < episodes.length; index += 1) {
+      const episode = episodes[index];
+      const label = `Episode ${episode.episodeNumber || index + 1}`;
+      if (!episode.file) return `${label}: choose a video file.`;
+      if (!episode.title.trim()) return `${label}: title is required.`;
+      if (!episode.description.trim()) {
+        return `${label}: description is required.`;
+      }
+      const episodeNumber = Number(episode.episodeNumber);
+      if (!Number.isInteger(episodeNumber) || episodeNumber < 1) {
+        return `${label}: episode number must be a positive whole number.`;
+      }
+      if (usedNumbers.has(episodeNumber)) {
+        return `Episode number ${episodeNumber} is already used. Choose a different number.`;
+      }
+      if (needsEpisodePrice && Number(episode.amount) <= 0) {
+        return `${label}: set a price greater than 0.`;
+      }
+      usedNumbers.add(episodeNumber);
+    }
+
+    if (
+      form.isPaidContent &&
+      form.seriesPricing === "whole_series" &&
+      !lockedWhole &&
+      Number(form.amount) <= 0
+    ) {
+      return "Set a price greater than 0 for the whole series.";
+    }
+    return "";
+  };
+
+  const scrollModalTop = () => {
+    modalScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const goToStep = (nextStep: CreateStep) => {
+    if (editingVideo) return;
+    setUploadError("");
+    if (nextStep > step) {
+      if (step === 1) {
+        const validationError = validatePricingStep();
+        if (validationError) {
+          setUploadError(validationError);
+          return;
+        }
+      }
+      if (step === 2) {
+        const validationError = validateDetailsStep();
+        if (validationError) {
+          setUploadError(validationError);
+          setCollapsedEpisodes({});
+          return;
+        }
+      }
+    }
+    setStep(nextStep);
+    scrollModalTop();
+  };
+
+  const handleSeriesCreate = () => {
+    const validationError = validateDetailsStep();
+    if (validationError) {
+      setUploadError(validationError);
+      setCollapsedEpisodes({});
+      return;
+    }
+    setUploadError("");
+    const isExisting = form.seriesChoice === "existing";
+    const resolvedSeriesId = isExisting ? form.seriesId : generateSeriesId();
+    const resolvedSeriesTitle = isExisting
+      ? selectedExistingSeries?.title || form.seriesTitle.trim()
+      : form.seriesTitle.trim();
+    const sharedTags = splitTags(form.tags);
+
+    for (const episode of episodes) {
+      if (!episode.file) continue;
+      const amount = !form.isPaidContent
+        ? 0
+        : form.seriesPricing === "per_episode"
+          ? Number(episode.amount || 0)
+          : Number(form.amount || 0);
+      startVodUpload({
+        file: episode.file,
+        title: episode.title.trim(),
+        description: episode.description.trim(),
+        visibility: form.visibility,
+        tags: sharedTags,
+        amount,
+        currency: form.currency,
+        isPaidContent: form.isPaidContent,
+        seriesId: resolvedSeriesId,
+        seriesTitle: resolvedSeriesTitle,
+        seriesPricing: form.seriesPricing,
+        episodeNumber: Number(episode.episodeNumber),
+        ...(episode.captionsVtt
+          ? {
+              captionsVtt: episode.captionsVtt,
+              captionsLanguage: episode.captionsLanguage || "en",
+            }
+          : {}),
+        queryClient,
+      });
+    }
+    closeModal();
   };
 
   const buildSeriesPayload = () => {
@@ -882,6 +1258,20 @@ export default function MyVideosTab({ locale, profile }: Props) {
       return;
     }
 
+    if (step === 1) {
+      goToStep(2);
+      return;
+    }
+
+    if (step === 2) {
+      goToStep(3);
+      return;
+    }
+
+    if (form.isSeries) {
+      handleSeriesCreate();
+      return;
+    }
     handleCreate();
   };
 
@@ -890,16 +1280,1549 @@ export default function MyVideosTab({ locale, profile }: Props) {
     existingSeries.find((item) => item.id === form.seriesId) || null;
   const isExistingSeries =
     !editingVideo && form.isSeries && form.seriesChoice === "existing";
-  const lockPricing = isExistingSeries && form.seriesPricing === "whole_series";
+  const lockPricing = isExistingSeries;
+  const episodeHasOwnPrice =
+    !editingVideo &&
+    form.isSeries &&
+    form.seriesPricing === "per_episode" &&
+    form.isPaidContent;
   const seriesPricingForForm = isExistingSeries
     ? selectedExistingSeries?.pricing || form.seriesPricing
     : form.seriesPricing;
+  const modalTitle = editingVideo
+    ? "Edit video"
+    : form.isSeries
+      ? form.seriesChoice === "existing" && form.seriesId
+        ? "Add episodes to series"
+        : "Create a series"
+      : "Upload a video";
+  const modalDescription = editingVideo
+    ? "Update the video details, visibility, captions and pricing."
+    : form.isSeries
+      ? "Set the pricing plan first, then add episodes one by one with their own files, details and prices."
+      : "Choose the price first, then add the video file, details, visibility and captions.";
+  const previewFile =
+    form.isSeries && !editingVideo ? episodes[0]?.file || null : selectedFile;
+  const previewTitle =
+    form.isSeries && !editingVideo
+      ? episodes[0]?.title || "Episode title"
+      : form.title || "Video title";
+  const previewDescription =
+    form.isSeries && !editingVideo
+      ? episodes[0]?.description || "Your episode description will appear here."
+      : form.description || "Your video description will appear here.";
 
   const labelClass = "text-[13px] font-medium text-slate-700";
   const inputClass =
     "mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#f71849] focus:ring-4 focus:ring-[#f71849]/10 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
   const textareaClass =
     "mt-2 min-h-[118px] w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-normal leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#f71849] focus:ring-4 focus:ring-[#f71849]/10";
+  const previewPriceLabel = !form.isPaidContent
+    ? "Free"
+    : form.isSeries && !editingVideo && form.seriesPricing === "per_episode"
+      ? Number(episodes[0]?.amount) > 0
+        ? `${formatVodMoney(Number(episodes[0].amount), form.currency)} / episode`
+        : "Per episode"
+      : formatVodMoney(Number(form.amount || 0), form.currency);
+
+  const stepItems: Array<{ id: CreateStep; label: string }> = [
+    { id: 1, label: "Pricing" },
+    { id: 2, label: form.isSeries ? "Episodes & details" : "Video details" },
+    { id: 3, label: "Review" },
+  ];
+
+  const uploadProgressCard =
+    isUploadingVideo && activeJob ? (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center justify-between gap-3 text-xs font-medium text-slate-700">
+          <span className="truncate">
+            {activeJob.progress >= 100
+              ? activeJob.statusText || "Processing video"
+              : `${activeJob.statusText || "Uploading"} ${activeJob.fileName}`}
+          </span>
+          <span className="shrink-0 font-semibold text-slate-950">
+            {activeJob.progress}%
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+          <div
+            className={`h-full rounded-full bg-[#f71849] transition-all ${
+              activeJob.progress >= 100 ? "animate-pulse" : ""
+            }`}
+            style={{ width: `${activeJob.progress}%` }}
+          />
+        </div>
+        <p className="mt-2 text-xs font-normal text-slate-500">
+          {activeJob.progress < 100 &&
+          activeJob.loadedBytes &&
+          activeJob.totalBytes
+            ? `${(activeJob.loadedBytes / (1024 * 1024)).toFixed(1)} MB of ${(
+                activeJob.totalBytes /
+                (1024 * 1024)
+              ).toFixed(1)} MB uploaded`
+            : activeJob.progress >= 100
+              ? "Upload complete — finishing processing on Mux."
+              : "Starting upload…"}
+        </p>
+        <p className="mt-1 text-[11px] font-normal text-slate-400">
+          You can close this window — the upload keeps running and its progress
+          stays visible on this page.
+        </p>
+      </div>
+    ) : null;
+
+  const publishingTypeSection = (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p className={labelClass}>What are you publishing?</p>
+      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+        Choose a single standalone video or an ordered series of episodes.
+      </p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={setSingleVideo}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
+            !form.isSeries
+              ? "border-[#f71849] bg-white ring-4 ring-[#f71849]/10"
+              : "border-slate-200 bg-white hover:border-slate-300"
+          }`}
+        >
+          <span
+            className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border ${
+              !form.isSeries
+                ? "border-[#f71849] bg-[#f71849] text-white"
+                : "border-slate-300 bg-white text-transparent"
+            }`}
+          >
+            <Check className="h-3 w-3" />
+          </span>
+          <span>
+            <span className="block text-sm font-medium text-slate-950">
+              Single video
+            </span>
+            <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
+              Standalone video with its own price.
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={setSeriesVideo}
+          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
+            form.isSeries
+              ? "border-[#f71849] bg-white ring-4 ring-[#f71849]/10"
+              : "border-slate-200 bg-white hover:border-slate-300"
+          }`}
+        >
+          <span
+            className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border ${
+              form.isSeries
+                ? "border-[#f71849] bg-[#f71849] text-white"
+                : "border-slate-300 bg-white text-transparent"
+            }`}
+          >
+            <Check className="h-3 w-3" />
+          </span>
+          <span>
+            <span className="block text-sm font-medium text-slate-950">
+              Series / episodes
+            </span>
+            <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
+              Group ordered episodes or add to an existing series.
+            </span>
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const seriesPlanSection = form.isSeries ? (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p className={labelClass}>Series</p>
+      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+        Start a new series, or add new episodes to one you already have.
+      </p>
+
+      {existingSeries.length > 0 && (
+        <>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={chooseNewSeries}
+              className={`rounded-xl border px-4 py-3 text-left transition ${
+                form.seriesChoice === "new"
+                  ? "border-[#f71849] bg-white ring-2 ring-[#f71849]/10"
+                  : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-slate-950">
+                  New series
+                </span>
+                {form.seriesChoice === "new" && (
+                  <Check className="h-4 w-4 shrink-0 text-[#f71849]" />
+                )}
+              </span>
+              <span className="mt-1 block text-xs font-normal text-slate-500">
+                Create a fresh series with a new name.
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const first = existingSeries[0];
+                if (first) selectExistingSeries(first.id);
+              }}
+              className={`rounded-xl border px-4 py-3 text-left transition ${
+                form.seriesChoice === "existing"
+                  ? "border-[#f71849] bg-white ring-2 ring-[#f71849]/10"
+                  : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-slate-950">
+                  Existing series
+                </span>
+                {form.seriesChoice === "existing" && (
+                  <Check className="h-4 w-4 shrink-0 text-[#f71849]" />
+                )}
+              </span>
+              <span className="mt-1 block text-xs font-normal text-slate-500">
+                {existingSeries.length} series available · next episode number is
+                assigned automatically.
+              </span>
+            </button>
+          </div>
+
+          {form.seriesChoice === "existing" && (
+            <div className="mt-3">
+              <p className={labelClass}>Choose a series</p>
+              <div className="mt-2 grid max-h-[320px] gap-2 overflow-y-auto pr-1">
+                {existingSeries.map((series) => {
+                  const active = form.seriesId === series.id;
+                  return (
+                    <button
+                      key={series.id}
+                      type="button"
+                      onClick={() => selectExistingSeries(series.id)}
+                      className={`rounded-xl border p-4 text-left transition ${
+                        active
+                          ? "border-[#f71849] bg-white ring-2 ring-[#f71849]/10"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 block text-base font-medium text-slate-950">
+                            {series.title}
+                          </span>
+                          <span className="mt-1 block text-[11px] text-slate-500">
+                            {series.count}{" "}
+                            {series.count === 1 ? "episode" : "episodes"} · next
+                            Ep {series.maxEpisode + 1}
+                          </span>
+                        </span>
+                        <span
+                          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                            active
+                              ? "border-[#f71849] bg-[#f71849] text-white"
+                              : "border-slate-300 text-transparent"
+                          }`}
+                        >
+                          <Check className="h-3 w-3" />
+                        </span>
+                      </span>
+                      <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                        {series.isPaidContent
+                          ? series.pricing === "whole_series"
+                            ? `Whole series · ${formatVodMoney(
+                                series.amount,
+                                series.currency,
+                              )}`
+                            : "Paid per episode"
+                          : "Free"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  ) : null;
+
+  const pricingSection = (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p className={labelClass}>Pricing</p>
+      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+        {form.isSeries
+          ? form.seriesPricing === "whole_series"
+            ? "One price unlocks every episode in this series."
+            : "Each episode can have its own price."
+          : "Choose whether this video is free or paid before publishing."}
+      </p>
+
+      {isExistingSeries && selectedExistingSeries && (
+        <div className="mt-3 rounded-xl border border-[#f71849]/20 bg-[#fff6f8] px-4 py-3 text-xs leading-5 text-slate-600">
+          Pricing follows{" "}
+          <span className="font-medium text-slate-950">
+            {selectedExistingSeries.title}
+          </span>
+          :{" "}
+          {selectedExistingSeries.isPaidContent
+            ? selectedExistingSeries.pricing === "whole_series"
+              ? `whole-series access at ${formatVodMoney(
+                  selectedExistingSeries.amount,
+                  selectedExistingSeries.currency,
+                )}`
+              : "per-episode pricing"
+            : "free access"}
+          .{" "}
+          {selectedExistingSeries.pricing === "per_episode" &&
+          selectedExistingSeries.isPaidContent
+            ? "Set each episode's price in the next step."
+            : ""}
+        </div>
+      )}
+
+      <label className="mt-3 flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 transition hover:bg-slate-50">
+        <div>
+          <p className="text-sm font-medium text-slate-950">Paid content</p>
+          <p className="mt-1 text-xs font-normal text-slate-500">
+            Turn this on when viewers must pay before watching.
+          </p>
+        </div>
+        <span
+          className={[
+            "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition",
+            form.isPaidContent ? "bg-[#f71849]" : "bg-slate-300",
+          ].join(" ")}
+        >
+          <input
+            type="checkbox"
+            checked={form.isPaidContent}
+            disabled={isSaving || isExistingSeries}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                isPaidContent: event.target.checked,
+                amount: event.target.checked ? prev.amount : "0",
+              }))
+            }
+            className="peer sr-only"
+          />
+          <span
+            className={[
+              "absolute left-1 h-5 w-5 rounded-full bg-white shadow transition",
+              form.isPaidContent ? "translate-x-5" : "translate-x-0",
+            ].join(" ")}
+          />
+        </span>
+      </label>
+
+      {form.isSeries && (
+        <div className="mt-3">
+          <p className={labelClass}>How should viewers pay?</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                {
+                  value: "per_episode" as const,
+                  title: "Per episode",
+                  description: "Each episode has its own price.",
+                },
+                {
+                  value: "whole_series" as const,
+                  title: "Whole series",
+                  description: "One payment unlocks every episode.",
+                },
+              ]
+            ).map((option) => {
+              const active = seriesPricingForForm === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={isSaving || isExistingSeries}
+                  onClick={() => {
+                    setForm((prev) => ({
+                      ...prev,
+                      seriesPricing: option.value,
+                    }));
+                    setUploadError("");
+                  }}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    active
+                      ? "border-[#f71849] bg-[#fff6f8]"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  } disabled:cursor-not-allowed disabled:opacity-70`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-950">
+                      {option.title}
+                    </span>
+                    {active && (
+                      <Check className="h-4 w-4 shrink-0 text-[#f71849]" />
+                    )}
+                  </span>
+                  <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
+                    {option.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {isExistingSeries && (
+            <p className="mt-2 text-xs font-normal text-slate-500">
+              Pricing scope is shared across this series and stays locked here.
+            </p>
+          )}
+        </div>
+      )}
+
+      {form.isPaidContent && (
+        <div className="mt-4">
+          {episodeHasOwnPrice ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-xs leading-5 text-slate-500">
+              Each episode has its own price. You will set the price for every
+              episode on the next step. Currency applies to the whole series.
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className={labelClass}>
+                  {form.isSeries && seriesPricingForForm === "whole_series"
+                    ? "Whole-series amount"
+                    : form.isSeries
+                      ? "Amount per episode"
+                      : "Amount"}
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.amount}
+                  disabled={isSaving || lockPricing}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      amount: event.target.value,
+                    }))
+                  }
+                  className={inputClass}
+                />
+              </label>
+              <label className="block">
+                <span className={labelClass}>Currency</span>
+                <select
+                  value={form.currency}
+                  disabled={isSaving || lockPricing}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      currency: event.target.value as VodCurrency,
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  <option value="RWF">RWF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+            </div>
+          )}
+          {episodeHasOwnPrice && (
+            <div className="mt-4 max-w-[220px]">
+              <label className="block">
+                <span className={labelClass}>Currency</span>
+                <select
+                  value={form.currency}
+                  disabled={isSaving || lockPricing}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      currency: event.target.value as VodCurrency,
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  <option value="RWF">RWF</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const singleDetailsSection = (
+    <>
+      <div>
+        <label className={labelClass}>Video file</label>
+        <div className="mt-2 overflow-hidden rounded-[20px] border border-dashed border-slate-300 bg-slate-50 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]">
+          {selectedFile ? (
+            <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]">
+              <LocalVideoPreview
+                file={selectedFile}
+                className="h-full w-full object-cover opacity-90"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/72 via-[#111827]/10 to-white/5" />
+              <div className="absolute bottom-4 left-4 right-4">
+                <p className="line-clamp-1 text-sm font-medium text-white">
+                  {selectedFile.name}
+                </p>
+                <p className="mt-1 text-xs font-normal text-white/70">
+                  Local preview before upload
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="px-5 py-9 text-center">
+              <input
+                id="vod-file-upload"
+                type="file"
+                accept="video/*"
+                className="hidden"
+                onChange={(event) =>
+                  setSelectedFile(event.target.files?.[0] || null)
+                }
+              />
+              <label
+                htmlFor="vod-file-upload"
+                className="mx-auto flex max-w-md cursor-pointer flex-col items-center justify-center"
+              >
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#f71849] shadow-sm ring-1 ring-slate-200">
+                  <UploadCloud className="h-7 w-7" />
+                </span>
+                <span className="mt-3 text-sm font-medium text-slate-950">
+                  Select video file
+                </span>
+                <span className="mt-1 text-xs font-normal leading-5 text-slate-500">
+                  MP4, MOV or another supported video format.
+                </span>
+              </label>
+            </div>
+          )}
+        </div>
+
+        {selectedFile && !isUploadingVideo && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <label
+              htmlFor="vod-file-upload-replace"
+              className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Replace video
+            </label>
+            <input
+              id="vod-file-upload-replace"
+              type="file"
+              accept="video/*"
+              className="hidden"
+              onChange={(event) =>
+                setSelectedFile(event.target.files?.[0] || null)
+              }
+            />
+            <button
+              type="button"
+              onClick={() => setSelectedFile(null)}
+              className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100"
+            >
+              Remove file
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className={labelClass}>Title</span>
+          <input
+            value={form.title}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                title: event.target.value,
+              }))
+            }
+            placeholder="Mastering photography"
+            className={inputClass}
+          />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className={labelClass}>Description</span>
+          <textarea
+            value={form.description}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                description: event.target.value,
+              }))
+            }
+            placeholder="Describe what viewers will learn or watch."
+            className={textareaClass}
+          />
+        </label>
+
+        <label className="block">
+          <span className={labelClass}>Visibility</span>
+          <select
+            value={form.visibility}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                visibility: event.target.value as VodVisibility,
+              }))
+            }
+            className={inputClass}
+          >
+            <option value="public">Public</option>
+            <option value="unlisted">Unlisted</option>
+            <option value="private">Private</option>
+          </select>
+        </label>
+
+        <label className="block">
+          <span className={labelClass}>Tags</span>
+          <input
+            value={form.tags}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                tags: event.target.value,
+              }))
+            }
+            placeholder="photography, masterclass"
+            className={inputClass}
+          />
+        </label>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
+              <FileText className="h-4 w-4" />
+              Captions
+            </p>
+            <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+              Optional accessibility subtitles shown while the video plays.
+              Upload a .vtt or .srt file up to 1 MB.
+            </p>
+          </div>
+          {form.captionsVtt && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
+              <Check className="h-3 w-3" />
+              {parseVttCues(form.captionsVtt).length} cues
+            </span>
+          )}
+        </div>
+
+        {form.captionsVtt ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
+                <FileText className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-950">
+                  {captionFileName || "Captions attached"}
+                </p>
+                <p className="text-xs font-normal text-slate-500">
+                  {form.captionsLanguage === "rw"
+                    ? "Kinyarwanda"
+                    : form.captionsLanguage === "fr"
+                      ? "French"
+                      : "English"}{" "}
+                  subtitles ready
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="profile-vod-captions-replace"
+                className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Replace
+              </label>
+              <input
+                id="profile-vod-captions-replace"
+                type="file"
+                accept=".vtt,.srt,text/vtt,application/x-subrip"
+                className="hidden"
+                disabled={isSaving}
+                onChange={(event) => {
+                  const file = event.target.files?.[0] || null;
+                  void handleProfileCaptionFile(file);
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  setForm((prev) => ({
+                    ...prev,
+                    captionsVtt: "",
+                    captionsLanguage: "en",
+                  }));
+                  setCaptionFileName("");
+                }}
+                className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ) : (
+          <label
+            htmlFor="profile-vod-captions"
+            className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
+                <UploadCloud className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-sm font-medium text-slate-950">
+                  Add captions file
+                </span>
+                <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                  .vtt or .srt, up to 1 MB
+                </span>
+              </span>
+            </span>
+            <input
+              id="profile-vod-captions"
+              type="file"
+              accept=".vtt,.srt,text/vtt,application/x-subrip"
+              className="hidden"
+              disabled={isSaving}
+              onChange={(event) => {
+                const file = event.target.files?.[0] || null;
+                void handleProfileCaptionFile(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+        )}
+      </div>
+    </>
+  );
+
+  const seriesDetailsSection = (
+    <>
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        <p className={labelClass}>Series details</p>
+        <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+          {editingVideo
+            ? "Adjust the series name, episode number or pricing scope."
+            : form.seriesChoice === "existing" && selectedExistingSeries
+              ? "New episodes are added to this series automatically."
+              : "Name the series and add shared details for its episodes."}
+        </p>
+
+        <div className="mt-3 space-y-4">
+          {editingVideo ? (
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+              <label className="block">
+                <span className={labelClass}>Series title</span>
+                <input
+                  value={form.seriesTitle}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      seriesTitle: event.target.value,
+                    }))
+                  }
+                  placeholder="Mastering photography series"
+                  className={inputClass}
+                />
+              </label>
+              <label className="block">
+                <span className={labelClass}>Episode number</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={form.episodeNumber}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      episodeNumber: event.target.value,
+                    }))
+                  }
+                  className={inputClass}
+                />
+              </label>
+            </div>
+          ) : form.seriesChoice === "existing" && selectedExistingSeries ? (
+            <div className="rounded-xl border border-[#f71849]/20 bg-white px-4 py-3">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                Adding to
+              </p>
+              <p className="mt-1 text-sm font-medium text-slate-950">
+                {selectedExistingSeries.title}
+              </p>
+              <p className="mt-1 text-xs font-normal text-slate-500">
+                {selectedExistingSeries.count}{" "}
+                {selectedExistingSeries.count === 1 ? "episode" : "episodes"} ·
+                next episode starts at Ep {selectedExistingSeries.maxEpisode + 1}
+              </p>
+            </div>
+          ) : (
+            <label className="block">
+              <span className={labelClass}>Series title</span>
+              <input
+                value={form.seriesTitle}
+                onChange={(event) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    seriesTitle: event.target.value,
+                  }))
+                }
+                placeholder="Mastering photography series"
+                className={inputClass}
+              />
+            </label>
+          )}
+
+          {!editingVideo && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className={labelClass}>Visibility</span>
+                <select
+                  value={form.visibility}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      visibility: event.target.value as VodVisibility,
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  <option value="public">Public</option>
+                  <option value="unlisted">Unlisted</option>
+                  <option value="private">Private</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Tags</span>
+                <input
+                  value={form.tags}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      tags: event.target.value,
+                    }))
+                  }
+                  placeholder="series, music, teaching"
+                  className={inputClass}
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {!editingVideo && (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className={labelClass}>Episodes</p>
+              <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+                Add episodes one at a time as you go. Each has its own video,
+                title, description and optional price and captions. You can
+                minimize episode cards to keep the list compact.
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center rounded-full bg-[#fff1f5] px-2.5 py-1 text-[11px] font-medium text-[#f71849]">
+              {episodes.length} episode
+              {episodes.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-4">
+            {episodes.map((episode, index) => {
+              const collapsed = Boolean(collapsedEpisodes[episode.id]);
+              return (
+                <div
+                  key={episode.id}
+                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                >
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleEpisodeCollapsed(episode.id)}
+                      aria-expanded={!collapsed}
+                      aria-label={`${collapsed ? "Expand" : "Minimize"} episode ${
+                        episode.episodeNumber || index + 1
+                      }`}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f71849] text-xs font-semibold text-white">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-slate-950">
+                          Episode {episode.episodeNumber || index + 1}
+                          {episode.title.trim() ? (
+                            <span className="font-normal text-slate-600">
+                              {" "}
+                              · {episode.title.trim()}
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] font-normal text-slate-500">
+                          {collapsed
+                            ? episode.file
+                              ? `${episode.file.name}${
+                                  episodeHasOwnPrice
+                                    ? ` · ${
+                                        Number(episode.amount) > 0
+                                          ? formatVodMoney(
+                                              Number(episode.amount),
+                                              form.currency,
+                                            )
+                                          : "Price not set"
+                                      }`
+                                    : ""
+                                }`
+                              : "No video file selected yet"
+                            : episode.file
+                              ? episode.file.name
+                              : "No video file selected yet"}
+                        </span>
+                      </span>
+                      {collapsed ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                      )}
+                    </button>
+                    <label className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                      <span>No.</span>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={episode.episodeNumber}
+                        onChange={(event) =>
+                          updateEpisode(episode.id, {
+                            episodeNumber: event.target.value,
+                          })
+                        }
+                        className="h-8 w-16 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-medium text-slate-900 outline-none transition focus:border-[#f71849] focus:ring-2 focus:ring-[#f71849]/10"
+                      />
+                    </label>
+                    {episodes.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeEpisode(episode.id)}
+                        aria-label={`Remove episode ${index + 1}`}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {!collapsed && (
+                    <div className="space-y-3 border-t border-slate-100 px-4 py-4">
+                      <div>
+                        {episode.file ? (
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
+                                <Film className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-medium text-slate-900">
+                                  {episode.file.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500">
+                                  Video file ready
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <label
+                                htmlFor={`profile-episode-video-replace-${episode.id}`}
+                                className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
+                              >
+                                Replace
+                              </label>
+                              <input
+                                id={`profile-episode-video-replace-${episode.id}`}
+                                type="file"
+                                accept="video/*"
+                                className="hidden"
+                                onChange={(event) =>
+                                  updateEpisode(episode.id, {
+                                    file: event.target.files?.[0] || null,
+                                  })
+                                }
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateEpisode(episode.id, { file: null })
+                                }
+                                className="inline-flex rounded-full bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-600 transition hover:bg-red-100"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor={`profile-episode-video-${episode.id}`}
+                            className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]"
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
+                                <UploadCloud className="h-4 w-4" />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-xs font-medium text-slate-950">
+                                  Choose episode video
+                                </span>
+                                <span className="block text-[11px] leading-4 text-slate-500">
+                                  MP4, MOV or another supported format
+                                </span>
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-xs font-medium text-[#f71849]">
+                              Select file
+                            </span>
+                            <input
+                              id={`profile-episode-video-${episode.id}`}
+                              type="file"
+                              accept="video/*"
+                              className="hidden"
+                              onChange={(event) =>
+                                updateEpisode(episode.id, {
+                                  file: event.target.files?.[0] || null,
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+                        <label className="block">
+                          <span className={labelClass}>Episode title</span>
+                          <input
+                            value={episode.title}
+                            onChange={(event) =>
+                              updateEpisode(episode.id, {
+                                title: event.target.value,
+                              })
+                            }
+                            placeholder={`Title for episode ${
+                              episode.episodeNumber || index + 1
+                            }`}
+                            className={inputClass}
+                          />
+                        </label>
+
+                        {episodeHasOwnPrice ? (
+                          <label className="block">
+                            <span className={labelClass}>
+                              Episode price ({form.currency})
+                            </span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={episode.amount}
+                              onChange={(event) =>
+                                updateEpisode(episode.id, {
+                                  amount: event.target.value,
+                                })
+                              }
+                              placeholder="0"
+                              className={inputClass}
+                            />
+                          </label>
+                        ) : form.isPaidContent &&
+                          form.seriesPricing === "whole_series" ? (
+                          <div className="self-end rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-normal text-slate-500">
+                            Included in{" "}
+                            <span className="font-medium text-slate-900">
+                              {formatVodMoney(
+                                Number(form.amount || 0),
+                                form.currency,
+                              )}
+                            </span>{" "}
+                            whole-series price
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <label className="block">
+                        <span className={labelClass}>Episode description</span>
+                        <textarea
+                          value={episode.description}
+                          onChange={(event) =>
+                            updateEpisode(episode.id, {
+                              description: event.target.value,
+                            })
+                          }
+                          placeholder="Describe what this episode covers."
+                          className={`${textareaClass} min-h-[88px]`}
+                        />
+                      </label>
+
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                              <FileText className="h-3.5 w-3.5" />
+                              Captions{" "}
+                              <span className="font-normal text-slate-400">
+                                (optional)
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              .vtt or .srt, up to 1 MB
+                            </p>
+                          </div>
+                          {episode.captionsVtt && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
+                              <Check className="h-3 w-3" />
+                              {parseVttCues(episode.captionsVtt).length} cues
+                            </span>
+                          )}
+                        </div>
+
+                        {episode.captionsVtt ? (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-slate-900">
+                                {episode.captionFileName || "Captions attached"}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {episode.captionsLanguage === "rw"
+                                  ? "Kinyarwanda"
+                                  : episode.captionsLanguage === "fr"
+                                    ? "French"
+                                    : "English"}{" "}
+                                subtitles ready
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <label
+                                htmlFor={`profile-episode-captions-replace-${episode.id}`}
+                                className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
+                              >
+                                Replace
+                              </label>
+                              <input
+                                id={`profile-episode-captions-replace-${episode.id}`}
+                                type="file"
+                                accept=".vtt,.srt,text/vtt,application/x-subrip"
+                                className="hidden"
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0] || null;
+                                  void handleEpisodeCaptionFile(episode.id, file);
+                                  event.target.value = "";
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateEpisode(episode.id, {
+                                    captionsVtt: "",
+                                    captionsLanguage: "en",
+                                    captionFileName: "",
+                                  })
+                                }
+                                className="inline-flex rounded-full bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-600 transition hover:bg-red-100"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <label
+                            htmlFor={`profile-episode-captions-${episode.id}`}
+                            className="mt-2 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]"
+                          >
+                            <span className="flex items-center gap-2">
+                              <UploadCloud className="h-3.5 w-3.5 text-[#f71849]" />
+                              Add captions file
+                            </span>
+                            <span className="text-[11px] font-medium text-[#f71849]">
+                              Attach
+                            </span>
+                            <input
+                              id={`profile-episode-captions-${episode.id}`}
+                              type="file"
+                              accept=".vtt,.srt,text/vtt,application/x-subrip"
+                              className="hidden"
+                              onChange={(event) => {
+                                const file = event.target.files?.[0] || null;
+                                void handleEpisodeCaptionFile(episode.id, file);
+                                event.target.value = "";
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={addEpisode}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8] hover:text-[#f71849]"
+          >
+            <Plus className="h-4 w-4" />
+            Add another episode
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const reviewPlanSummary = (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p className={labelClass}>Publishing plan</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+            Format
+          </p>
+          <p className="mt-1 text-sm font-medium text-slate-950">
+            {form.isSeries
+              ? form.seriesChoice === "existing" && selectedExistingSeries
+                ? `Existing series · ${selectedExistingSeries.title}`
+                : `New series · ${form.seriesTitle.trim() || "Untitled series"}`
+              : "Single video"}
+          </p>
+          {form.isSeries && (
+            <p className="mt-1 text-xs font-normal text-slate-500">
+              {episodes.length} {episodes.length === 1 ? "episode" : "episodes"}{" "}
+              ·{" "}
+              {form.seriesPricing === "whole_series"
+                ? "Whole-series pricing"
+                : "Per-episode pricing"}
+            </p>
+          )}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+            Pricing
+          </p>
+          <p className="mt-1 text-sm font-medium text-slate-950">
+            {form.isPaidContent
+              ? episodeHasOwnPrice
+                ? "Each episode has its own price"
+                : formatVodMoney(Number(form.amount || 0), form.currency)
+              : "Free"}
+          </p>
+          <p className="mt-1 text-xs font-normal text-slate-500">
+            {form.isPaidContent ? `Currency: ${form.currency}` : "No payment required"}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+
+  const reviewSingleSection = (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p className={labelClass}>Video summary</p>
+      <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-medium text-slate-950">
+            {form.title.trim() || "Untitled video"}
+          </span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium capitalize text-slate-600">
+            {form.visibility}
+          </span>
+        </div>
+        <p className="text-xs leading-5 text-slate-500">
+          {form.description.trim() || "No description yet."}
+        </p>
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1">
+            {selectedFile ? selectedFile.name : "No file selected"}
+          </span>
+          {splitTags(form.tags).map((tag) => (
+            <span key={tag} className="rounded-full bg-slate-100 px-2.5 py-1">
+              #{tag}
+            </span>
+          ))}
+          <span className="rounded-full bg-slate-100 px-2.5 py-1">
+            {form.captionsVtt
+              ? `${parseVttCues(form.captionsVtt).length} caption cues`
+              : "No captions"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const reviewEpisodesSection = (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p className={labelClass}>Episode summary</p>
+      <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+        These episodes upload and publish together.
+      </p>
+      <div className="mt-3 space-y-2">
+        {episodes.map((episode, index) => (
+          <div
+            key={episode.id}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-950">
+                  Episode {episode.episodeNumber || index + 1} ·{" "}
+                  {episode.title.trim() || "Untitled episode"}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {episode.file ? episode.file.name : "No video file selected"}
+                </p>
+              </div>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                {!form.isPaidContent
+                  ? "Free"
+                  : form.seriesPricing === "per_episode"
+                    ? formatVodMoney(Number(episode.amount || 0), form.currency)
+                    : "Included in series"}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  const editFormContent = (
+    <div className="space-y-5">
+      {form.isSeries && seriesDetailsSection}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className={labelClass}>
+            {form.isSeries ? "Episode title" : "Title"}
+          </span>
+          <input
+            value={form.title}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                title: event.target.value,
+              }))
+            }
+            placeholder="Mastering photography"
+            className={inputClass}
+          />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className={labelClass}>
+            {form.isSeries ? "Episode description" : "Description"}
+          </span>
+          <textarea
+            value={form.description}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                description: event.target.value,
+              }))
+            }
+            placeholder={
+              form.isSeries
+                ? "Describe what this episode covers."
+                : "Describe what viewers will learn or watch."
+            }
+            className={textareaClass}
+          />
+        </label>
+
+        <label className="block">
+          <span className={labelClass}>Visibility</span>
+          <select
+            value={form.visibility}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                visibility: event.target.value as VodVisibility,
+              }))
+            }
+            className={inputClass}
+          >
+            <option value="public">Public</option>
+            <option value="unlisted">Unlisted</option>
+            <option value="private">Private</option>
+          </select>
+        </label>
+
+        <label className="block">
+          <span className={labelClass}>Tags</span>
+          <input
+            value={form.tags}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                tags: event.target.value,
+              }))
+            }
+            placeholder="photography, masterclass"
+            className={inputClass}
+          />
+        </label>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
+              <FileText className="h-4 w-4" />
+              Captions
+            </p>
+            <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
+              Optional accessibility subtitles shown while the video plays.
+              Upload a .vtt or .srt file up to 1 MB.
+            </p>
+          </div>
+          {form.captionsVtt && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
+              <Check className="h-3 w-3" />
+              {parseVttCues(form.captionsVtt).length} cues
+            </span>
+          )}
+        </div>
+
+        {form.captionsVtt ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
+                <FileText className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-950">
+                  {captionFileName || "Captions attached"}
+                </p>
+                <p className="text-xs font-normal text-slate-500">
+                  {form.captionsLanguage === "rw"
+                    ? "Kinyarwanda"
+                    : form.captionsLanguage === "fr"
+                      ? "French"
+                      : "English"}{" "}
+                  subtitles ready
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="profile-vod-captions-edit-replace"
+                className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Replace
+              </label>
+              <input
+                id="profile-vod-captions-edit-replace"
+                type="file"
+                accept=".vtt,.srt,text/vtt,application/x-subrip"
+                className="hidden"
+                disabled={isSaving}
+                onChange={(event) => {
+                  const file = event.target.files?.[0] || null;
+                  void handleProfileCaptionFile(file);
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  setForm((prev) => ({
+                    ...prev,
+                    captionsVtt: "",
+                    captionsLanguage: "en",
+                  }));
+                  setCaptionFileName("");
+                }}
+                className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        ) : (
+          <label
+            htmlFor="profile-vod-captions-edit"
+            className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
+                <UploadCloud className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-sm font-medium text-slate-950">
+                  Add captions file
+                </span>
+                <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                  .vtt or .srt, up to 1 MB
+                </span>
+              </span>
+            </span>
+            <input
+              id="profile-vod-captions-edit"
+              type="file"
+              accept=".vtt,.srt,text/vtt,application/x-subrip"
+              className="hidden"
+              disabled={isSaving}
+              onChange={(event) => {
+                const file = event.target.files?.[0] || null;
+                void handleProfileCaptionFile(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+        )}
+      </div>
+
+      {pricingSection}
+    </div>
+  );
+
+  const createContent =
+    step === 1 ? (
+      <div className="space-y-5">
+        {publishingTypeSection}
+        {seriesPlanSection}
+        {pricingSection}
+      </div>
+    ) : step === 2 ? (
+      <div className="space-y-5">
+        {form.isSeries ? seriesDetailsSection : singleDetailsSection}
+      </div>
+    ) : (
+      <div className="space-y-5">
+        {reviewPlanSummary}
+        {form.isSeries ? reviewEpisodesSection : reviewSingleSection}
+        {!form.isSeries && uploadProgressCard}
+        {form.isSeries && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs leading-5 text-slate-500">
+            After publishing, every episode uploads in parallel and appears in
+            your videos list with its own progress.
+          </div>
+        )}
+      </div>
+    );
 
   const modal = showModal ? (
     <div
@@ -915,7 +2838,11 @@ export default function MyVideosTab({ locale, profile }: Props) {
       }}
     >
       <div className="flex min-h-full w-full items-center justify-center">
-        <div className="flex max-h-[calc(100dvh-32px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_30px_120px_rgba(15,23,42,0.45)] ring-1 ring-white/20">
+        <div
+          className={`flex max-h-[calc(100dvh-32px)] w-full ${
+            editingVideo ? "max-w-5xl" : "max-w-6xl"
+          } flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_30px_120px_rgba(15,23,42,0.45)] ring-1 ring-white/20`}
+        >
           <div className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -928,12 +2855,11 @@ export default function MyVideosTab({ locale, profile }: Props) {
                   id="video-modal-title"
                   className="mt-3 text-xl font-semibold tracking-tight text-slate-950"
                 >
-                  {editingVideo ? "Edit video" : "Upload a video"}
+                  {modalTitle}
                 </h3>
 
                 <p className="mt-1 max-w-2xl text-sm font-normal leading-6 text-slate-500">
-                  Add the video file, description, visibility and price. The
-                  preview updates as you type.
+                  {modalDescription}
                 </p>
               </div>
 
@@ -948,694 +2874,66 @@ export default function MyVideosTab({ locale, profile }: Props) {
             </div>
           </div>
 
+          {!editingVideo && (
+            <div className="shrink-0 border-b border-slate-100 bg-white px-5 py-3 sm:px-6">
+              <ol className="flex flex-wrap items-center gap-2 text-xs font-medium">
+                {stepItems.map((item, index) => {
+                  const active = step === item.id;
+                  const complete = step > item.id;
+                  return (
+                    <li key={item.id} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={item.id > step}
+                        onClick={() => {
+                          if (item.id < step) goToStep(item.id);
+                        }}
+                        className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 transition ${
+                          active
+                            ? "bg-[#f71849] text-white"
+                            : complete
+                              ? "bg-[#fff1f5] text-[#f71849] hover:bg-[#ffe4ec]"
+                              : "bg-slate-100 text-slate-400"
+                        } disabled:cursor-default`}
+                      >
+                        <span
+                          className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : complete
+                                ? "bg-[#f71849] text-white"
+                                : "bg-white text-slate-400"
+                          }`}
+                        >
+                          {complete ? <Check className="h-3 w-3" /> : item.id}
+                        </span>
+                        {item.label}
+                      </button>
+                      {index < stepItems.length - 1 && (
+                        <span
+                          className="h-px w-4 bg-slate-200"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/60 px-5 py-5 sm:px-6">
+            <div
+              ref={modalScrollRef}
+              className="min-h-0 flex-1 overflow-y-auto bg-slate-50/60 px-5 py-5 sm:px-6"
+            >
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
                 <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                   <div className="space-y-5">
-                    {!editingVideo && (
-                      <div>
-                        <label className={labelClass}>Video file</label>
+                    {editingVideo ? editFormContent : createContent}
 
-                        <div className="mt-2 overflow-hidden rounded-[20px] border border-dashed border-slate-300 bg-slate-50 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]">
-                          {selectedFile ? (
-                            <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-[#3B424E] via-[#582898] to-[#f71849]">
-                              <LocalVideoPreview
-                                file={selectedFile}
-                                className="h-full w-full object-cover opacity-90"
-                              />
-
-                              <div className="absolute inset-0 bg-gradient-to-t from-[#111827]/72 via-[#111827]/10 to-white/5" />
-
-                              <div className="absolute bottom-4 left-4 right-4">
-                                <p className="line-clamp-1 text-sm font-medium text-white">
-                                  {selectedFile.name}
-                                </p>
-                                <p className="mt-1 text-xs font-normal text-white/70">
-                                  Local preview before upload
-                                </p>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="px-5 py-9 text-center">
-                              <input
-                                id="vod-file-upload"
-                                type="file"
-                                accept="video/*"
-                                className="hidden"
-                                onChange={(event) =>
-                                  setSelectedFile(event.target.files?.[0] || null)
-                                }
-                              />
-
-                              <label
-                                htmlFor="vod-file-upload"
-                                className="mx-auto flex max-w-md cursor-pointer flex-col items-center justify-center"
-                              >
-                                <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#f71849] shadow-sm ring-1 ring-slate-200">
-                                  <UploadCloud className="h-7 w-7" />
-                                </span>
-
-                                <span className="mt-3 text-sm font-medium text-slate-950">
-                                  Select video file
-                                </span>
-
-                                <span className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                                  MP4, MOV or another supported video format.
-                                </span>
-                              </label>
-                            </div>
-                          )}
-                        </div>
-
-                        {selectedFile && !isUploadingVideo && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <label
-                              htmlFor="vod-file-upload-replace"
-                              className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                            >
-                              Replace video
-                            </label>
-
-                            <input
-                              id="vod-file-upload-replace"
-                              type="file"
-                              accept="video/*"
-                              className="hidden"
-                              onChange={(event) =>
-                                setSelectedFile(event.target.files?.[0] || null)
-                              }
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() => setSelectedFile(null)}
-                              className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100"
-                            >
-                              Remove file
-                            </button>
-                          </div>
-                        )}
-
-                        {isUploadingVideo && activeJob && (
-                          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                            <div className="flex items-center justify-between gap-3 text-xs font-medium text-slate-700">
-                              <span className="truncate">
-                                {activeJob.progress >= 100
-                                  ? activeJob.statusText || "Processing video"
-                                  : `${activeJob.statusText || "Uploading"} ${activeJob.fileName}`}
-                              </span>
-                              <span className="shrink-0 font-semibold text-slate-950">
-                                {activeJob.progress}%
-                              </span>
-                            </div>
-
-                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
-                              <div
-                                className={`h-full rounded-full bg-[#f71849] transition-all ${
-                                  activeJob.progress >= 100 ? "animate-pulse" : ""
-                                }`}
-                                style={{ width: `${activeJob.progress}%` }}
-                              />
-                            </div>
-
-                            <p className="mt-2 text-xs font-normal text-slate-500">
-                              {activeJob.progress < 100 &&
-                              activeJob.loadedBytes &&
-                              activeJob.totalBytes
-                                ? `${(activeJob.loadedBytes / (1024 * 1024)).toFixed(1)} MB of ${(
-                                    activeJob.totalBytes /
-                                    (1024 * 1024)
-                                  ).toFixed(1)} MB uploaded`
-                                : activeJob.progress >= 100
-                                  ? "Upload complete — finishing processing on Mux."
-                                  : "Starting upload…"}
-                            </p>
-
-                            <p className="mt-1 text-[11px] font-normal text-slate-400">
-                              You can close this window — the upload keeps running and its
-                              progress stays visible on this page.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                      <p className={labelClass}>What are you publishing?</p>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({ ...prev, isSeries: false }))
-                          }
-                          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                            !form.isSeries
-                              ? "border-[#f71849] bg-white ring-4 ring-[#f71849]/10"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                          }`}
-                        >
-                          <span
-                            className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border ${
-                              !form.isSeries
-                                ? "border-[#f71849] bg-[#f71849] text-white"
-                                : "border-slate-300 bg-white text-transparent"
-                            }`}
-                          >
-                            <Check className="h-3 w-3" />
-                          </span>
-                          <span>
-                            <span className="block text-sm font-medium text-slate-950">
-                              Single video
-                            </span>
-                            <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
-                              Standalone video with its own price.
-                            </span>
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((prev) => ({
-                              ...prev,
-                              isSeries: true,
-                              seriesTitle:
-                                prev.seriesTitle ||
-                                (prev.title ? `${prev.title}` : ""),
-                              seriesChoice:
-                                prev.seriesChoice ||
-                                (existingSeries.length > 0 ? "existing" : "new"),
-                            }))
-                          }
-                          className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                            form.isSeries
-                              ? "border-[#f71849] bg-white ring-4 ring-[#f71849]/10"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                          }`}
-                        >
-                          <span
-                            className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border ${
-                              form.isSeries
-                                ? "border-[#f71849] bg-[#f71849] text-white"
-                                : "border-slate-300 bg-white text-transparent"
-                            }`}
-                          >
-                            <Check className="h-3 w-3" />
-                          </span>
-                          <span>
-                            <span className="block text-sm font-medium text-slate-950">
-                              Series / episode
-                            </span>
-                            <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
-                              Publish as part of a series with ordered episodes.
-                            </span>
-                          </span>
-                        </button>
-                      </div>
-
-                      {form.isSeries && (
-                        <div className="mt-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
-                          {!editingVideo && existingSeries.length > 0 && (
-                            <div className="grid gap-2 sm:grid-cols-2">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    seriesChoice: "new",
-                                    seriesId: "",
-                                  }))
-                                }
-                                className={`rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
-                                  form.seriesChoice === "new"
-                                    ? "border-[#f71849] bg-[#fff6f8] text-[#f71849]"
-                                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                                }`}
-                              >
-                                New series
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const first = existingSeries[0];
-                                  if (first) selectExistingSeries(first.id);
-                                }}
-                                className={`rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
-                                  form.seriesChoice === "existing"
-                                    ? "border-[#f71849] bg-[#fff6f8] text-[#f71849]"
-                                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                                }`}
-                              >
-                                Existing series
-                              </button>
-                            </div>
-                          )}
-
-                          {!editingVideo &&
-                          form.seriesChoice === "existing" &&
-                          existingSeries.length > 0 ? (
-                            <label className="block">
-                              <span className={labelClass}>Series</span>
-                              <select
-                                value={form.seriesId}
-                                onChange={(event) =>
-                                  selectExistingSeries(event.target.value)
-                                }
-                                className={inputClass}
-                              >
-                                <option value="">Choose a series</option>
-                                {existingSeries.map((series) => (
-                                  <option key={series.id} value={series.id}>
-                                    {series.title} · {series.count} episode
-                                    {series.count === 1 ? "" : "s"}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                          ) : (
-                            <label className="block">
-                              <span className={labelClass}>Series title</span>
-                              <input
-                                value={form.seriesTitle}
-                                onChange={(event) =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    seriesTitle: event.target.value,
-                                  }))
-                                }
-                                placeholder="Mastering photography series"
-                                className={inputClass}
-                              />
-                            </label>
-                          )}
-
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <label className="block">
-                              <span className={labelClass}>Episode number</span>
-                              <input
-                                type="number"
-                                min="1"
-                                step="1"
-                                value={form.episodeNumber}
-                                onChange={(event) =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    episodeNumber: event.target.value,
-                                  }))
-                                }
-                                className={inputClass}
-                              />
-                            </label>
-
-                            {isExistingSeries && selectedExistingSeries && (
-                              <div className="self-end rounded-xl bg-slate-50 px-4 py-3 text-xs font-normal leading-5 text-slate-600">
-                                Series pricing:{" "}
-                                <span className="font-medium text-slate-900">
-                                  {selectedExistingSeries.pricing === "whole_series"
-                                    ? "Whole series"
-                                    : "Per episode"}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-
-                          {editingVideo && (
-                            <label className="block">
-                              <span className={labelClass}>
-                                How should viewers pay?
-                              </span>
-                              <select
-                                value={form.seriesPricing}
-                                onChange={(event) =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    seriesPricing: event.target
-                                      .value as VodSeriesPricing,
-                                  }))
-                                }
-                                className={inputClass}
-                              >
-                                <option value="per_episode">Per episode</option>
-                                <option value="whole_series">Whole series</option>
-                              </select>
-                            </label>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block sm:col-span-2">
-                        <span className={labelClass}>
-                          {form.isSeries ? "Episode title" : "Title"}
-                        </span>
-                        <input
-                          value={form.title}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              title: event.target.value,
-                            }))
-                          }
-                          placeholder="Mastering photography"
-                          className={inputClass}
-                        />
-                      </label>
-
-                      <label className="block sm:col-span-2">
-                        <span className={labelClass}>
-                          {form.isSeries ? "Episode description" : "Description"}
-                        </span>
-                        <textarea
-                          value={form.description}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              description: event.target.value,
-                            }))
-                          }
-                          placeholder={
-                            form.isSeries
-                              ? "Describe what this episode covers."
-                              : "Describe what viewers will learn or watch."
-                          }
-                          className={textareaClass}
-                        />
-                      </label>
-
-                      <label className="block">
-                        <span className={labelClass}>Visibility</span>
-                        <select
-                          value={form.visibility}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              visibility: event.target.value as VodVisibility,
-                            }))
-                          }
-                          className={inputClass}
-                        >
-                          <option value="public">Public</option>
-                          <option value="unlisted">Unlisted</option>
-                          <option value="private">Private</option>
-                        </select>
-                      </label>
-
-                      <label className="block">
-                        <span className={labelClass}>Currency</span>
-                        <select
-                          value={form.currency}
-                          disabled={lockPricing}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              currency: event.target.value as VodCurrency,
-                            }))
-                          }
-                          className={inputClass}
-                        >
-                          <option value="RWF">RWF</option>
-                          <option value="USD">USD</option>
-                        </select>
-                      </label>
-
-                      <label className="block">
-                        <span className={labelClass}>
-                          {form.isSeries &&
-                          seriesPricingForForm === "whole_series"
-                            ? "Whole-series amount"
-                            : form.isSeries
-                              ? "Amount per episode"
-                              : "Amount"}
-                        </span>
-                        <input
-                          type="number"
-                          min="0"
-                          value={form.amount}
-                          disabled={!form.isPaidContent || lockPricing}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              amount: event.target.value,
-                            }))
-                          }
-                          className={inputClass}
-                        />
-                      </label>
-
-                      <label className="block">
-                        <span className={labelClass}>Tags</span>
-                        <input
-                          value={form.tags}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              tags: event.target.value,
-                            }))
-                          }
-                          placeholder="photography, masterclass"
-                          className={inputClass}
-                        />
-                      </label>
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
-                            <FileText className="h-4 w-4" />
-                            Captions
-                          </p>
-                          <p className="mt-1 text-xs font-normal leading-5 text-slate-500">
-                            Optional accessibility subtitles shown while the video
-                            plays. Upload a .vtt or .srt file up to 1 MB.
-                          </p>
-                        </div>
-                        {form.captionsVtt && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-                            <Check className="h-3 w-3" />
-                            {parseVttCues(form.captionsVtt).length} cues
-                          </span>
-                        )}
-                      </div>
-
-                      {form.captionsVtt ? (
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
-                              <FileText className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-slate-950">
-                                {captionFileName || "Captions attached"}
-                              </p>
-                              <p className="text-xs font-normal text-slate-500">
-                                {form.captionsLanguage === "rw"
-                                  ? "Kinyarwanda"
-                                  : form.captionsLanguage === "fr"
-                                    ? "French"
-                                    : "English"}{" "}
-                                subtitles ready
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <label
-                              htmlFor="profile-vod-captions-replace"
-                              className="inline-flex cursor-pointer rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                            >
-                              Replace
-                            </label>
-                            <input
-                              id="profile-vod-captions-replace"
-                              type="file"
-                              accept=".vtt,.srt,text/vtt,application/x-subrip"
-                              className="hidden"
-                              disabled={isSaving}
-                              onChange={(event) => {
-                                const file = event.target.files?.[0] || null;
-                                void handleProfileCaptionFile(file);
-                                event.target.value = "";
-                              }}
-                            />
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() => {
-                                setForm((prev) => ({
-                                  ...prev,
-                                  captionsVtt: "",
-                                  captionsLanguage: "en",
-                                }));
-                                setCaptionFileName("");
-                              }}
-                              className="inline-flex rounded-full bg-red-50 px-4 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-60"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <label
-                          htmlFor="profile-vod-captions"
-                          className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 transition hover:border-[#f71849]/50 hover:bg-[#fff6f8]"
-                        >
-                          <span className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fff1f5] text-[#f71849]">
-                              <UploadCloud className="h-4 w-4" />
-                            </span>
-                            <span>
-                              <span className="block text-sm font-medium text-slate-950">
-                                Add captions file
-                              </span>
-                              <span className="mt-0.5 block text-xs font-normal text-slate-500">
-                                .vtt or .srt, up to 1 MB
-                              </span>
-                            </span>
-                          </span>
-                          <input
-                            id="profile-vod-captions"
-                            type="file"
-                            accept=".vtt,.srt,text/vtt,application/x-subrip"
-                            className="hidden"
-                            disabled={isSaving}
-                            onChange={(event) => {
-                              const file = event.target.files?.[0] || null;
-                              void handleProfileCaptionFile(file);
-                              event.target.value = "";
-                            }}
-                          />
-                        </label>
-                      )}
-
-                      {form.captionsVtt && (
-                        <label className="mt-3 block">
-                          <span className={labelClass}>Caption language</span>
-                          <select
-                            value={form.captionsLanguage}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                captionsLanguage: event.target.value,
-                              }))
-                            }
-                            className={inputClass}
-                          >
-                            <option value="en">English</option>
-                            <option value="rw">Kinyarwanda</option>
-                            <option value="fr">French</option>
-                          </select>
-                        </label>
-                      )}
-                    </div>
-
-                    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:bg-slate-100/70">
-                      <div>
-                        <p className="text-sm font-medium text-slate-950">
-                          Paid content
-                        </p>
-                        <p className="mt-1 text-xs font-normal text-slate-500">
-                          Turn this on when viewers must pay before watching.
-                        </p>
-                      </div>
-
-                      <span
-                        className={[
-                          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition",
-                          form.isPaidContent ? "bg-[#f71849]" : "bg-slate-300",
-                        ].join(" ")}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.isPaidContent}
-                          disabled={isSaving || lockPricing}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              isPaidContent: event.target.checked,
-                              amount: event.target.checked ? prev.amount : "0",
-                            }))
-                          }
-                          className="peer sr-only"
-                        />
-                        <span
-                          className={[
-                            "absolute left-1 h-5 w-5 rounded-full bg-white shadow transition",
-                            form.isPaidContent
-                              ? "translate-x-5"
-                              : "translate-x-0",
-                          ].join(" ")}
-                        />
-                      </span>
-                    </label>
-
-                    {form.isSeries && (
-                      <div>
-                        <p className={labelClass}>
-                          How should viewers pay?
-                        </p>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                          {(
-                            [
-                              {
-                                value: "per_episode" as const,
-                                title: "Per episode",
-                                description:
-                                  "Viewers pay separately for each episode.",
-                              },
-                              {
-                                value: "whole_series" as const,
-                                title: "Whole series",
-                                description:
-                                  "One payment unlocks every episode.",
-                              },
-                            ]
-                          ).map((option) => {
-                            const active =
-                              form.seriesPricing === option.value;
-                            return (
-                              <button
-                                key={option.value}
-                                type="button"
-                                disabled={isSaving || isExistingSeries}
-                                onClick={() =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    seriesPricing: option.value,
-                                  }))
-                                }
-                                className={`rounded-xl border p-3 text-left transition ${
-                                  active
-                                    ? "border-[#f71849] bg-[#fff6f8]"
-                                    : "border-slate-200 bg-white hover:border-slate-300"
-                                } disabled:cursor-not-allowed disabled:opacity-70`}
-                              >
-                                <span className="flex items-center justify-between gap-2">
-                                  <span className="text-sm font-medium text-slate-950">
-                                    {option.title}
-                                  </span>
-                                  {active && (
-                                    <Check className="h-4 w-4 shrink-0 text-[#f71849]" />
-                                  )}
-                                </span>
-                                <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
-                                  {option.description}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {isExistingSeries && (
-                          <p className="mt-2 text-xs font-normal text-slate-500">
-                            Pricing scope is shared across this series and stays
-                            locked here.
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {(uploadError || (activeJob?.phase === "failed" ? activeJob.error : "")) && (
+                    {(uploadError ||
+                      (activeJob?.phase === "failed" ? activeJob.error : "")) && (
                       <div
                         role="alert"
                         className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
@@ -1667,9 +2965,9 @@ export default function MyVideosTab({ locale, profile }: Props) {
                           video={editingVideo}
                           className="relative h-full w-full object-cover opacity-85 mix-blend-overlay"
                         />
-                      ) : selectedFile ? (
+                      ) : previewFile ? (
                         <LocalVideoPreview
-                          file={selectedFile}
+                          file={previewFile}
                           className="relative h-full w-full object-cover opacity-85 mix-blend-overlay"
                         />
                       ) : (
@@ -1693,20 +2991,17 @@ export default function MyVideosTab({ locale, profile }: Props) {
                       </span>
 
                       <span className="absolute bottom-4 left-4 rounded-full bg-white/18 px-3 py-1 text-xs font-medium text-white shadow-sm ring-1 ring-white/20 backdrop-blur-md">
-                        {form.isPaidContent
-                          ? formatVodMoney(Number(form.amount || 0), form.currency)
-                          : "Free"}
+                        {previewPriceLabel}
                       </span>
                     </div>
 
                     <div className="p-4">
                       <h4 className="line-clamp-2 text-lg font-semibold leading-6 text-slate-950">
-                        {form.title || "Video title"}
+                        {previewTitle}
                       </h4>
 
                       <p className="mt-2 line-clamp-3 text-sm font-normal leading-6 text-slate-500">
-                        {form.description ||
-                          "Your video description will appear here."}
+                        {previewDescription}
                       </p>
 
                       <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -1714,9 +3009,7 @@ export default function MyVideosTab({ locale, profile }: Props) {
                           Price
                         </span>
                         <span className="text-base font-semibold text-[#f71849]">
-                          {form.isPaidContent
-                            ? formatVodMoney(Number(form.amount || 0), form.currency)
-                            : "Free"}
+                          {previewPriceLabel}
                         </span>
                       </div>
                     </div>
@@ -1726,27 +3019,63 @@ export default function MyVideosTab({ locale, profile }: Props) {
             </div>
 
             <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-4 sm:px-6">
-              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  {isUploadingVideo ? "Close" : "Cancel"}
-                </button>
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  {!editingVideo && step > 1 && (
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => goToStep((step - 1) as CreateStep)}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:w-auto"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      Back
+                    </button>
+                  )}
+                </div>
 
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f71849] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {editingVideo
-                    ? "Save changes"
-                    : form.isSeries
-                      ? "Publish episode"
-                      : "Publish video"}
-                </button>
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                  >
+                    {isUploadingVideo ? "Close" : "Cancel"}
+                  </button>
+
+                  {editingVideo ? (
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f71849] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                      Save changes
+                    </button>
+                  ) : step < 3 ? (
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f71849] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next: {step === 1 ? "Details" : "Review"}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f71849] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#f71849]/20 transition hover:bg-[#de1742] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {form.isSeries
+                        ? episodes.length > 1
+                          ? `Publish ${episodes.length} episodes`
+                          : "Publish episode"
+                        : "Publish video"}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </form>
